@@ -1,5 +1,5 @@
 <meta charset="utf-8">
-<title>Virtual Generation D</title>
+<title>Virtual Woodwind</title>
 <!-- Umami analytics (stats.sohl.com), as on grue.sohl.com. data-domains: only the public host counts,
      so local and media.sohl.com copies don't. -->
 <script defer src="https://stats.sohl.com/insight" data-website-id="830d3a7b-bfba-4495-90cb-dd88c686b6b9" data-domains="woodwind.sohl.com"></script>
@@ -14,11 +14,9 @@
   --ink: #1f2522;
   --muted: #5d6762;
   --line: #cfd5d1;
-  --brass: #a8802f;
-  --brass-hi: #e3c77b;
-  --brass-lo: #6f5216;
-  --head: #d3283c;
-  --hole: #1d1a14;
+  --body: #111312;      /* the WARBL: black body and mouthpiece, drawn with a light outline */
+  --outline: #f2f4f2;
+  --hole: #111312;
   --covered: #2f6f5e;
   --reg1: #2f6f5e;
   --reg2: #a8802f;
@@ -29,13 +27,13 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #151917; --panel: #1e2421; --ink: #e7ebe8; --muted: #9aa49f; --line: #333b37;
-    --hole: #0b0c0b; --covered: #57b39a; --reg1: #57b39a; --reg2: #d8b45e; --warn: #e07a5b;
+    --hole: #111312; --covered: #57b39a; --reg1: #57b39a; --reg2: #d8b45e; --warn: #e07a5b;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --bg: #151917; --panel: #1e2421; --ink: #e7ebe8; --muted: #9aa49f; --line: #333b37;
-  --hole: #0b0c0b; --covered: #57b39a; --reg1: #57b39a; --reg2: #d8b45e; --warn: #e07a5b;
+  --hole: #111312; --covered: #57b39a; --reg1: #57b39a; --reg2: #d8b45e; --warn: #e07a5b;
   color-scheme: dark;
 }
 html, body { height: 100%; }
@@ -58,22 +56,29 @@ h1 { font-size: 1.75rem; font-weight: 700; letter-spacing: 0.01em; margin: 0; te
 .chip.on { color: var(--covered); border-color: var(--covered); }
 .chip.err { color: var(--warn); border-color: var(--warn); }
 
-/* Whistle body */
+/* Instrument body, drawn as a WARBL: black mouthpiece (no windway; the WARBL senses breath) and black body
+   with a light outline, so it reads on light and dark pages. Thumb and bell sensors are outlined, not played. */
 .whistle { position: relative; display: grid; grid-template-columns: 18% 1fr; align-items: center; height: 92px; }
-.head { height: 64px; background: var(--head); border-radius: 30px 6px 6px 30px; position: relative; }
-.head::after { content: ""; position: absolute; right: 24%; top: 50%; width: 14%; height: 34%; transform: translateY(-50%);
-  background: #5a0d16; border-radius: 3px; }
-.tube { height: 50px; border-radius: 0 10px 10px 0; position: relative;
-  background: linear-gradient(180deg, var(--brass-hi) 0%, var(--brass) 45%, var(--brass-lo) 100%);
+.head { height: 40px; background: var(--body); border: 2px solid var(--outline); border-right: none;
+  border-radius: 20px 4px 4px 20px; box-sizing: border-box; }
+.tube { height: 52px; border-radius: 0 10px 10px 0; position: relative; box-sizing: border-box;
+  background: var(--body); border: 2px solid var(--outline); box-shadow: 0 0 0 1px var(--line);
   display: grid; grid-template-columns: 22% repeat(6, 1fr) 10%; align-items: center; justify-items: center; }
+.sensor { grid-row: 1; width: 18px; height: 18px; border-radius: 50%; border: 2px dashed var(--outline);
+  box-sizing: border-box; position: relative; pointer-events: none; }
+.sensor span { position: absolute; left: 50%; transform: translateX(-50%); font-family: var(--mono); font-size: 0.65rem;
+  color: var(--muted); white-space: nowrap; }
+.sensor span { top: 33px; }
+.sensor.thumb { grid-column: 2 / 4; }   /* on the back of the WARBL, between L1 and L2 */
+.sensor.bell { grid-column: -2; background: conic-gradient(var(--covered) calc(var(--cover, 0) * 360deg), transparent 0); }
 .hole { grid-row: 1; width: 64px; height: 64px; border-radius: 50%; border: none; padding: 0; background: transparent;
   display: grid; place-items: center; cursor: pointer; position: relative; }
 .hole::before { content: ""; width: 26px; height: 26px; border-radius: 50%; background: var(--hole);
-  box-shadow: inset 0 3px 4px rgba(0,0,0,.6); transition: transform .08s; }
-.hole.covered::before { background: var(--covered); box-shadow: 0 0 0 5px color-mix(in srgb, var(--covered) 35%, transparent); transform: scale(1.15); }
+  box-shadow: inset 0 0 0 2px var(--outline); transition: transform .08s; }
+.hole.covered::before { background: var(--covered); box-shadow: inset 0 0 0 2px var(--outline), 0 0 0 5px color-mix(in srgb, var(--covered) 35%, transparent); transform: scale(1.15); }
 .hole.partial::before { background: conic-gradient(var(--covered) calc(var(--cover, 0) * 360deg), var(--hole) 0); }
 .hole:focus-visible { outline: 3px solid var(--ink); outline-offset: -6px; border-radius: 50%; }
-.tube.seven { grid-template-columns: 20% repeat(7, 1fr) 5%; }
+.tube.seven { grid-template-columns: 20% repeat(7, 1fr) 7%; }
 .tube:not(.seven) .hole.r4 { display: none; }
 .notes:not(.seven) .key.lowc { display: none; }
 .hole span { position: absolute; bottom: -18px; font-family: var(--mono); font-size: 0.7rem; color: var(--muted); }
@@ -115,14 +120,15 @@ select { font-family: var(--display); font-size: 1rem; padding: 8px 10px; border
   background: var(--bg); color: var(--ink); max-width: 100%; }
 select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
 .midi-grid { display: grid; grid-template-columns: auto auto minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr); gap: 12px; align-items: end; }
-@media (max-width: 720px) { .midi-grid { grid-template-columns: 1fr 1fr; } .midi-grid .wide { grid-column: 1 / -1; } }
+.midi-grid.motion { grid-template-columns: repeat(4, minmax(0, 1fr)) auto; }
+@media (max-width: 720px) { .midi-grid, .midi-grid.motion { grid-template-columns: 1fr 1fr; } .midi-grid .wide { grid-column: 1 / -1; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 
 <div class="wrap">
   <header>
     <div>
-      <h1>Virtual Generation D</h1>
+      <h1>Virtual Woodwind</h1>
       <div class="sub">Physical model. Tuned from actual measurements and audio recordings</div>
     </div>
     <div class="chips">
@@ -132,10 +138,12 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
     </div>
   </header>
 
-  <div class="whistle" aria-label="Whistle body. Tap a hole to cover or uncover it.">
+  <div class="whistle" aria-label="Instrument body, drawn as a WARBL. Tap a hole to cover or uncover it.">
     <div class="head" aria-hidden="true"></div>
     <div class="tube" id="tube">
       <!-- holes 1-6 (and 7, R4, on the low C instrument) from the mouthpiece, placed in grid columns 2-8 -->
+      <div class="sensor thumb" aria-hidden="true" title="Thumb sensor (on the back; not used by these instruments)"><span>thumb</span></div>
+      <div class="sensor bell" aria-hidden="true" title="Bell sensor (not used by these instruments; can send a MIDI CC)"><span>bell</span></div>
     </div>
   </div>
 
@@ -191,12 +199,21 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
         <option value="48">±48 (MPE)</option>
       </select></label>
     </div>
+    <div class="midi-grid motion">
+      <label class="field">X (turn left-right)<select id="motionX" data-axis="x"></select></label>
+      <label class="field">Y (tilt up-down)<select id="motionY" data-axis="y"></select></label>
+      <label class="field">Roll<select id="motionR" data-axis="r"></select></label>
+      <label class="field">Bell sensor<select id="motionB" data-axis="b"></select></label>
+      <button class="btn ghost" id="motionCenterBtn" type="button" title="Take the WARBL's current position as the middle (64) of X, Y and roll">Center</button>
+    </div>
     <dl class="readout">
       <dt>Note</dt><dd id="mNoteOut">–</dd>
       <dt>Pitch</dt><dd id="mPitchOut">–</dd>
       <dt>Breath</dt><dd id="mBreathOut">–</dd>
+      <dt>Sensors</dt><dd id="mMotionOut">–</dd>
     </dl>
     <p class="note"><b>How it plays:</b> one note, D6, starts when the model starts sounding and stops when it stops (or when you stop blowing). Everything in between, slurs and octave jumps included, is pitch bend taken from the pitch the model is actually sounding, so set the synth's bend range to match <b>Bend range</b> (the page also sends it as RPN 0). At ±12, full bend down is D5, the low D, and full up is D7. The low C instrument's low C is below D5: use ±24 (C5 down to D4, up to D8) or ±48, the MPE default for note channels. Pitch is the model's own, so it is as sharp as the real Generation D. On a Mac, send to the IAC Driver (turn it on in Audio MIDI Setup) to reach a synth on the same computer.</p>
+    <p class="note"><b>Sensors:</b> with the WARBL's sensor stream, its motion and bell sensor can send controllers on the same channel. X is turning left-right, Y is tilting the end up-down, and Roll is twisting it; each sends 64 where the WARBL points when MIDI is turned on (or when you press Center) and reaches 0 or 127 at 45 degrees either way. Bell sends 0 open to 127 covered. Defaults are CC 16-19 (general purpose); set any to Off.</p>
   </section>
 </div>
 
@@ -766,6 +783,7 @@ let ctx = null, node = null, sp = null;
 
 // ---------------------------------------------------------------- UI
 const tube = document.getElementById('tube');
+const bellEl = tube.querySelector('.sensor.bell');
 const holeEls = holes.map((_, i) => {
   const b = document.createElement('button');
   b.className = 'hole covered' + (i === 6 ? ' r4' : '');
@@ -1196,6 +1214,9 @@ function onStreamMessage(d, type) {
     setInterval(showRawStats, 1000);
     stat('warbl-connect', { input: 'sensor-stream' });
   }
+  const bell = fresh && streamInfo ? WS.coverage(streamInfo, fresh.holes[0], 0) : null;   // firmware hole 0 = bell
+  if (bell !== null) bellEl.style.setProperty('--cover', bell.toFixed(2));
+  onMotion(msg, bell);                                 // WARBL orientation and bell -> MIDI CCs
   if (!fresh || !streamInfo) return;
   WHISTLE_BITS.forEach((bit, i) => { holes[i] = WS.coverage(streamInfo, fresh.holes[bit], bit); });
   const pa = Math.max(0, WS.pressurePa(streamInfo, fresh.pressure)) * breathGain;
@@ -1249,8 +1270,16 @@ let bendRange = 12;              // semitones each way
 let midiOn = false, muted = false, midiOut = null, midiCh = 0, breathCc = '2';
 let mSounding = false, mBend = -1, mBreath = -1, mUi = { g: false, f: 0, bend: 8192, b: 0 }, mUiPending = false;
 const PREF_KEY = 'vw.midiOut';
+// WARBL orientation and bell sensor (sensor stream only) as CCs: X = yaw (turning left-right), Y = elevation
+// (tilting the end up-down), roll: 64 at the centre, 0/127 at ±MOTION_SPAN degrees. Centre: where the WARBL
+// points when MIDI out is turned on or Center is pressed. Bell: 0 open .. 127 covered (calibrated coverage).
+const MOTION_SPAN = 45;
+const MOTION_CCS = [['off', 'Off'], ['16', 'CC 16 GP 1'], ['17', 'CC 17 GP 2'], ['18', 'CC 18 GP 3'], ['19', 'CC 19 GP 4'],
+  ['1', 'CC 1 Mod wheel'], ['11', 'CC 11 Expression'], ['74', 'CC 74 Brightness'], ['71', 'CC 71 Resonance'], ['10', 'CC 10 Pan']];
+const motionCc = { x: '16', y: '17', r: '18', b: '19' };
+let motionZero = null, motionLast = { x: -1, y: -1, r: -1, b: -1 }, motionUi = null;
 function loadPrefs() { try { return JSON.parse(localStorage.getItem(PREF_KEY)) || {}; } catch (e) { return {}; } }
-function savePrefs() { try { localStorage.setItem(PREF_KEY, JSON.stringify({ out: midiOut && midiOut.name, ch: midiCh, cc: breathCc, br: bendRange })); } catch (e) {} }
+function savePrefs() { try { localStorage.setItem(PREF_KEY, JSON.stringify({ out: midiOut && midiOut.name, ch: midiCh, cc: breathCc, br: bendRange, mo: motionCc })); } catch (e) {} }
 
 const outSel = document.getElementById('midiOutSel'), chSel = document.getElementById('midiChSel'), ccSel = document.getElementById('breathCcSel');
 const bendSel = document.getElementById('bendSel');
@@ -1261,7 +1290,40 @@ for (let c = 0; c < 16; c++) { const o = document.createElement('option'); o.val
   if (p.cc && [...ccSel.options].some((o) => o.value === p.cc)) breathCc = p.cc;
   if (BEND_RANGES.includes(p.br)) bendRange = p.br;
   chSel.value = String(midiCh); ccSel.value = breathCc; bendSel.value = String(bendRange);
+  if (p.mo) for (const a of ['x', 'y', 'r', 'b']) if (MOTION_CCS.some(([v]) => v === p.mo[a])) motionCc[a] = p.mo[a];
 }
+
+function wrap180(d) { return ((d + 540) % 360) - 180; }
+function onMotion(msg, bell) {
+  const a = { x: msg.yaw, y: msg.elevation, r: msg.roll };
+  if (!midiOn || !Number.isFinite(a.x)) return;
+  if (!motionZero) motionZero = a;
+  const v = {};
+  for (const k of ['x', 'y', 'r', 'b']) {
+    if (k === 'b') { if (bell === null) continue; v.b = Math.round(bell * 127); }
+    else v[k] = Math.max(0, Math.min(127, Math.round(64 + wrap180(a[k] - motionZero[k]) / MOTION_SPAN * 63.5)));
+    if (motionCc[k] !== 'off' && v[k] !== motionLast[k]) { motionLast[k] = v[k]; midiSend([0xB0 | midiCh, Number(motionCc[k]), v[k]]); }
+  }
+  if (!motionUi) requestAnimationFrame(drawMotionUi);
+  motionUi = v;
+}
+function drawMotionUi() {
+  const el = document.getElementById('mMotionOut'), v = motionUi; motionUi = null;
+  if (!midiOn) { el.textContent = '–'; return; }
+  if (!v) { el.textContent = 'needs the WARBL sensor stream'; return; }
+  el.textContent = ['x', 'y', 'r', 'b'].filter((k) => k in v).map((k) => ({ x: 'X', y: 'Y', r: 'roll', b: 'bell' })[k] + ' ' +
+    (motionCc[k] === 'off' ? 'off' : 'CC ' + motionCc[k] + ' = ' + v[k])).join(' · ');
+}
+for (const sel of document.querySelectorAll('.motion select')) {
+  const k = sel.dataset.axis;
+  for (const [val, label] of MOTION_CCS) { const o = document.createElement('option'); o.value = val; o.textContent = label; sel.appendChild(o); }
+  sel.value = motionCc[k];
+  sel.addEventListener('change', () => {
+    if (motionCc[k] !== 'off' && midiOn) midiSend([0xB0 | midiCh, Number(motionCc[k]), k === 'b' ? 0 : 64]);   // park the old controller (middle; bell: open)
+    motionCc[k] = sel.value; motionLast[k] = -1; savePrefs();
+  });
+}
+document.getElementById('motionCenterBtn').addEventListener('click', () => { motionZero = null; motionLast = { x: -1, y: -1, r: -1, b: -1 }; });
 
 function midiSend(bytes) { if (midiOut) { try { midiOut.send(bytes); } catch (e) { console.warn('[midi out]', e); } } }
 function sendBendRange() {
@@ -1341,7 +1403,7 @@ function listOutputs() {
 function setOut(port) {
   if (port === midiOut) return;
   midiAllOff();
-  midiOut = port; mBend = -1; mBreath = -1;
+  midiOut = port; mBend = -1; mBreath = -1; motionLast = { x: -1, y: -1, r: -1, b: -1 };
   if (midiOn && midiOut) sendBendRange();
   savePrefs(); showMidiOut();
 }
@@ -1352,14 +1414,14 @@ function showMidiOut() {
   if (!midiOn) { chip.textContent = 'MIDI out off'; chip.className = 'chip'; }
   else if (!midiOut) { chip.textContent = 'MIDI out: no output'; chip.className = 'chip err'; }
   else { chip.textContent = 'MIDI out: ' + midiOut.name + ' ch ' + (midiCh + 1); chip.className = 'chip on'; }
-  drawMidiUi();
+  drawMidiUi(); drawMotionUi();
 }
 async function toggleMidiOut() {
   if (!midiOn) {
     if (!navigator.requestMIDIAccess) { const c = document.getElementById('midiOutChip'); c.textContent = 'No Web MIDI here'; c.className = 'chip err'; return; }
     try { await getMidiAccess(); } catch (e) { const c = document.getElementById('midiOutChip'); c.textContent = 'MIDI blocked'; c.className = 'chip err'; return; }
     if (!midiAccess.vwWatching) { midiAccess.vwWatching = true; midiAccess.addEventListener('statechange', (e) => { if (midiOn && e.port.type === 'output') listOutputs(); }); }
-    midiOn = true;
+    midiOn = true; motionZero = null; motionLast = { x: -1, y: -1, r: -1, b: -1 };
     listOutputs();
     if (midiOut) sendBendRange();
     if (!ctx) await start();
@@ -1376,7 +1438,7 @@ async function toggleMidiOut() {
 document.getElementById('midiOutBtn').addEventListener('click', toggleMidiOut);
 outSel.addEventListener('change', () => setOut(midiAccess && midiAccess.outputs.get(outSel.value) || null));
 chSel.addEventListener('change', () => {
-  midiAllOff(); midiCh = Number(chSel.value); mBend = -1; mBreath = -1;
+  midiAllOff(); midiCh = Number(chSel.value); mBend = -1; mBreath = -1; motionLast = { x: -1, y: -1, r: -1, b: -1 };
   if (midiOn && midiOut) sendBendRange();
   savePrefs(); showMidiOut();
 });
