@@ -303,13 +303,35 @@ const VW_PRESETS = {
   }, rawGain: 83 },
 };
 
+// Generation D extended with a low C hole for the R4 little finger (hole 7, open by default; closing it plays a
+// whole tone below the six-finger D). Generation D's bore and six holes unchanged; the body lengthened from 263.4
+// to 298.2 mm (window to foot) and an 8.4 mm hole at 259.6 mm, fitted with the impedance model
+// (acoustics/design_generation_d_low_c.py). A wider bore was tried and was less stable:
+// docs/results/2026-11-30-generation-d-low-c.md.
+const VW_LOW_C = { length: 298.2, pos: 259.6, dia: 8.4 };   // mm
+function vwGenerationDLowC() {
+  const g = vwGenerationD();
+  g.length = VW_LOW_C.length / 1000;
+  g.holePos.push(VW_LOW_C.pos / 1000);
+  g.holeRadius.push(VW_LOW_C.dia / 2 / 1000);
+  g.chimney.push(0.4 / 1000);
+  return g;
+}
+
+// Instruments on the play page. holes: how many of the page's seven finger holes (L1 L2 L3 R1 R2 R3 R4) it uses.
+const VW_INSTRUMENTS = {
+  generationD: { name: 'Generation D', geometry: vwGenerationD, holes: 6 },
+  generationDLowC: { name: 'Generation D + low C (R4)', geometry: vwGenerationDLowC, holes: 7 },
+};
+
 // Build a whistle for a page mode: 'off' Generation D, 'release' Generation D with wall losses only in
-// note tails, 'retuned' the generationDWall preset.
-function vwMakeVariant(mode, sampleRate) {
+// note tails, 'retuned' the generationDWall preset. inst: a VW_INSTRUMENTS key (default Generation D);
+// the wall-loss and jet settings are the same for every instrument.
+function vwMakeVariant(mode, sampleRate, inst = 'generationD') {
   const p = mode === 'retuned' ? VW_PRESETS.generationDWall : VW_PRESETS.generationD;
-  const w = new VwWhistle(vwGenerationD(), Object.assign({ sampleRate }, p.settings));
+  const w = new VwWhistle(VW_INSTRUMENTS[inst].geometry(), Object.assign({ sampleRate }, p.settings));
   if (mode === 'release') w.setWallLoss(1, true);
   return { w, rawGain: p.rawGain };
 }
 
-if (typeof module !== 'undefined') module.exports = { VwWhistle, vwGenerationD, VW_DEFAULT_SETTINGS, VW_MAX_HOLES, VW_HOLE_LEAK, vwFitWallLoss, VW_PRESETS, vwMakeVariant };
+if (typeof module !== 'undefined') module.exports = { VwWhistle, vwGenerationD, vwGenerationDLowC, VW_INSTRUMENTS, VW_DEFAULT_SETTINGS, VW_MAX_HOLES, VW_HOLE_LEAK, vwFitWallLoss, VW_PRESETS, vwMakeVariant };

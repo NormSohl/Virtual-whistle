@@ -52,6 +52,17 @@ def generation_d_config(**overrides) -> dict:
     return cfg
 
 
+def generation_d_low_c_config(**overrides) -> dict:
+    """Generation D plus the R4 low C hole (hole 7) and a longer body (acoustics.design_generation_d_low_c).
+    Control rows need seven openness columns; R4 open (1.0) plays Generation D's scale."""
+    from acoustics.design_generation_d_low_c import LENGTH, R4_DIA, R4_POS, WALL
+
+    cfg = generation_d_config()
+    cfg.update(length=LENGTH, num_holes=7, hole7_pos=R4_POS, hole7_dia=R4_DIA, hole7_wall=WALL)
+    cfg.update(overrides)
+    return cfg
+
+
 def write_config(cfg: dict, path: Path) -> None:
     path.write_text("".join(f"{k} = {v}\n" for k, v in cfg.items()))
 

@@ -70,6 +70,9 @@ h1 { font-size: 1.75rem; font-weight: 700; letter-spacing: 0.01em; margin: 0; te
 .hole.covered::before { background: var(--covered); box-shadow: 0 0 0 5px color-mix(in srgb, var(--covered) 35%, transparent); transform: scale(1.15); }
 .hole.partial::before { background: conic-gradient(var(--covered) calc(var(--cover, 0) * 360deg), var(--hole) 0); }
 .hole:focus-visible { outline: 3px solid var(--ink); outline-offset: -6px; border-radius: 50%; }
+.tube.seven { grid-template-columns: 20% repeat(7, 1fr) 5%; }
+.tube:not(.seven) .hole.r4 { display: none; }
+.notes:not(.seven) .key.lowc { display: none; }
 .hole span { position: absolute; bottom: -18px; font-family: var(--mono); font-size: 0.7rem; color: var(--muted); }
 
 /* Controls */
@@ -108,7 +111,7 @@ label.field { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem
 select { font-family: var(--display); font-size: 1rem; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line);
   background: var(--bg); color: var(--ink); max-width: 100%; }
 select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
-.midi-grid { display: grid; grid-template-columns: auto auto minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.4fr); gap: 12px; align-items: end; }
+.midi-grid { display: grid; grid-template-columns: auto auto minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr); gap: 12px; align-items: end; }
 @media (max-width: 720px) { .midi-grid { grid-template-columns: 1fr 1fr; } .midi-grid .wide { grid-column: 1 / -1; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
@@ -129,13 +132,14 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
   <div class="whistle" aria-label="Whistle body. Tap a hole to cover or uncover it.">
     <div class="head" aria-hidden="true"></div>
     <div class="tube" id="tube">
-      <!-- holes 1-6 from the mouthpiece, placed in grid columns 2-7 -->
+      <!-- holes 1-6 (and 7, R4, on the low C instrument) from the mouthpiece, placed in grid columns 2-8 -->
     </div>
   </div>
 
   <div class="bench">
     <section class="panel">
       <h2>Fingering</h2>
+      <label class="field">Instrument<select id="instSel"></select></label>
       <div class="notes" id="notes"></div>
       <div class="row">
         <button class="btn" id="startBtn" type="button">Start sound</button>
@@ -178,13 +182,18 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
         <option value="at">Channel aftertouch</option>
         <option value="off">Off</option>
       </select></label>
+      <label class="field">Bend range<select id="bendSel">
+        <option value="12">±12</option>
+        <option value="24">±24</option>
+        <option value="48">±48 (MPE)</option>
+      </select></label>
     </div>
     <dl class="readout">
       <dt>Note</dt><dd id="mNoteOut">–</dd>
       <dt>Pitch</dt><dd id="mPitchOut">–</dd>
       <dt>Breath</dt><dd id="mBreathOut">–</dd>
     </dl>
-    <p class="note"><b>How it plays:</b> one note, D6, starts when the model starts sounding and stops when it stops (or when you stop blowing). Everything in between, slurs and octave jumps included, is pitch bend taken from the pitch the model is actually sounding, so set the synth's bend range to <b>±12 semitones</b> (the page also sends it as RPN 0). Full bend down is D5, the low D; full up is D7. Pitch is the model's own, so it is as sharp as the real Generation D. On a Mac, send to the IAC Driver (turn it on in Audio MIDI Setup) to reach a synth on the same computer.</p>
+    <p class="note"><b>How it plays:</b> one note, D6, starts when the model starts sounding and stops when it stops (or when you stop blowing). Everything in between, slurs and octave jumps included, is pitch bend taken from the pitch the model is actually sounding, so set the synth's bend range to match <b>Bend range</b> (the page also sends it as RPN 0). At ±12, full bend down is D5, the low D, and full up is D7. The low C instrument's low C is below D5: use ±24 (C5 down to D4, up to D8) or ±48, the MPE default for note channels. Pitch is the model's own, so it is as sharp as the real Generation D. On a Mac, send to the IAC Driver (turn it on in Audio MIDI Setup) to reach a synth on the same computer.</p>
   </section>
 </div>
 
@@ -203,16 +212,24 @@ const REG = {
   'xooooo': [[0.15, 0.45], [0.50, 1.25]],
   'oooooo': [[0.15, 0.50], [0.55, 1.25]],
   'oxxxxx': [null, [0.25, 0.60]],
+  // Low C (R4 closed) on the low C instrument: measured with tongued starts in the real-time engine,
+  // docs/results/2026-11-30-generation-d-low-c.md.
+  'xxxxxxx': [[0.05, 0.12], [0.14, 0.44]],
 };
 const NOTES = [
   ['D', 'xxxxxx'], ['E', 'xxxxxo'], ['F#', 'xxxxoo'], ['G', 'xxxooo'],
-  ['A', 'xxoooo'], ['B', 'xooooo'], ['C#', 'oooooo'], ["D'", 'oxxxxx'],
+  ['A', 'xxoooo'], ['B', 'xooooo'], ['C#', 'oooooo'], ["D'", 'oxxxxx'], ['C', 'xxxxxxx'],
 ];
 const NAME = Object.fromEntries(NOTES.map(([n, p]) => [p, n]));
 const MAX_BREATH = 1.25;      // pad top, as a fraction of 1500 Pa
 
 // ---------------------------------------------------------------- state
-const holes = [0, 0, 0, 0, 0, 0];   // 1 = covered
+const holes = [0, 0, 0, 0, 0, 0, 0];   // 1 = covered; L1 L2 L3 R1 R2 R3, then R4 (low C instrument only)
+// Instrument: a VW_INSTRUMENTS key, remembered in the browser. Generation D ignores hole 7 (R4).
+const INST_KEY = 'vw.instrument';
+let inst = 'generationD';
+try { const v = localStorage.getItem(INST_KEY); if (v && VW_INSTRUMENTS[v]) inst = v; } catch (e) {}
+const nHoles = () => VW_INSTRUMENTS[inst].holes;
 let breath = 0;
 let ctx = null, node = null, sp = null;
 
@@ -220,35 +237,39 @@ let ctx = null, node = null, sp = null;
 const tube = document.getElementById('tube');
 const holeEls = holes.map((_, i) => {
   const b = document.createElement('button');
-  b.className = 'hole covered';
+  b.className = 'hole covered' + (i === 6 ? ' r4' : '');
   b.type = 'button';
   b.id = 'hole' + (i + 1);
   b.style.gridColumn = String(i + 2);
-  b.setAttribute('aria-label', 'Hole ' + (i + 1));
-  b.innerHTML = '<span>' + (i + 1) + '</span>';
+  b.setAttribute('aria-label', i === 6 ? 'Hole 7, low C (R4 little finger)' : 'Hole ' + (i + 1));
+  b.innerHTML = '<span>' + (i === 6 ? 'R4' : i + 1) + '</span>';
   b.addEventListener('pointerdown', (e) => { e.preventDefault(); holes[i] = holes[i] ? 0 : 1; update(); });
   b.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); holes[i] = holes[i] ? 0 : 1; update(); } });
   tube.appendChild(b);
   return b;
 });
 holes.fill(1);
+holes[6] = 0;   // R4 rests off its hole: D with six fingers, as on Generation D
 
 const notesEl = document.getElementById('notes');
 const keyEls = NOTES.map(([n, p]) => {
   const b = document.createElement('button');
-  b.className = 'key'; b.type = 'button'; b.textContent = n; b.id = 'key-' + n.replace("'", '2').replace('#', 's');
-  b.addEventListener('click', () => { [...p].forEach((c, i) => holes[i] = c === 'x' ? 1 : 0); update(); });
+  b.className = 'key' + (p.length === 7 ? ' lowc' : ''); b.type = 'button'; b.textContent = n; b.id = 'key-' + n.replace("'", '2').replace('#', 's');
+  b.addEventListener('click', () => { holes[6] = 0; [...p].forEach((c, i) => holes[i] = c === 'x' ? 1 : 0); update(); });
   notesEl.appendChild(b);
   return [b, p];
 });
 
 const pad = document.getElementById('pad');
 const level = document.getElementById('level');
-function pattern() { return holes.map((h) => (h > 0.75 ? 'x' : h < 0.25 ? 'o' : 'h')).join(''); }
+function pattern() { return holes.slice(0, nHoles()).map((h) => (h > 0.75 ? 'x' : h < 0.25 ? 'o' : 'h')).join(''); }
+// REG / NAME / note-key lookup: the six finger holes, except low C (all seven closed). R4 closed under an
+// open finger hole barely moves the pitch, so it shares the six-hole entry.
+function chartKey(p) { return p === 'xxxxxxx' ? p : p.slice(0, 6); }
 
 function drawBands() {
   pad.querySelectorAll('.band, .lbl').forEach((e) => e.remove());
-  const r = REG[pattern()];
+  const r = REG[chartKey(pattern())];
   if (!r) return;
   r.forEach((range, k) => {
     if (!range) return;
@@ -274,11 +295,11 @@ function update() {
   });
   const p = pattern();
   document.getElementById('patOut').textContent = p;
-  const reg = REG[p];
-  let name = NAME[p] || '–';
+  const reg = REG[chartKey(p)];
+  let name = NAME[chartKey(p)] || '–';
   if (reg && breath > 0 && reg[1] && breath >= reg[1][0] && name !== "D'") name = name + "'";
   document.getElementById('noteOut').textContent = name;
-  keyEls.forEach(([b, kp]) => b.classList.toggle('active', kp === p));
+  keyEls.forEach(([b, kp]) => b.classList.toggle('active', kp === chartKey(p) && (kp.length === 7 || nHoles() === 6 || holes[6] < 0.5)));
   drawBands();
   send();
 }
@@ -317,7 +338,7 @@ class WhistleProc extends AudioWorkletProcessor {
     super();
     this.factor = Math.max(1, Math.round(96000 / sampleRate));
     this.w = new VwWhistle(vwGenerationD(), { sampleRate: sampleRate * this.factor });
-    this.tHoles = [0,0,0,0,0,0]; this.cHoles = [0,0,0,0,0,0];
+    this.tHoles = [0,0,0,0,0,0,1]; this.cHoles = [0,0,0,0,0,0,1];
     this.tBreath = 0; this.cBreath = 0;
     this.gain = 0.0006;   // raw model peaks ~1100 at full second-octave breath
     this.rec = false;
@@ -330,8 +351,8 @@ class WhistleProc extends AudioWorkletProcessor {
       if ('mute' in e.data) { this.mute = e.data.mute; return; }
       if ('track' in e.data) { this.track = e.data.track; return; }
       if ('wall' in e.data) {
-        const v = vwMakeVariant(e.data.wall, sampleRate * this.factor);
-        for (let i = 0; i < 6; i++) v.w.setOpenness(i, this.cHoles[i], true);
+        const v = vwMakeVariant(e.data.wall, sampleRate * this.factor, e.data.inst);
+        for (let i = 0; i < v.w.nh; i++) v.w.setOpenness(i, this.cHoles[i], true);
         this.w = v.w; this.gain = 0.0006 * v.rawGain; return;
       }
       this.tHoles = e.data.holes; this.tBreath = e.data.breath;
@@ -354,7 +375,7 @@ class WhistleProc extends AudioWorkletProcessor {
     for (let k = 0; k < n; k++) {
       let acc = 0;
       for (let j = 0; j < this.factor; j++) {
-        for (let i = 0; i < 6; i++) {
+        for (let i = 0; i < this.w.nh; i++) {
           const d = this.tHoles[i] - this.cHoles[i];
           if (d !== 0) { this.cHoles[i] += Math.abs(d) <= fStep ? d : Math.sign(d) * fStep; this.w.setOpenness(i, this.cHoles[i]); }
         }
@@ -370,7 +391,7 @@ class WhistleProc extends AudioWorkletProcessor {
     }
     for (let c = 1; c < outputs[0].length; c++) outputs[0][c].set(out);
     // Recording: the controls the model actually used this block (after smoothing) plus its audio.
-    if (this.rec) this.port.postMessage({ t: currentFrame / sampleRate, o: this.cHoles.slice(), b: this.cBreath, a: this.y.slice() });
+    if (this.rec) this.port.postMessage({ t: currentFrame / sampleRate, o: this.cHoles.slice(0, this.w.nh), b: this.cBreath, a: this.y.slice() });
     return true;
   }
 }
@@ -399,7 +420,7 @@ async function start() {
     sp = ctx.createScriptProcessor(512, 0, 2);
     sp.whistle = w; sp.factor = factor; sp.gain = 0.0006;
     sp.target = message();
-    const cur = { holes: [0, 0, 0, 0, 0, 0], breath: 0 };
+    const cur = { holes: [0, 0, 0, 0, 0, 0, 1], breath: 0 };
     sp.cur = cur;
     sp.tracker = new VwPitchTracker(ctx.sampleRate);
     let spFrame = 0;
@@ -408,13 +429,13 @@ async function start() {
       const w = sp.whistle, gain = sp.gain;   // the selector can swap the whistle between buffers
       if (!sp.lin || sp.lin.length !== L.length) { sp.lin = new Float32Array(L.length); sp.y = new Float32Array(L.length); }
       for (let b = 0; b < L.length; b += 32) {
-        if (rec) onRecBlock({ data: { t: (spFrame + b) / ctx.sampleRate, o: cur.holes.slice(), b: cur.breath, a: null } });
+        if (rec) onRecBlock({ data: { t: (spFrame + b) / ctx.sampleRate, o: cur.holes.slice(0, w.nh), b: cur.breath, a: null } });
         const f = 1 / (0.015 * ctx.sampleRate * factor), d0 = sp.target.breath - cur.breath, s = 32 / (0.008 * ctx.sampleRate) * Math.max(0.3, d0 > 0 ? sp.target.breath : cur.breath);
         const d = sp.target.breath - cur.breath; cur.breath += Math.abs(d) <= s ? d : Math.sign(d) * s; w.setBreath(cur.breath);
         for (let k = b; k < b + 32; k++) {
           let a = 0;
           for (let j = 0; j < factor; j++) {
-            for (let i = 0; i < 6; i++) { const dh = sp.target.holes[i] - cur.holes[i]; if (dh !== 0) { cur.holes[i] += Math.abs(dh) <= f ? dh : Math.sign(dh) * f; w.setOpenness(i, cur.holes[i]); } }
+            for (let i = 0; i < w.nh; i++) { const dh = sp.target.holes[i] - cur.holes[i]; if (dh !== 0) { cur.holes[i] += Math.abs(dh) <= f ? dh : Math.sign(dh) * f; w.setOpenness(i, cur.holes[i]); } }
             a += w.process();
           }
           sp.lin[k] = gain * a / factor;
@@ -443,7 +464,7 @@ document.getElementById('startBtn').addEventListener('click', start);
 
 // ---------------------------------------------------------------- Recording
 // Record saves two files to Downloads: the model's audio (32-bit float WAV, mono) and the
-// controls it used (CSV "t,o1..o6,breath", one row per audio block, after the page's
+// controls it used (CSV "t,o1..oN,breath", N = the instrument's holes, one row per audio block, after the page's
 // finger/breath smoothing), which render/render can replay offline.
 let rec = null;
 function onRecBlock(e) {
@@ -475,7 +496,7 @@ async function toggleRecord() {
   const btn = document.getElementById('recBtn');
   if (!rec) {
     if (!ctx) await start();
-    rec = { t0: null, audio: [], rows: [], shown: -1, sr: ctx.sampleRate, input: (rawSeen ? 'raw' : 'stock') + (node ? '' : '-sp') };
+    rec = { t0: null, audio: [], rows: [], shown: -1, sr: ctx.sampleRate, input: (rawSeen ? 'raw' : 'stock') + (node ? '' : '-sp'), n: nHoles(), inst };
     if (node) node.port.postMessage({ rec: true });
     btn.textContent = 'Stop (0 s)'; btn.classList.remove('ghost');
     return;
@@ -486,20 +507,38 @@ async function toggleRecord() {
   if (!r.audio.length) return;
   const d = new Date(), z = (x) => String(x).padStart(2, '0');
   const stamp = d.getFullYear() + z(d.getMonth() + 1) + z(d.getDate()) + '-' + z(d.getHours()) + z(d.getMinutes()) + z(d.getSeconds());
-  const base = 'vw-take-' + stamp + '-' + r.input + '-' + r.sr;
+  const base = 'vw-take-' + stamp + (r.inst === 'generationD' ? '' : '-' + r.inst) + '-' + r.input + '-' + r.sr;
   download(wavFloat32(r.audio, r.sr), base + '.wav');
-  download(new Blob(['t,o1,o2,o3,o4,o5,o6,breath\n' + r.rows.join('\n') + '\n'], { type: 'text/csv' }), base + '.csv');
+  const head = ['t', ...Array.from({ length: r.n }, (_, i) => 'o' + (i + 1)), 'breath'].join(',');
+  download(new Blob([head + '\n' + r.rows.join('\n') + '\n'], { type: 'text/csv' }), base + '.csv');
 }
 document.getElementById('recBtn').addEventListener('click', toggleRecord);
+
+// ---------------------------------------------------------------- Instrument
+const instSel = document.getElementById('instSel');
+for (const [k, v] of Object.entries(VW_INSTRUMENTS)) { const o = document.createElement('option'); o.value = k; o.textContent = v.name; instSel.appendChild(o); }
+function applyInstrument() {
+  instSel.value = inst;
+  tube.classList.toggle('seven', nHoles() === 7);
+  notesEl.classList.toggle('seven', nHoles() === 7);
+  if (ctx) sendWall();
+  update();
+}
+instSel.addEventListener('change', () => {
+  if (rec) toggleRecord();   // a take keeps one instrument (and one CSV column count)
+  inst = instSel.value;
+  try { localStorage.setItem(INST_KEY, inst); } catch (e) {}
+  applyInstrument();
+});
 
 // Generation D with wall losses only in note tails (Norm's choice by ear, 2026-11-10; the page no longer
 // offers the other modes, which vwMakeVariant still builds for offline checks).
 const wallMode = 'release';
 function sendWall() {
-  if (node) node.port.postMessage({ wall: wallMode });
+  if (node) node.port.postMessage({ wall: wallMode, inst });
   if (sp && sp.whistle) {
-    const v = vwMakeVariant(wallMode, ctx.sampleRate * sp.factor);
-    for (let i = 0; i < 6; i++) v.w.setOpenness(i, sp.cur.holes[i], true);
+    const v = vwMakeVariant(wallMode, ctx.sampleRate * sp.factor, inst);
+    for (let i = 0; i < v.w.nh; i++) v.w.setOpenness(i, sp.cur.holes[i], true);
     sp.whistle = v.w; sp.gain = 0.0006 * v.rawGain;
   }
 }
@@ -513,7 +552,7 @@ function sendWall() {
 //  2. Older firmware: Config Tool communication mode (CC 102 = 126). Hole bitmask on
 //     CC 114/115 and pressure on CC 116/118, ~40 per second, holes only open or closed.
 // Firmware hole order: 0 bell, 1 R4, 2 R3, 3 R2, 4 R1, 5 L3, 6 L2, 7 L1, 8 thumb.
-const WHISTLE_BITS = [7, 6, 5, 4, 3, 2];   // whistle holes 1-6 = L1 L2 L3 R1 R2 R3
+const WHISTLE_BITS = [7, 6, 5, 4, 3, 2, 1];   // whistle holes 1-7 = L1 L2 L3 R1 R2 R3 R4 (R4: low C instrument only)
 const WS = WarblStream;
 let midiOuts = [], ambient = null, msb114 = 0, lsbPressure = 0;
 let streamInfo = null, rawSeen = false, uiPending = false, keepalive = null;
@@ -657,31 +696,35 @@ addEventListener('pagehide', () => {
 // ---------------------------------------------------------------- MIDI out
 // The model plays; MIDI follows what it sounds. A tracker on the model's own audio (web/pitch-tracker.js)
 // gives a gate (sounding or not) and the pitch it is sounding. One note, D6, is held while the gate is on;
-// the pitch goes out as 14-bit pitch bend over Norm's standard +-12 semitones, so the bend covers D5 (low D,
-// full down) to D7 (full up): two octaves of slurs and octave jumps with no retriggering.
+// the pitch goes out as 14-bit pitch bend over the chosen range: Norm's standard +-12 semitones covers D5 (low D,
+// full down) to D7 (full up), two octaves of slurs and octave jumps with no retriggering. The low C instrument's
+// low C is below D5, so the panel also offers +-24 and +-48 (the MPE default for member channels).
 // Breath: the breath the model is being driven with (after the WARBL breath mapping and the page's ramps),
 // 0-1500 Pa as 0-127, on the CC chosen in the panel.
 const MIDI_NOTE = 86;            // D6
-const BEND_RANGE = 12;           // semitones each way
+const BEND_RANGES = [12, 24, 48];
+let bendRange = 12;              // semitones each way
 let midiOn = false, muted = false, midiOut = null, midiCh = 0, breathCc = '2';
 let mSounding = false, mBend = -1, mBreath = -1, mUi = { g: false, f: 0, bend: 8192, b: 0 }, mUiPending = false;
 const PREF_KEY = 'vw.midiOut';
 function loadPrefs() { try { return JSON.parse(localStorage.getItem(PREF_KEY)) || {}; } catch (e) { return {}; } }
-function savePrefs() { try { localStorage.setItem(PREF_KEY, JSON.stringify({ out: midiOut && midiOut.name, ch: midiCh, cc: breathCc })); } catch (e) {} }
+function savePrefs() { try { localStorage.setItem(PREF_KEY, JSON.stringify({ out: midiOut && midiOut.name, ch: midiCh, cc: breathCc, br: bendRange })); } catch (e) {} }
 
 const outSel = document.getElementById('midiOutSel'), chSel = document.getElementById('midiChSel'), ccSel = document.getElementById('breathCcSel');
+const bendSel = document.getElementById('bendSel');
 for (let c = 0; c < 16; c++) { const o = document.createElement('option'); o.value = String(c); o.textContent = String(c + 1); chSel.appendChild(o); }
 {
   const p = loadPrefs();
   if (Number.isInteger(p.ch) && p.ch >= 0 && p.ch < 16) midiCh = p.ch;
   if (p.cc && [...ccSel.options].some((o) => o.value === p.cc)) breathCc = p.cc;
-  chSel.value = String(midiCh); ccSel.value = breathCc;
+  if (BEND_RANGES.includes(p.br)) bendRange = p.br;
+  chSel.value = String(midiCh); ccSel.value = breathCc; bendSel.value = String(bendRange);
 }
 
 function midiSend(bytes) { if (midiOut) { try { midiOut.send(bytes); } catch (e) { console.warn('[midi out]', e); } } }
 function sendBendRange() {
   const st = 0xB0 | midiCh;   // RPN 0 (pitch bend sensitivity) = 12 semitones, 0 cents, then RPN null
-  midiSend([st, 101, 0]); midiSend([st, 100, 0]); midiSend([st, 6, BEND_RANGE]); midiSend([st, 38, 0]);
+  midiSend([st, 101, 0]); midiSend([st, 100, 0]); midiSend([st, 6, bendRange]); midiSend([st, 38, 0]);
   midiSend([st, 101, 127]); midiSend([st, 100, 127]);
 }
 function sendBreath(v) {
@@ -693,7 +736,7 @@ function sendBreath(v) {
 function sendBend(v) { mBend = v; midiSend([0xE0 | midiCh, v & 0x7F, v >> 7]); }
 function bendFor(f) {
   const semis = 69 + 12 * Math.log2(f / 440) - MIDI_NOTE;
-  return Math.max(0, Math.min(16383, Math.round(8192 + semis / BEND_RANGE * 8192)));
+  return Math.max(0, Math.min(16383, Math.round(8192 + semis / bendRange * 8192)));
 }
 function midiAllOff() {
   if (mSounding) midiSend([0x80 | midiCh, MIDI_NOTE, 0]);
@@ -712,7 +755,7 @@ function onTrack(m) {
       midiSend([0x90 | midiCh, MIDI_NOTE, 100]);
       mSounding = true;
     } else {
-      if (Math.abs(bend - mBend) >= 2) sendBend(bend);         // 2 units = 0.3 cents
+      if (Math.abs(bend - mBend) >= 2) sendBend(bend);         // 2 units = 0.3 cents at ±12, 1.2 at ±48
       sendBreath(bv);
     }
     mUi.bend = bend;
@@ -727,7 +770,7 @@ function onTrack(m) {
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 function drawMidiUi() {
   mUiPending = false;
-  const u = mUi, semi = (u.bend - 8192) / 8192 * BEND_RANGE;
+  const u = mUi, semi = (u.bend - 8192) / 8192 * bendRange;
   document.getElementById('mNoteOut').textContent = midiOn ? (u.g ? 'D6 on' : 'off') : '–';
   if (midiOn && u.f > 0) {
     const m = 69 + 12 * Math.log2(u.f / 440), r = Math.round(m), c = Math.round((m - r) * 100);
@@ -794,6 +837,11 @@ chSel.addEventListener('change', () => {
   if (midiOn && midiOut) sendBendRange();
   savePrefs(); showMidiOut();
 });
+bendSel.addEventListener('change', () => {
+  bendRange = Number(bendSel.value); mBend = -1;   // the next tracker update re-sends the bend on the new scale
+  if (midiOn && midiOut) sendBendRange();
+  savePrefs(); drawMidiUi();
+});
 ccSel.addEventListener('change', () => {
   if (mBreath > 0) { mBreath = -1; sendBreath(0); }   // park the old controller at 0
   breathCc = ccSel.value; mBreath = -1; savePrefs(); drawMidiUi();
@@ -809,7 +857,7 @@ function setMute(m) {
 }
 document.getElementById('muteBtn').addEventListener('click', () => setMute(!muted));
 
-update();
+applyInstrument();
 setBreath(0);
 </script>
 <script type="text/plain" id="modelSrc">/*__MODEL__*/</script>
