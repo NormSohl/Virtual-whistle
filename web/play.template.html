@@ -1,5 +1,8 @@
 <meta charset="utf-8">
 <title>Virtual Generation D</title>
+<!-- Umami analytics (stats.sohl.com), as on grue.sohl.com. data-domains: only the public host counts,
+     so local and media.sohl.com copies don't. -->
+<script defer src="https://stats.sohl.com/insight" data-website-id="__WOODWIND_ID__" data-domains="woodwind.sohl.com"></script>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@400;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
@@ -401,6 +404,12 @@ registerProcessor('whistle', WhistleProc);
 function message() { return { holes: holes.map((h) => 1 - h), breath }; }   // model wants openness
 function send() { if (node) node.port.postMessage(message()); if (sp) sp.target = message(); }
 
+// ---------------------------------------------------------------- Statistics
+// Umami (stats.sohl.com, cookieless) counts page views on woodwind.sohl.com only (build.py adds the tag;
+// data-domains skips local copies and media.sohl.com). These events say what people do with the page.
+// No device names, no playing data. Silently nothing when the tracker isn't loaded or is blocked.
+function stat(name, data) { try { if (window.umami) window.umami.track(name, data); } catch (e) {} }
+
 async function start() {
   if (ctx) { if (ctx.state === 'suspended') await ctx.resume(); return; }
   const chip = document.getElementById('audioChip');
@@ -459,6 +468,7 @@ async function start() {
   chip.textContent = muted ? 'Audio muted' : 'Audio on'; chip.className = 'chip on';
   document.getElementById('startBtn').textContent = 'Sound on';
   send();
+  stat('sound-start', { engine: node ? 'worklet' : 'script-processor', rate: ctx.sampleRate });
 }
 document.getElementById('startBtn').addEventListener('click', start);
 
@@ -505,6 +515,7 @@ async function toggleRecord() {
   const r = rec; rec = null;
   btn.textContent = 'Record'; btn.classList.add('ghost');
   if (!r.audio.length) return;
+  stat('record-take', { instrument: r.inst, input: r.input });
   const d = new Date(), z = (x) => String(x).padStart(2, '0');
   const stamp = d.getFullYear() + z(d.getMonth() + 1) + z(d.getDate()) + '-' + z(d.getHours()) + z(d.getMinutes()) + z(d.getSeconds());
   const base = 'vw-take-' + stamp + (r.inst === 'generationD' ? '' : '-' + r.inst) + '-' + r.input + '-' + r.sr;
@@ -528,6 +539,7 @@ instSel.addEventListener('change', () => {
   if (rec) toggleRecord();   // a take keeps one instrument (and one CSV column count)
   inst = instSel.value;
   try { localStorage.setItem(INST_KEY, inst); } catch (e) {}
+  stat('instrument', { instrument: inst });
   applyInstrument();
 });
 
@@ -594,7 +606,7 @@ async function connectMidi() {
     const access = await getMidiAccess();
     midiOuts = [...access.outputs.values()];
     const ins = [...access.inputs.values()];
-    if (!ins.length) { chip.textContent = 'No MIDI device found'; chip.className = 'chip err'; return; }
+    if (!ins.length) { chip.textContent = 'No MIDI device found'; chip.className = 'chip err'; stat('warbl-connect', { input: 'none' }); return; }
     ins.forEach((inp) => { inp.onmidimessage = onMidi; });
     if (midiSysex) {
       const ask = () => warblOuts().forEach((o) => { try { o.send(streamConfig(true)); } catch (e) {} });
@@ -608,9 +620,10 @@ async function connectMidi() {
       stopStream();
       warblOuts().forEach((o) => o.send([0xB6, 102, 126]));    // older firmware: Config Tool mode
       chip.textContent = 'WARBL: no sensor stream (on/off holes; firmware 4.8+ streams)'; chip.className = 'chip on';
+      stat('warbl-connect', { input: 'on-off' });
     }, 600);
     if (!ctx) start();
-  } catch (e) { chip.textContent = 'MIDI blocked'; chip.className = 'chip err'; }
+  } catch (e) { chip.textContent = 'MIDI blocked'; chip.className = 'chip err'; stat('warbl-connect', { input: 'blocked' }); }
 }
 // Stream health, shown on the MIDI chip once a second: samples/s, lost (sequence gaps),
 // bad messages (wrong length or count), duplicates, and the longest gap between samples
@@ -653,6 +666,7 @@ function onStreamMessage(d, type) {
     rawSeen = true;
     const chip = document.getElementById('midiChip'); chip.textContent = 'WARBL: sensor stream'; chip.className = 'chip on';
     setInterval(showRawStats, 1000);
+    stat('warbl-connect', { input: 'sensor-stream' });
   }
   if (!fresh || !streamInfo) return;
   WHISTLE_BITS.forEach((bit, i) => { holes[i] = WS.coverage(streamInfo, fresh.holes[bit], bit); });
@@ -822,6 +836,7 @@ async function toggleMidiOut() {
     if (midiOut) sendBendRange();
     if (!ctx) await start();
     if (node) node.port.postMessage({ track: true });
+    stat('midi-out-on', { bend: bendRange });
   } else {
     midiAllOff();
     midiOn = false;
