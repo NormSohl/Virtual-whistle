@@ -1,13 +1,16 @@
-// Offline renderer for the reed cylinder (duduk step 1): config + control script -> mono float WAV.
+// Offline renderer for reed instruments (duduk): config + control script -> mono float WAV.
 //
 //   render_reed config.txt control.csv out.wav
 //
 // config.txt: key = value lines. Lengths in millimetres:
 //   bore_diameter (12), length (354), sample_rate (96000), temp_c (30), dispersion (0.991),
 //   wall_loss (1), noise (0), reed_opening_mm (0.3), reed_stiffness (15e6 Pa/m), reed_freq_hz (480),
-//   reed_q (3.3), reed_width_mm (18),
+//   reed_q (3.3), reed_width_mm (18), reed_length (0: reed inner volume as extra bore, mm),
+//   reed_volume (0: reed cavity as a lumped volume, given as its equivalent length V / S, mm),
+//   num_holes (0..12), holeN_pos (from top of body), holeN_dia (9), holeN_wall (5), radiation (1),
 //   output (0: radiated sound; 1: mouthpiece pressure, Pa), normalize (1: peak to -3 dBFS; 0: raw model output)
-// control.csv: header "t,breath,open,freq", values interpolated linearly between rows.
+// control.csv: header "t,o1..oN,breath,open,freq" (columns by name, N = num_holes; o = hole openness 0
+//   closed .. 1 open), values interpolated linearly between rows.
 //   breath = mouth pressure as a fraction of the closing pressure K H; open, freq = scales on the
 //   reed's rest opening and resonance frequency (1 = as configured).
 #include <cmath>
@@ -45,26 +48,45 @@ std::map<std::string, double> readConfig(const char* path) {
 }
 
 struct Row {
-    double t;
-    float breath, open, freq;
+    double t = 0;
+    float o[vw::kMaxReedHoles] = {};
+    float breath = 0, open = 1, freq = 1;
 };
 
-std::vector<Row> readControl(const char* path) {
+// Columns are found by name; missing open/freq default to 1, missing holes stay closed.
+std::vector<Row> readControl(const char* path, int& nHoleCols) {
     std::vector<Row> rows;
     std::ifstream f(path);
     std::string line;
-    std::getline(f, line);  // header
+    std::getline(f, line);
+    std::vector<std::string> cols;
+    {
+        std::stringstream hs(line);
+        std::string c;
+        while (std::getline(hs, c, ',')) {
+            c.erase(c.find_last_not_of(" \t\r") + 1);
+            cols.push_back(c);
+        }
+    }
+    nHoleCols = 0;
+    for (auto& c : cols)
+        if (c.size() > 1 && c[0] == 'o' && c != "open") ++nHoleCols;
     while (std::getline(f, line)) {
-        if (line.empty()) continue;
+        if (line.empty() || line == "\r") continue;
         std::stringstream ss(line);
         std::string cell;
-        Row r{0, 0, 1, 1};
-        float* dst[] = {nullptr, &r.breath, &r.open, &r.freq};
-        for (int c = 0; c < 4 && std::getline(ss, cell, ','); ++c) {
-            if (c == 0)
-                r.t = std::atof(cell.c_str());
-            else
-                *dst[c] = float(std::atof(cell.c_str()));
+        Row r;
+        for (size_t c = 0; c < cols.size() && std::getline(ss, cell, ','); ++c) {
+            const double v = std::atof(cell.c_str());
+            const std::string& n = cols[c];
+            if (n == "t") r.t = v;
+            else if (n == "breath") r.breath = float(v);
+            else if (n == "open") r.open = float(v);
+            else if (n == "freq") r.freq = float(v);
+            else if (n.size() > 1 && n[0] == 'o') {
+                const int k = std::atoi(n.c_str() + 1) - 1;
+                if (k >= 0 && k < vw::kMaxReedHoles) r.o[k] = float(v);
+            }
         }
         rows.push_back(r);
     }
@@ -107,9 +129,25 @@ int main(int argc, char** argv) {
     auto get = [&](const char* k, double def) { return cfg.count(k) ? cfg[k] : def; };
     const double mm = 1e-3;
 
-    vw::CylinderGeometry g;
+    vw::ReedGeometry g;
     g.boreRadius = float(get("bore_diameter", 12.0) / 2 * mm);
     g.length = float(get("length", 354.0) * mm);
+    g.reedLength = float(get("reed_length", 0.0) * mm);
+    g.reedVolume = float(get("reed_volume", 0.0) * mm);
+    g.numHoles = int(get("num_holes", 0));
+    if (g.numHoles < 0 || g.numHoles > vw::kMaxReedHoles) {
+        std::fprintf(stderr, "num_holes must be 0..%d\n", vw::kMaxReedHoles);
+        return 2;
+    }
+    for (int i = 0; i < g.numHoles; ++i) {
+        char k[32];
+        std::snprintf(k, sizeof k, "hole%d_pos", i + 1);
+        g.holePos[i] = float(get(k, 0) * mm);
+        std::snprintf(k, sizeof k, "hole%d_dia", i + 1);
+        g.holeRadius[i] = float(get(k, 9.0) / 2 * mm);
+        std::snprintf(k, sizeof k, "hole%d_wall", i + 1);
+        g.chimney[i] = float(get(k, 5.0) * mm);
+    }
 
     vw::ReedParams rp;
     rp.opening = float(get("reed_opening_mm", 0.3) * mm);
@@ -125,13 +163,19 @@ int main(int argc, char** argv) {
     s.wallLoss = float(get("wall_loss", s.wallLoss));
     s.noise = float(get("noise", s.noise));
     s.mouthpieceOut = get("output", 0) != 0;
+    s.radiation = get("radiation", 1) != 0;
 
-    auto rows = readControl(argv[2]);
+    int nHoleCols = 0;
+    auto rows = readControl(argv[2], nHoleCols);
     if (rows.size() < 2) {
         std::fprintf(stderr, "control file needs at least two rows\n");
         return 2;
     }
-    static vw::ReedCylinder m;
+    if (nHoleCols != g.numHoles) {
+        std::fprintf(stderr, "control file has %d hole columns, config has num_holes = %d\n", nHoleCols, g.numHoles);
+        return 2;
+    }
+    static vw::ReedInstrument m;
     if (!m.init(g, rp, s)) {
         std::fprintf(stderr, "geometry can't be modelled\n");
         return 2;
@@ -150,6 +194,7 @@ int main(int argc, char** argv) {
         const double span = B.t - A.t;
         float u = span > 0 ? float((t - A.t) / span) : 0.f;
         u = u < 0 ? 0 : (u > 1 ? 1 : u);
+        for (int h = 0; h < g.numHoles; ++h) m.setOpenness(h, A.o[h] + (B.o[h] - A.o[h]) * u);  // every sample
         if (i % block == 0) {
             m.setBreath(A.breath + (B.breath - A.breath) * u);
             m.setEmbouchure(A.open + (B.open - A.open) * u, A.freq + (B.freq - A.freq) * u);

@@ -1,0 +1,30 @@
+{
+  "reed_length": 53.0,
+  "reed_volume": 63.92,
+  "hole_dia": [
+    9.538,
+    11.5,
+    9.718,
+    11.5,
+    8.784,
+    11.5,
+    10.947,
+    6.792,
+    11.5,
+    9.905
+  ],
+  "hole_shift": [
+    0.0,
+    -0.43,
+    0.0,
+    0.0,
+    0.0,
+    -4.51,
+    0.0,
+    0.0,
+    -1.77,
+    0.0
+  ],
+  "max_abs_cents": 0.98,
+  "note": "Fitted by tune/fit_duduk.py at breath 0.5 P_cr, rest embouchure, 96 kHz, 30 C."
+}

@@ -202,6 +202,49 @@ inline void fitWallLoss(double len, double radius, double scale, double fs, OneP
     out.k = float((1 + p[0].a) / (1 + p[0].b));
 }
 
+// Tonehole junction filter: pJ / (a + b) for a shunt hole between two bore segments, open = 0 (closed
+// by a finger) .. 1 (fully open). Lengths in metres, c in m/s. Shared by every bore model.
+inline void designToneHole(Biquad& filt, double o, double boreRadius, double holeRadius, double chimney, double c,
+                           bool radiation, double fs) {
+    // Junction transfer pJ/(a+b) = 1 / (1 + Ys/(2 Y0)), Ys from open/closed parts.
+    const double a = boreRadius, b = holeRadius, t = chimney;
+    const double Sb = kPi * a * a, Sh = kPi * b * b;
+    auto ti = [&](double br) {
+        const double d = br / a;
+        return br * (0.82 - 0.193 * d - 1.09 * d * d + 1.27 * d * d * d - 0.71 * d * d * d * d);
+    };
+    const double tauC = (Sh / Sb) * (t + ti(b)) / c;  // closed: Ys/Y0 = s tauC
+    // One filter form all the way from open to fully closed. A closed hole is the o -> 0 limit of
+    // the open form (the slow pole and the zero at s = 0 meet); switching to a separate first-order
+    // closed form dumped the slow pole's stored state into the bore as a click every time a
+    // finger closed a hole (decisions.md, 2026-11-07). Below the leak level the slow pole stops at
+    // s = -kHoleLeak (inside the unit circle even in float32) and a zero moves from s = 0 to meet
+    // it: fully closed, they cancel and the response is the closed hole's, 1 / (1 + s tauC / 2).
+    const double oo = o <= 1e-4 ? 0.0 : o;
+    const double bo = b * std::sqrt(oo);
+    const double So = kPi * bo * bo;
+    if (!radiation) {
+        const double te = t + ti(bo) + 0.61 * bo;
+        const double invTauO = (So / Sb) * c / te;       // open part: Zs/Z0 = s / invTauO
+        // H = 2 s / (1/tauO + 2 s + (1-o) s^2 tauC)
+        const double leak = 2 * kHoleLeak;
+        filt.setAnalog(std::max(0.0, leak - invTauO), 2, 0, std::max(invTauO, leak), 2, (1.0 - oo) * tauC, fs);
+        return;
+    }
+    // Open part with radiation: inner inertance in series with the radiation
+    // impedance of the hole mouth, modelled as its end-correction mass in
+    // parallel with rho c / S (Re Z ~ (k b)^2 at low frequency):
+    //   Zs/Z0b = s tauI + s tauR / (1 + s tauR)
+    const double A = So / Sb;
+    const double tauI = (t + ti(bo)) / c;
+    const double tauR = 0.61 * bo / c;
+    const double t1 = tauI + tauR, t2 = tauI * tauR;
+    // H = 1 / (1 + Ys/(2 Y0) + (1-o) s tauC / 2); the closed part's s^3 term is dropped.
+    const double leak = 2 * t1 * kHoleLeak;
+    const double a0 = std::max(A, leak), b0 = std::max(0.0, leak - A);
+    filt.setAnalog(b0, 2 * t1, 2 * t2, a0, 2 * t1 + A * tauR, 2 * t2 + (1.0 - oo) * tauC * t1, fs);
+}
+
 // ------------------------------------------------------------- geometry
 
 // Up to nine holes: the WARBL has nine sensors (thumb, L1-L3, R1-R4, bell).
@@ -481,48 +524,8 @@ public:
 
 private:
     void designHole(int i) {
-        // Junction transfer pJ/(a+b) = 1 / (1 + Ys/(2 Y0)), Ys from open/closed parts.
-        const double o = open_[i];
-        const double a = g_.boreRadius, b = g_.holeRadius[i], t = g_.chimney[i];
-        const double Sb = kPi * a * a, Sh = kPi * b * b;
-        const double delta = b / a;
-        auto ti = [&](double br) {
-            const double d = br / a;
-            return br * (0.82 - 0.193 * d - 1.09 * d * d + 1.27 * d * d * d - 0.71 * d * d * d * d);
-        };
-        const double tauC = (Sh / Sb) * (t + ti(b)) / c_;  // closed: Ys/Y0 = s tauC
-        (void)delta;
-        // One filter form all the way from open to fully closed. A closed hole is the o -> 0 limit of
-        // the open form (the slow pole and the zero at s = 0 meet); switching to a separate first-order
-        // closed form dumped the slow pole's stored state into the bore as a click every time a
-        // finger closed a hole (decisions.md, 2026-11-07). Below the leak level the slow pole stops at
-        // s = -kHoleLeak (inside the unit circle even in float32) and a zero moves from s = 0 to meet
-        // it: fully closed, they cancel and the response is the closed hole's, 1 / (1 + s tauC / 2).
-        const double oo = o <= 1e-4 ? 0.0 : o;
-        const double bo = b * std::sqrt(oo);
-        const double So = kPi * bo * bo;
-        if (!s_.radiation) {
-            const double te = t + ti(bo) + 0.61 * bo;
-            const double invTauO = (So / Sb) * c_ / te;       // open part: Zs/Z0 = s / invTauO
-            // H = 2 s / (1/tauO + 2 s + (1-o) s^2 tauC)
-            const double leak = 2 * kHoleLeak;
-            holeFilt_[i].setAnalog(std::max(0.0, leak - invTauO), 2, 0, std::max(invTauO, leak), 2, (1.0 - oo) * tauC,
-                                   s_.sampleRate);
-            return;
-        }
-        // Open part with radiation: inner inertance in series with the radiation
-        // impedance of the hole mouth, modelled as its end-correction mass in
-        // parallel with rho c / S (Re Z ~ (k b)^2 at low frequency):
-        //   Zs/Z0b = s tauI + s tauR / (1 + s tauR)
-        const double A = So / Sb;
-        const double tauI = (t + ti(bo)) / c_;
-        const double tauR = 0.61 * bo / c_;
-        const double t1 = tauI + tauR, t2 = tauI * tauR;
-        // H = 1 / (1 + Ys/(2 Y0) + (1-o) s tauC / 2); the closed part's s^3 term is dropped.
-        const double leak = 2 * t1 * kHoleLeak;
-        const double a0 = std::max(A, leak), b0 = std::max(0.0, leak - A);
-        holeFilt_[i].setAnalog(b0, 2 * t1, 2 * t2, a0, 2 * t1 + A * tauR, 2 * t2 + (1.0 - oo) * tauC * t1,
-                               s_.sampleRate);
+        designToneHole(holeFilt_[i], open_[i], g_.boreRadius, g_.holeRadius[i], g_.chimney[i], c_, s_.radiation,
+                       s_.sampleRate);
     }
 
     void designWindow() {
