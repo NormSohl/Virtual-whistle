@@ -120,7 +120,14 @@ select { font-family: var(--display); font-size: 1rem; padding: 8px 10px; border
   background: var(--bg); color: var(--ink); max-width: 100%; }
 select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
 .midi-grid { display: grid; grid-template-columns: auto auto minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr); gap: 12px; align-items: end; }
-.midi-grid.motion { grid-template-columns: repeat(4, minmax(0, 1fr)) auto; }
+.midi-grid.motion { grid-template-columns: repeat(4, minmax(0, 1fr)) auto; align-items: start; }
+.midi-grid.motion > .btn { margin-top: 18px; }
+/* Live level of each motion/bell controller, 0..127; the centred axes show a tick at 64. */
+.meter { display: block; height: 6px; border-radius: 3px; background: var(--line); position: relative; overflow: hidden; }
+.meter i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--covered); border-radius: 3px; }
+.meter.mid::after { content: ""; position: absolute; left: calc(50% - 1px); top: 0; bottom: 0; width: 2px; background: var(--muted); }
+.meter.idle i { background: var(--muted); }
+.inline-check { display: flex; align-items: center; gap: 6px; font-size: 0.8rem; color: var(--muted); }
 @media (max-width: 720px) { .midi-grid, .midi-grid.motion { grid-template-columns: 1fr 1fr; } .midi-grid .wide { grid-column: 1 / -1; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
@@ -200,10 +207,14 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
       </select></label>
     </div>
     <div class="midi-grid motion">
-      <label class="field">X (turn left-right)<select id="motionX" data-axis="x"></select></label>
-      <label class="field">Y (tilt up-down)<select id="motionY" data-axis="y"></select></label>
-      <label class="field">Roll<select id="motionR" data-axis="r"></select></label>
-      <label class="field">Bell sensor<select id="motionB" data-axis="b"></select></label>
+      <label class="field">X (turn left-right)<select id="motionX" data-axis="x"></select><span class="meter mid" id="meterX"><i></i></span></label>
+      <label class="field">Y (tilt up-down)<select id="motionY" data-axis="y"></select><span class="meter mid" id="meterY"><i></i></span></label>
+      <label class="field">Roll<select id="motionR" data-axis="r"></select><span class="meter mid" id="meterR"><i></i></span></label>
+      <div class="field">
+        <label class="field">Bell sensor<select id="motionB" data-axis="b"></select></label>
+        <span class="meter" id="meterB"><i></i></span>
+        <label class="inline-check"><input type="checkbox" id="bellInvert"> Invert (127 open, 0 covered)</label>
+      </div>
       <button class="btn ghost" id="motionCenterBtn" type="button" title="Take the WARBL's current position as the middle (64) of X, Y and roll">Center</button>
     </div>
     <dl class="readout">
@@ -213,7 +224,7 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
       <dt>Sensors</dt><dd id="mMotionOut">–</dd>
     </dl>
     <p class="note"><b>How it plays:</b> one note, D6, starts when the model starts sounding and stops when it stops (or when you stop blowing). Everything in between, slurs and octave jumps included, is pitch bend taken from the pitch the model is actually sounding, so set the synth's bend range to match <b>Bend range</b> (the page also sends it as RPN 0). At ±12, full bend down is D5, the low D, and full up is D7. The low C instrument's low C is below D5: use ±24 (C5 down to D4, up to D8) or ±48, the MPE default for note channels. Pitch is the model's own, so it is as sharp as the real Generation D. On a Mac, send to the IAC Driver (turn it on in Audio MIDI Setup) to reach a synth on the same computer.</p>
-    <p class="note"><b>Sensors:</b> with the WARBL's sensor stream, its motion and bell sensor can send controllers on the same channel. X is turning left-right, Y is tilting the end up-down, and Roll is twisting it; each sends 64 where the WARBL points when MIDI is turned on (or when you press Center) and reaches 0 or 127 at 45 degrees either way. Bell sends 0 open to 127 covered. Defaults are CC 16-19 (general purpose); set any to Off.</p>
+    <p class="note"><b>Sensors:</b> with the WARBL's sensor stream, its motion and bell sensor can send controllers on the same channel. X is turning left-right, Y is tilting the end up-down, and Roll is twisting it; each sends 64 where the WARBL points when MIDI is turned on (or when you press Center) and reaches 0 or 127 at 45 degrees either way. Bell sends 0 open to 127 covered, or the other way round with Invert. Defaults are CC 16-19 (general purpose); set any to Off. The bars under each one show its value live (grey when it isn't being sent).</p>
   </section>
 </div>
 
@@ -1277,9 +1288,10 @@ const MOTION_SPAN = 45;
 const MOTION_CCS = [['off', 'Off'], ['16', 'CC 16 GP 1'], ['17', 'CC 17 GP 2'], ['18', 'CC 18 GP 3'], ['19', 'CC 19 GP 4'],
   ['1', 'CC 1 Mod wheel'], ['11', 'CC 11 Expression'], ['74', 'CC 74 Brightness'], ['71', 'CC 71 Resonance'], ['10', 'CC 10 Pan']];
 const motionCc = { x: '16', y: '17', r: '18', b: '19' };
+let bellInvert = false;
 let motionZero = null, motionLast = { x: -1, y: -1, r: -1, b: -1 }, motionUi = null;
 function loadPrefs() { try { return JSON.parse(localStorage.getItem(PREF_KEY)) || {}; } catch (e) { return {}; } }
-function savePrefs() { try { localStorage.setItem(PREF_KEY, JSON.stringify({ out: midiOut && midiOut.name, ch: midiCh, cc: breathCc, br: bendRange, mo: motionCc })); } catch (e) {} }
+function savePrefs() { try { localStorage.setItem(PREF_KEY, JSON.stringify({ out: midiOut && midiOut.name, ch: midiCh, cc: breathCc, br: bendRange, mo: motionCc, bi: bellInvert })); } catch (e) {} }
 
 const outSel = document.getElementById('midiOutSel'), chSel = document.getElementById('midiChSel'), ccSel = document.getElementById('breathCcSel');
 const bendSel = document.getElementById('bendSel');
@@ -1290,27 +1302,34 @@ for (let c = 0; c < 16; c++) { const o = document.createElement('option'); o.val
   if (p.cc && [...ccSel.options].some((o) => o.value === p.cc)) breathCc = p.cc;
   if (BEND_RANGES.includes(p.br)) bendRange = p.br;
   chSel.value = String(midiCh); ccSel.value = breathCc; bendSel.value = String(bendRange);
+  bellInvert = p.bi === true;
   if (p.mo) for (const a of ['x', 'y', 'r', 'b']) if (MOTION_CCS.some(([v]) => v === p.mo[a])) motionCc[a] = p.mo[a];
 }
 
 function wrap180(d) { return ((d + 540) % 360) - 180; }
 function onMotion(msg, bell) {
   const a = { x: msg.yaw, y: msg.elevation, r: msg.roll };
-  if (!midiOn || !Number.isFinite(a.x)) return;
-  if (!motionZero) motionZero = a;
+  if (!Number.isFinite(a.x)) return;
+  if (!motionZero) motionZero = a;          // bars run whenever the stream does; CCs only while MIDI out is on
   const v = {};
   for (const k of ['x', 'y', 'r', 'b']) {
-    if (k === 'b') { if (bell === null) continue; v.b = Math.round(bell * 127); }
+    if (k === 'b') { if (bell === null) continue; v.b = Math.round((bellInvert ? 1 - bell : bell) * 127); }
     else v[k] = Math.max(0, Math.min(127, Math.round(64 + wrap180(a[k] - motionZero[k]) / MOTION_SPAN * 63.5)));
-    if (motionCc[k] !== 'off' && v[k] !== motionLast[k]) { motionLast[k] = v[k]; midiSend([0xB0 | midiCh, Number(motionCc[k]), v[k]]); }
+    if (midiOn && motionCc[k] !== 'off' && v[k] !== motionLast[k]) { motionLast[k] = v[k]; midiSend([0xB0 | midiCh, Number(motionCc[k]), v[k]]); }
   }
   if (!motionUi) requestAnimationFrame(drawMotionUi);
   motionUi = v;
 }
+const METERS = { x: 'meterX', y: 'meterY', r: 'meterR', b: 'meterB' };
 function drawMotionUi() {
   const el = document.getElementById('mMotionOut'), v = motionUi; motionUi = null;
+  if (v) for (const k in METERS) if (k in v) {
+    const m = document.getElementById(METERS[k]);
+    m.firstChild.style.width = (v[k] / 127 * 100).toFixed(1) + '%';
+    m.classList.toggle('idle', !midiOn || motionCc[k] === 'off');   // grey: shown but not sent
+  }
   if (!midiOn) { el.textContent = '–'; return; }
-  if (!v) { el.textContent = 'needs the WARBL sensor stream'; return; }
+  if (!v) { if (!rawSeen) el.textContent = 'needs the WARBL sensor stream'; return; }
   el.textContent = ['x', 'y', 'r', 'b'].filter((k) => k in v).map((k) => ({ x: 'X', y: 'Y', r: 'roll', b: 'bell' })[k] + ' ' +
     (motionCc[k] === 'off' ? 'off' : 'CC ' + motionCc[k] + ' = ' + v[k])).join(' · ');
 }
@@ -1324,6 +1343,9 @@ for (const sel of document.querySelectorAll('.motion select')) {
   });
 }
 document.getElementById('motionCenterBtn').addEventListener('click', () => { motionZero = null; motionLast = { x: -1, y: -1, r: -1, b: -1 }; });
+const bellInvertEl = document.getElementById('bellInvert');
+bellInvertEl.checked = bellInvert;
+bellInvertEl.addEventListener('change', () => { bellInvert = bellInvertEl.checked; motionLast.b = -1; savePrefs(); });
 
 function midiSend(bytes) { if (midiOut) { try { midiOut.send(bytes); } catch (e) { console.warn('[midi out]', e); } } }
 function sendBendRange() {
