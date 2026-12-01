@@ -162,10 +162,29 @@ const VW_DUDUK_A = {
     [0.8818, 0.8101, 0.7691, 0.7395], [0.8974, 0.8433, 0.807, 0.7828]],
   rawPeak: 136.2252,
 };
+// ---------------------------------------------------------------- the extended duduk (tune/presets/duduk_x.json)
+// Same reed and 12 mm bore; played with 7 front fingers + thumb, no lower back hole (hole 10 stays closed),
+// accidentals by cross-fingering. Small holes make the forks work, so hole sizes/positions, reed and body
+// length are refitted (tune/fit_duduk_x.py) to the natural scale plus five forks; lip table from
+// tune/duduk_lip.py. tests/test_duduk_js.py checks these numbers against the preset file.
+const VW_DUDUK_X = {
+  reedLength: 58.3, reedVolume: 68.95, length: 355.34,
+  holePos: [45.0, 57.3, 79.2, 111.2, 143.2, 170.7, 201.2, 231.7, 260.1, 297.6],
+  holeDia: [7.089, 7.613, 6.307, 5.36, 6.853, 4.731, 4.811, 6.035, 7.33, 9.905],
+  holeShift: [-11.53, -15.52, -16.82, -24.29, -14.41, -33.93, -24.21, -5.42, -15.62, 0.0],
+  lipDepths: [50, 100, 150, 200],
+  lipFreqScale: [[0.5247, 0.4737, 0.4277, 0.3848], [0.5945, 0.5358, 0.4815, 0.4326], [0.6894, 0.6165, 0.5508, 0.4937], [0.7352, 0.6544, 0.5839, 0.5222], [0.8271, 0.7329, 0.6503, 0.5816], [0.8758, 0.7717, 0.6854, 0.6133], [0.8708, 0.7688, 0.6854, 0.6141], [0.8804, 0.7827, 0.6988, 0.6265], [0.8879, 0.7875, 0.7092, 0.669], [0.8794, 0.8083, 0.7679, 0.7393], [0.8959, 0.8418, 0.8052, 0.783]],
+  // Forks get their own lip rows (each plays ~a semitone below its top open hole's natural note), keyed by
+  // the ten holes 'x' closed / 'o' open
+  lipFork: { xxxxxxoxxx: [0.7541, 0.6394, 0.5766, 0.5202], xxxxxoxxxx: [0.8354, 0.7269, 0.6425, 0.5716], xxxoxxxxxx: [0.8593, 0.7469, 0.6443, 0.5785], xxoxxxxxxx: [0.8809, 0.7798, 0.6894, 0.6389], xoxxxxxxxx: [0.8751, 0.7776, 0.7299, 0.6972] },
+  rawPeak: 135.6956,
+  // Fingering chart: concert name, thumb (x covered / h half / o off) + L1 L2 L3 R1 R2 R3 R4 (1 = closed)
+  chart: [['E3', 'x1111111'], ['G#3', 'x1111110'], ['A3', 'x1111100'], ['A#3', 'x1111011'], ['B3', 'x1111000'], ['C4', 'x1110111'], ['C#4', 'x1110000'], ['D4', 'x1100000'], ['D#4', 'x1011111'], ['E4', 'x1000000'], ['F4', 'x0111111'], ['F#4', 'x0000000'], ['G4', 'h1111111'], ['G#4', 'h0000000'], ['A4', 'o0000000']],
+};
 function vwDudukGeometry(p = VW_DUDUK_A) {
   const mm = 1e-3;
   return {
-    boreRadius: 6 * mm, length: 354 * mm, reedLength: p.reedLength * mm, reedVolume: p.reedVolume * mm,
+    boreRadius: 6 * mm, length: (p.length || 354) * mm, reedLength: p.reedLength * mm, reedVolume: p.reedVolume * mm,
     holePos: p.holePos.map((x, i) => (x + p.holeShift[i]) * mm), holeRadius: p.holeDia.map((d) => d / 2 * mm),
     chimney: p.holePos.map(() => 5 * mm),
   };
@@ -193,6 +212,17 @@ class VwDuduk {
     this.m = new VwReedInstrument(vwDudukGeometry(p), VW_REED_DEFAULT, { sampleRate });
     this.nh = this.m.nh;
     this.lip = 0; this.modelBreath = 0; this.openScale = 1; this.freqScale = 1;
+    // Fork lip rows as [open flags per hole, row], matched without allocating (setLip runs every block)
+    this.forks = Object.entries(p.lipFork || {}).map(([k, row]) => [Array.from(k, (c) => c === 'o'), row]);
+  }
+  forkRow() {
+    const o = this.m.open;
+    for (const [mask, row] of this.forks) {
+      let i = 0;
+      while (i < this.nh && (o[i] > 0.5) === mask[i]) i++;
+      if (i === this.nh) return row;
+    }
+    return null;
   }
   setOpenness(i, o, force) { this.m.setOpenness(i, o, force); }
   setBreath(b) { this.modelBreath = vwDudukBreath(b); this.m.setBreath(this.modelBreath); }
@@ -212,12 +242,13 @@ class VwDuduk {
     if (l < 0) {
       const cents = -l * VW_DUDUK_LIP_CENTS, D = this.p.lipDepths, T = this.p.lipFreqScale;
       const k = this.fingering(), k0 = Math.floor(k), k1 = Math.min(10, k0 + 1), w = k - k0;
+      const fork = this.forkRow();
       const at = (row) => {   // F_r scale for this many cents on one fingering: linear from (0, 1) through the table
         if (cents <= D[0]) return 1 + (row[0] - 1) * cents / D[0];
         for (let j = 1; j < D.length; j++) if (cents <= D[j]) return row[j - 1] + (row[j] - row[j - 1]) * (cents - D[j - 1]) / (D[j] - D[j - 1]);
         return row[D.length - 1];
       };
-      fr = at(T[k0]) * (1 - w) + at(T[k1]) * w;
+      fr = fork ? at(fork) : at(T[k0]) * (1 - w) + at(T[k1]) * w;
     } else op = 1 - 0.5 * l;
     this.openScale = op; this.freqScale = fr;
     this.m.setEmbouchure(op, fr);
@@ -234,6 +265,12 @@ if (typeof VW_INSTRUMENTS !== 'undefined') {
     make: (sampleRate) => ({ w: new VwDuduk(sampleRate), rawGain: 1100 / VW_DUDUK_A.rawPeak }),
     tracker: { fmin: 140, fmax: 1000, window: 0.008 },
   };
+  // 7 front fingers + thumb, no bell: chart drives the note keys and names; the bell sensor isn't played.
+  VW_INSTRUMENTS.dudukX = {
+    name: 'Duduk (A), extended', holes: 7, reed: true, bell: false, midiNote: 60, chart: VW_DUDUK_X.chart,
+    make: (sampleRate) => ({ w: new VwDuduk(sampleRate, VW_DUDUK_X), rawGain: 1100 / VW_DUDUK_X.rawPeak }),
+    tracker: { fmin: 140, fmax: 1000, window: 0.008 },
+  };
 }
 
-if (typeof module !== 'undefined') module.exports = { vwDesignToneHole, VwReedExciter, VwReedInstrument, VW_REED_DEFAULT, VW_DUDUK_A, vwDudukGeometry, VwDuduk, vwDudukBreath, vwDudukPageBreath };
+if (typeof module !== 'undefined') module.exports = { vwDesignToneHole, VwReedExciter, VwReedInstrument, VW_REED_DEFAULT, VW_DUDUK_A, VW_DUDUK_X, vwDudukGeometry, VwDuduk, vwDudukBreath, vwDudukPageBreath };

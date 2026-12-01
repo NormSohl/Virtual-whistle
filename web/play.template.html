@@ -203,7 +203,7 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
         <div class="hint">Press and hold to blow.<br>Higher on the pad is harder.</div>
         <div class="level" id="level"></div>
       </div>
-      <p class="note reed-only">Green band: where the reed sounds (it starts at about a third of its closing pressure). Brass band: where the pitch is steadiest; softer goes sharp on the low notes, harder goes sharp on the high ones, as on a real duduk without lip correction. Thumb: half off opens the back hole, all the way off also opens the top front hole. Bell: covered closes the lower back hole.</p>
+      <p class="note reed-only">Green band: where the reed sounds (it starts at about a third of its closing pressure). Brass band: where the pitch is steadiest; softer goes sharp on the low notes, harder goes sharp on the high ones, as on a real duduk without lip correction. Thumb: half off opens the back hole, all the way off also opens the top front hole. Bell: covered closes the lower back hole. <b>Duduk (A), extended</b> has no bell hole: 7 fingers and the thumb, with forked fingerings for A#3, C4, D#4, F4 and G4 (see the note keys); below G#3, half-hole R4 (F3 a crack, F#3 a little, G3 about a third) or bend down with the lip.</p>
       <p class="note whistle-only">Green band: this fingering's first register. Brass band: its second register. Bands come from the model's own register map, so blowing into the brass band overblows the octave, as on the real whistle.</p>
     </section>
   </div>
@@ -292,18 +292,25 @@ const isReed = () => !!VW_INSTRUMENTS[inst].reed;
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 // Duduk holes 1-10 (bore order: 1 top front, 2 back thumb, 3-9 front, 10 lower back) from the WARBL sensors
 // (decided 2026-12-01): L1-R4 = holes 3-9; thumb = hole 2, and a full lift also opens hole 1; bell = hole 10.
+// The extended duduk (bell: false) has no lower back hole: hole 10 stays closed and the bell isn't played.
+const bellPlayed = () => isReed() && VW_INSTRUMENTS[inst].bell !== false;
 function dudukOpen() {
   const u = 1 - thumb, o = new Array(10);
   o[0] = clamp01((u - 0.75) / 0.25); o[1] = clamp01(u / 0.5);
   for (let i = 0; i < 7; i++) o[2 + i] = 1 - holes[i];
-  o[9] = 1 - bellCov;
+  o[9] = bellPlayed() ? 1 - bellCov : 0;
   return o;
 }
 // Natural fingering: n holes open from the bottom. Names are concert pitch (the A duduk sounds a minor
 // third below its written names).
-const DUDUK_NOTES = [['E3', 0], ['F#3', 1], ['G#3', 2], ['A3', 3], ['B3', 4], ['C#4', 5], ['D4', 6], ['E4', 7], ['F#4', 8], ['G#4', 9], ['A4', 10]];
+// Each note is [name, 10-hole pattern] ('x' closed, 'o' open). An instrument's chart (thumb x/h/o + L1-R4 with
+// 1 = closed, e.g. the extended duduk's forks) is turned into the same form.
+const DUDUK_NOTES_A = [['E3', 0], ['F#3', 1], ['G#3', 2], ['A3', 3], ['B3', 4], ['C#4', 5], ['D4', 6], ['E4', 7], ['F#4', 8], ['G#4', 9], ['A4', 10]]
+  .map(([nm, n]) => [nm, Array.from({ length: 10 }, (_, i) => (i >= 10 - n ? 'o' : 'x')).join('')]);
+const chartPat = (c) => ({ x: 'xx', h: 'xo', o: 'oo' })[c[0]] + [...c.slice(1)].map((b) => (b === '1' ? 'x' : 'o')).join('') + 'x';
+const dudukNotes = () => (VW_INSTRUMENTS[inst].chart ? VW_INSTRUMENTS[inst].chart.map(([nm, c]) => [nm, chartPat(c)]) : DUDUK_NOTES_A);
 const dudukPat = (o) => o.map((v) => (v < 0.25 ? 'x' : v > 0.75 ? 'o' : 'h')).join('');
-const DUDUK_NAME = Object.fromEntries(DUDUK_NOTES.map(([nm, n]) => [Array.from({ length: 10 }, (_, i) => (i >= 10 - n ? 'o' : 'x')).join(''), nm]));
+let DUDUK_NAME = {};   // pattern -> note name, for the current instrument (buildKeys)
 
 // ---------------------------------------------------------------- UI
 const tube = document.getElementById('tube');
@@ -312,9 +319,9 @@ const thumbEl = tube.querySelector('.sensor.thumb');
 // Thumb cycles covered -> half (back hole open) -> off (top front hole too); bell toggles. Duduk only.
 function tapThumb() { thumb = thumb > 0.75 ? 0.5 : thumb > 0.25 ? 0 : 1; update(); }
 function tapBell() { bellCov = bellCov > 0.5 ? 0 : 1; update(); }
-for (const [el, fn] of [[thumbEl, tapThumb], [bellEl, tapBell]]) {
-  el.addEventListener('pointerdown', (e) => { if (!isReed()) return; e.preventDefault(); fn(); });
-  el.addEventListener('keydown', (e) => { if (isReed() && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); fn(); } });
+for (const [el, fn, on] of [[thumbEl, tapThumb, isReed], [bellEl, tapBell, bellPlayed]]) {
+  el.addEventListener('pointerdown', (e) => { if (!on()) return; e.preventDefault(); fn(); });
+  el.addEventListener('keydown', (e) => { if (on() && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); fn(); } });
 }
 const holeEls = holes.map((_, i) => {
   const b = document.createElement('button');
@@ -342,17 +349,19 @@ let keyEls = [];
 function buildKeys() {
   notesEl.innerHTML = '';
   if (isReed()) {
-    keyEls = DUDUK_NOTES.map(([nm, n]) => {
+    const notes = dudukNotes();
+    DUDUK_NAME = Object.fromEntries(notes.map(([nm, pat]) => [pat, nm]));
+    keyEls = notes.map(([nm, pat]) => {
       const b = document.createElement('button');
       b.className = 'key'; b.type = 'button'; b.textContent = nm; b.id = 'key-' + nm.replace('#', 's');
-      const o = Array.from({ length: 10 }, (_, i) => (i >= 10 - n ? 1 : 0));
+      const o = [...pat].map((c) => (c === 'o' ? 1 : 0));
       b.addEventListener('click', () => {
         for (let i = 0; i < 7; i++) holes[i] = o[2 + i] ? 0 : 1;
         bellCov = o[9] ? 0 : 1; thumb = o[0] ? 0 : o[1] ? 0.5 : 1;
         update();
       });
       notesEl.appendChild(b);
-      return [b, dudukPat(o)];
+      return [b, pat];
     });
     return;
   }
@@ -674,13 +683,13 @@ let builtFor = null;
 function applyInstrument() {
   instSel.value = inst;
   document.body.classList.toggle('reed', isReed());
-  for (const el of [thumbEl, bellEl]) {
-    el.classList.toggle('played', isReed());
-    el.setAttribute('aria-hidden', String(!isReed()));
-    if (isReed()) { el.setAttribute('role', 'button'); el.tabIndex = 0; } else { el.removeAttribute('role'); el.removeAttribute('tabindex'); }
+  for (const [el, on] of [[thumbEl, isReed()], [bellEl, bellPlayed()]]) {
+    el.classList.toggle('played', on);
+    el.setAttribute('aria-hidden', String(!on));
+    if (on) { el.setAttribute('role', 'button'); el.tabIndex = 0; } else { el.removeAttribute('role'); el.removeAttribute('tabindex'); }
   }
   thumbEl.title = isReed() ? 'Thumb: tap for half off (back hole open), then off (top front hole open too)' : 'Thumb sensor (on the back; not used by these instruments)';
-  bellEl.title = isReed() ? 'Bell: covered closes the lower back hole' : 'Bell sensor (not used by these instruments; can send a MIDI CC)';
+  bellEl.title = bellPlayed() ? 'Bell: covered closes the lower back hole' : 'Bell sensor (not used by this instrument; can send a MIDI CC)';
   if (builtFor !== inst) {
     if (isReed()) { holes.fill(1); thumb = 1; bellCov = 1; }   // start on the lowest note, all closed
     else { thumbEl.style.removeProperty('--cover'); if (builtFor && VW_INSTRUMENTS[builtFor].reed) { holes.fill(1); holes[6] = 0; } }

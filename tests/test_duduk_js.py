@@ -38,11 +38,11 @@ def run_js(body: str) -> str:
 ROWS = d.scale_rows([0, 3, 6, 10], breath=0.55)
 
 
-def js_render(rows, sr=96000):
+def js_render(rows, sr=96000, preset="VW_DUDUK_A"):
     """Same interpolation as render_reed: holes every sample, breath/embouchure every 32 samples."""
     body = f"""
 const rows = {json.dumps(rows)};
-const m = new VwReedInstrument(vwDudukGeometry(), VW_REED_DEFAULT, {{ sampleRate: {sr} }});
+const m = new VwReedInstrument(vwDudukGeometry({preset}), VW_REED_DEFAULT, {{ sampleRate: {sr} }});
 const sr = {sr}, n = Math.floor(rows[rows.length - 1][0] * sr), y = [];
 let r = 0;
 for (let i = 0; i < n; i++) {{
@@ -127,3 +127,65 @@ out(JSON.stringify(res));
 """
     for f0, half, full in json.loads(run_js(src)):
         assert abs(cents(half, f0) + 100) < 10 and abs(cents(full, f0) + 200) < 15, (f0, half, full)
+
+
+# ---------------------------------------------------------------- the extended duduk (VW_DUDUK_X)
+X_PRESET = ROOT / "tune/presets/duduk_x.json"
+
+
+def test_js_extended_preset_matches_the_fitted_preset():
+    js = json.loads(run_js("out(JSON.stringify(VW_DUDUK_X));"))
+    p = json.loads(X_PRESET.read_text())
+    assert js["reedLength"] == p["reed_length"] and js["reedVolume"] == p["reed_volume"] and js["length"] == p["length"]
+    assert js["holeDia"] == p["hole_dia"] and js["holeShift"] == p["hole_shift"] and js["holePos"] == d.HOLE_POS
+    assert js["lipFreqScale"] == p["lip_freq_scale"] and js["lipDepths"] == p["lip_depths_cents"]
+    assert js["rawPeak"] == p["raw_peak"]
+    assert js["chart"] == [[c["name"], c["pattern"]] for c in p["chart"]]
+    assert js["lipFork"] == p["lip_fork_scale"]
+
+
+def test_js_extended_matches_cpp_on_forks():
+    from tune.fit_duduk_x import holes
+    pats = ["x1111111", "x1110111", "x0111111", "h1111111"]   # E3 and three forks
+    rows, t = [], 0.0
+    for pat in pats:
+        o = holes(pat)
+        rows += [[t] + o + [0.55, 1, 1], [t + d.HOLD - 0.001] + o + [0.55, 1, 1]]
+        t += d.HOLD
+    x_cpp, sr = d.render(d.config(json.loads(X_PRESET.read_text())), rows)
+    x_js = js_render(rows, preset="VW_DUDUK_X")
+    for k in range(len(pats)):
+        a, b = int((k * d.HOLD + 0.5) * sr), int((k * d.HOLD + 0.95) * sr)
+        fc = np.nanmedian(pitch_track(x_cpp[a:b], sr, fmin=60, fmax=2000, frame_s=0.06).freqs)
+        fj = np.nanmedian(pitch_track(x_js[a:b], sr, fmin=60, fmax=2000, frame_s=0.06).freqs)
+        assert abs(cents(fj, fc)) < 0.5, (pats[k], fc, fj)
+
+
+def test_lip_bends_extended_forks_about_the_same():
+    src = (ROOT / "web/pitch-tracker.js").read_text() + r"""
+const sr = 96000, res = [];
+const th = { x: [0, 0], h: [0, 1], o: [1, 1] };
+for (const pat of ['x1111111', 'x1111011', 'x1110111', 'x1011111', 'x0111111', 'h1111111', 'o0000000']) {
+  const o = [...th[pat[0]], ...[...pat.slice(1)].map((c) => (c === '1' ? 0 : 1)), 0];
+  const row = [];
+  for (const L of [0, -0.5, -1]) {
+    const w = new VwDuduk(sr, VW_DUDUK_X);
+    for (let i = 0; i < 10; i++) w.setOpenness(i, o[i], true);
+    const tr = new VwPitchTracker(sr, { fmin: 60, fmax: 1500, window: 0.02 });
+    const blk = 128, buf = new Float32Array(blk), fs = [];
+    for (let b = 0; b < Math.round(0.7 * sr / blk); b++) {
+      w.setBreath(vwDudukPageBreath(0.5)); w.setLip(L);
+      for (let k = 0; k < blk; k++) buf[k] = 0.01 * w.process();
+      tr.push(buf, 1);
+      if (b * blk > 0.4 * sr && tr.gate) fs.push(tr.f);
+    }
+    fs.sort((a, b) => a - b); row.push(fs[Math.floor(fs.length / 2)] || 0);
+  }
+  res.push([pat, ...row]);
+}
+out(JSON.stringify(res));
+"""
+    res = json.loads(run_js(src))
+    print(*(f"{p} {cents(h, f0):+.0f} {cents(f, f0):+.0f}" for p, f0, h, f in res), sep="\n")
+    for pat, f0, half, full in res:
+        assert abs(cents(half, f0) + 100) < 10 and abs(cents(full, f0) + 200) < 25, (pat, f0, half, full)

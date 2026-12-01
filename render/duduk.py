@@ -56,7 +56,7 @@ def load_preset() -> dict:
 
 
 def config(preset: dict, **overrides) -> dict:
-    cfg = {"sample_rate": 96000, "temp_c": 30.0, "bore_diameter": 12.0, "length": 354.0,
+    cfg = {"sample_rate": 96000, "temp_c": 30.0, "bore_diameter": 12.0, "length": preset.get("length", 354.0),
            "reed_length": preset.get("reed_length", 0.0), "reed_volume": preset.get("reed_volume", 0.0),
            "num_holes": 10, "normalize": 0}
     shift = preset.get("hole_shift", [0.0] * 10)  # mm toward the foot (negative = up)
