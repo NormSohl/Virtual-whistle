@@ -1,21 +1,11 @@
 # Plan: Copeland D and the extended whistle (agreed 2026-11-10)
 
-Written on branch `plan-copeland-extended` so `main` stays at 595d036 until the
-v0.1.0-alpha release is created. Merge into `main` (and fold into `roadmap.md` and
-`decisions.md`) after that.
+Merged into `main` 2026-11-30. The v0.1.0-alpha release it once waited for was
+dropped on 2026-11-25, along with the firmware fork's release and bell-sensor items:
+the play page now reads the official WARBL2 sensor stream (protocol v3, firmware 4.8+).
 
 ## Decisions (Norm, 2026-11-10)
 
-- **Alpha frozen.** v0.1.0-alpha = play page and model at `main` 595d036 (the build at
-  media.sohl.com/whistle/2026-11-10/) + firmware `warbl2-raw-stream` 1babcf4. Tags
-  `v0.1.0-alpha` and `warbl2-raw-stream-v0.1.0-alpha`, GitHub pre-release with the
-  firmware .zip/.hex attached. Still to do (Norm, at the Mac or on the iPad): this
-  session could not create tags or releases (GitHub blocks it from the cloud proxy).
-- **Stock WARBL firmware is not changed**, only the code added for the raw stream.
-  The diagnostics bell-sensor gap in stock code stays as it is.
-- **Bell-sensor fix** (branch `raw-stream-bell-restore`, 347a99e) compiles cleanly
-  (arduino-cli, Adafruit nRF52 1.7.0, board WARBL2; +224 bytes) but needs flashing and a
-  hardware test at the Mac before merging into `warbl2-raw-stream`.
 - **New instrument: Copeland D** (Norm's silver Copeland whistle in D, conical bore),
   a separate instrument. Generation D is never overwritten.
 - **Extended whistle** built on the Copeland physics, a separate instrument. It
@@ -42,23 +32,22 @@ v0.1.0-alpha release is created. Merge into `main` (and fold into `roadmap.md` a
 
 ## Work, in order
 
-1. **Lock the alpha** (above) and test the bell-sensor fix on hardware.
-2. **Engine and web app**, Generation D unchanged:
+1. **Engine and web app**, Generation D unchanged:
    - Tuning model (`acoustics/tmm.py`): conical segment transfer matrix (today the
      bore is piecewise-cylindrical).
    - Real-time engine (`dsp/whistle.hpp`, `web/whistle-model.js`): bore radius that
      varies along the tube, with scattering where the radius changes (today one
      `boreRadius` for the whole tube).
    - Instrument registry and an instrument menu on the play page.
-3. **Copeland D**: measure and record it as for Generation D (`docs/measuring.md`):
+2. **Copeland D**: measure and record it as for Generation D (`docs/measuring.md`):
    every fingering in both registers, forked fingerings, half-holes, breath sweeps.
    New: the bore profile (inside diameter at several points: both ends by caliper,
    the middle with drill bits or rods pushed in to a stop; a short guide to be
    written), window, and the thin silver wall at the holes. Success: model pitches
    within a few cents of the recordings before any tuning by ear.
-4. **Extended whistle**: Copeland physics, thumb hole as a register (octave) vent,
+3. **Extended whistle**: Copeland physics, thumb hole as a register (octave) vent,
    a seventh hole for R4. The tuning program fits hole sizes and positions to the
-   target chart below. The play page reads thumb and R4 from the raw stream.
+   target chart below. The play page reads thumb and R4 from the WARBL sensor stream.
 
 ## Target chart: Swayne fingerings in D
 

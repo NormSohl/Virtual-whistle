@@ -5,6 +5,8 @@
 - Next: per-hole coverage curves if half-holing feels uneven; explain the blue LED; design the thumb register vent and R4 seventh hole.
 
 ## Ideal whistle (playability-optimized)
+**Superseded 2026-11-10:** the playability-optimized whistle is now the *extended whistle* on Copeland D physics (conical bore), not Generation D physics; see [plan-copeland-extended.md](plan-copeland-extended.md). The targets and fingering requirements below still apply.
+
 The Generation D model stays as is, a character model. Alongside it, an "ideal whistle" with the same physics and a geometry the optimizer picks for playability instead of fidelity to a real instrument.
 
 Optimization targets:
