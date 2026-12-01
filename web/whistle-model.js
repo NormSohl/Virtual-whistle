@@ -328,6 +328,7 @@ const VW_INSTRUMENTS = {
 // note tails, 'retuned' the generationDWall preset. inst: a VW_INSTRUMENTS key (default Generation D);
 // the wall-loss and jet settings are the same for every instrument.
 function vwMakeVariant(mode, sampleRate, inst = 'generationD') {
+  if (VW_INSTRUMENTS[inst].make) return VW_INSTRUMENTS[inst].make(sampleRate);   // other engines (web/reed-model.js)
   const p = mode === 'retuned' ? VW_PRESETS.generationDWall : VW_PRESETS.generationD;
   const w = new VwWhistle(VW_INSTRUMENTS[inst].geometry(), Object.assign({ sampleRate }, p.settings));
   if (mode === 'release') w.setWallLoss(1, true);

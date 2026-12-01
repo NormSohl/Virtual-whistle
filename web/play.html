@@ -85,6 +85,16 @@ h1 { font-size: 1.75rem; font-weight: 700; letter-spacing: 0.01em; margin: 0; te
 .tube.seven { grid-template-columns: minmax(0, 1fr) repeat(7, minmax(0, 76px)) minmax(0, 1fr); }
 .tube:not(.seven) .hole.r4 { display: none; }
 .notes:not(.seven) .key.lowc { display: none; }
+/* Duduk: thumb and bell are played (thumb: back hole, full lift also opens the top front hole; bell: the
+   lower back hole), so they take clicks and show their cover like a hole. */
+.sensor.thumb { background: conic-gradient(var(--covered) calc(var(--cover, 0) * 360deg), var(--body) 0); }
+.sensor.played { pointer-events: auto; cursor: pointer; border-style: solid; width: 24px; height: 24px; }
+.sensor.played:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.reed-only { display: none; }
+body.reed .reed-only { display: flex; }
+body.reed .whistle-only { display: none; }
+.lip { display: flex; align-items: center; gap: 8px; }
+.lip input[type=range] { flex: 1; min-width: 0; }
 .hole span { position: absolute; bottom: -18px; font-family: var(--mono); font-size: 0.7rem; color: var(--muted); }
 
 /* Controls */
@@ -162,6 +172,14 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
     <section class="panel">
       <h2>Fingering</h2>
       <label class="field">Instrument<select id="instSel"></select></label>
+      <div class="field reed-only">Lip (bend: down flattens up to 2 semitones, up tightens a little sharp)
+        <span class="lip"><input type="range" id="lipIn" min="-1" max="1" step="0.01" value="0" aria-label="Lip: drag down to bend the note down, springs back to the middle"><output id="lipOut">0</output></span>
+        <label class="field">Lip from the WARBL<select id="lipSrc">
+          <option value="tilt">Tilt (Y): end down bends down</option>
+          <option value="tilt-inv">Tilt (Y), inverted</option>
+          <option value="off">Off (slider only)</option>
+        </select></label>
+      </div>
       <div class="notes" id="notes"></div>
       <div class="row">
         <button class="btn" id="startBtn" type="button">Start sound</button>
@@ -185,7 +203,8 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
         <div class="hint">Press and hold to blow.<br>Higher on the pad is harder.</div>
         <div class="level" id="level"></div>
       </div>
-      <p class="note">Green band: this fingering's first register. Brass band: its second register. Bands come from the model's own register map, so blowing into the brass band overblows the octave, as on the real whistle.</p>
+      <p class="note reed-only">Green band: where the reed sounds (it starts at about a third of its closing pressure). Brass band: where the pitch is steadiest; softer goes sharp on the low notes, harder goes sharp on the high ones, as on a real duduk without lip correction. Thumb: half off opens the back hole, all the way off also opens the top front hole. Bell: covered closes the lower back hole.</p>
+      <p class="note whistle-only">Green band: this fingering's first register. Brass band: its second register. Bands come from the model's own register map, so blowing into the brass band overblows the octave, as on the real whistle.</p>
     </section>
   </div>
 
@@ -227,7 +246,7 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
       <dt>Breath</dt><dd id="mBreathOut">–</dd>
       <dt>Sensors</dt><dd id="mMotionOut">–</dd>
     </dl>
-    <p class="note"><b>How it plays:</b> one note, D6, starts when the model starts sounding and stops when it stops (or when you stop blowing). Everything in between, slurs and octave jumps included, is pitch bend taken from the pitch the model is actually sounding, so set the synth's bend range to match <b>Bend range</b> (the page also sends it as RPN 0). At ±12, full bend down is D5, the low D, and full up is D7. The low C instrument's low C is below D5: use ±24 (C5 down to D4, up to D8) or ±48, the MPE default for note channels. Pitch is the model's own, so it is as sharp as the real Generation D. On a Mac, send to the IAC Driver (turn it on in Audio MIDI Setup) to reach a synth on the same computer.</p>
+    <p class="note"><b>How it plays:</b> one note, D6, starts when the model starts sounding and stops when it stops (or when you stop blowing). Everything in between, slurs and octave jumps included, is pitch bend taken from the pitch the model is actually sounding, so set the synth's bend range to match <b>Bend range</b> (the page also sends it as RPN 0). At ±12, full bend down is D5, the low D, and full up is D7. The low C instrument's low C is below D5: use ±24 (C5 down to D4, up to D8) or ±48, the MPE default for note channels. Pitch is the model's own, so it is as sharp as the real Generation D. The duduk sends C4 instead of D6, so ±12 covers its E3 to A4 and lip bends. On a Mac, send to the IAC Driver (turn it on in Audio MIDI Setup) to reach a synth on the same computer.</p>
     <p class="note"><b>Sensors:</b> with the WARBL's sensor stream, its motion and bell sensor can send controllers on the same channel. X is turning left-right, Y is tilting the end up-down, and Roll is twisting it; each sends 64 where the WARBL points when MIDI is turned on (or when you press Center) and reaches 0 or 127 at 45 degrees either way. Bell sends 0 open to 127 covered, or the other way round with Invert. Defaults are CC 16-19 (general purpose); set any to Off. The bars under each one show its value live (grey when it isn't being sent).</p>
   </section>
 </div>
@@ -654,6 +673,7 @@ const VW_INSTRUMENTS = {
 // note tails, 'retuned' the generationDWall preset. inst: a VW_INSTRUMENTS key (default Generation D);
 // the wall-loss and jet settings are the same for every instrument.
 function vwMakeVariant(mode, sampleRate, inst = 'generationD') {
+  if (VW_INSTRUMENTS[inst].make) return VW_INSTRUMENTS[inst].make(sampleRate);   // other engines (web/reed-model.js)
   const p = mode === 'retuned' ? VW_PRESETS.generationDWall : VW_PRESETS.generationD;
   const w = new VwWhistle(VW_INSTRUMENTS[inst].geometry(), Object.assign({ sampleRate }, p.settings));
   if (mode === 'release') w.setWallLoss(1, true);
@@ -661,6 +681,246 @@ function vwMakeVariant(mode, sampleRate, inst = 'generationD') {
 }
 
 if (typeof module !== 'undefined') module.exports = { VwWhistle, vwGenerationD, vwGenerationDLowC, VW_INSTRUMENTS, VW_DEFAULT_SETTINGS, VW_MAX_HOLES, VW_HOLE_LEAK, vwFitWallLoss, VW_PRESETS, vwMakeVariant };
+
+// JavaScript port of dsp/reed.hpp (reed exciter + reed instrument), plus the duduk's control layer for
+// the play page (VwDuduk: breath map, lip bends). Kept line-for-line close to the C++ so the two can be
+// checked against each other (tests/test_duduk_js.py renders the same control script with both).
+// Needs web/whistle-model.js loaded first (VwDelay, VwBiquad, VwOnePole, VwDc, vwFitWallLoss).
+
+// Tonehole junction filter, as designToneHole in dsp/whistle.hpp (radiation on).
+function vwDesignToneHole(filt, o, a, b, t, c, fs) {
+  const Sb = Math.PI * a * a, Sh = Math.PI * b * b;
+  const ti = (br) => { const d = br / a; return br * (0.82 - 0.193 * d - 1.09 * d * d + 1.27 * d ** 3 - 0.71 * d ** 4); };
+  const tauC = (Sh / Sb) * (t + ti(b)) / c;
+  const oo = o <= 1e-4 ? 0 : o;
+  const bo = b * Math.sqrt(oo), So = Math.PI * bo * bo;
+  const A = So / Sb, tauI = (t + ti(bo)) / c, tauR = 0.61 * bo / c;
+  const t1 = tauI + tauR, t2 = tauI * tauR;
+  const leak = 2 * t1 * VW_HOLE_LEAK;
+  const a0 = Math.max(A, leak), b0 = Math.max(0, leak - A);
+  filt.setAnalog(b0, 2 * t1, 2 * t2, a0, 2 * t1 + A * tauR, 2 * t2 + (1 - oo) * tauC * t1, fs);
+}
+
+// Three-equation reed (Maugeais & Dalmont 2024), flow and bore solved in closed form; reed cavity as a
+// trapezoidal compliance. p: {opening, stiffness, freqHz, q, width} (SI).
+class VwReedExciter {
+  constructor(p, z0, rho, fs) {
+    this.p = p; this.z0 = z0; this.rho = rho; this.fs = fs;
+    this.sqrt2rho = Math.sqrt(2 / rho);
+    this.setScales(1, 1);
+    this.setCavity(0);
+    this.y1 = 0; this.y2 = 0; this.dp1 = 0; this.u = 0; this.pmp = 0;
+  }
+  setScales(openScale, freqScale) {
+    this.h0 = this.p.opening * (openScale > 0 ? openScale : 0);
+    const w = 2 * Math.PI * this.p.freqHz * (freqScale > 0.01 ? freqScale : 0.01), fs = this.fs;
+    const A = fs * fs / (w * w), B = fs / (2 * this.p.q * w), c0 = A + B;
+    this.k1 = (2 * A - 1) / c0; this.k2 = (B - A) / c0; this.kp = -1 / (this.p.stiffness * c0);
+  }
+  setCavity(travelSeconds) {
+    this.zc = travelSeconds > 0 ? travelSeconds : 0;
+    this.alpha = 1 / (1 + 2 * this.fs * this.zc);
+    this.pc1 = 0; this.dc1 = 0;
+  }
+  closingPressure() { return this.p.stiffness * this.p.opening; }
+  process(pm, a) {
+    let y = this.k1 * this.y1 + this.k2 * this.y2 + this.kp * this.dp1;
+    if (y < -this.h0) y = -this.h0;
+    this.y2 = this.y1; this.y1 = y;
+    const h = this.h0 + y;
+    const base = this.alpha * (2 * a + this.zc * (2 * this.fs * this.pc1 + this.dc1));
+    const zEff = this.alpha * this.z0;
+    const q = pm - base;
+    let dp, u;
+    if (h <= 0) { dp = q; u = 0; }
+    else {
+      const W = this.p.width * h, beta = zEff * W * this.sqrt2rho, aq = Math.abs(q);
+      const s = 0.5 * (Math.sqrt(beta * beta + 4 * aq) - beta);
+      dp = q >= 0 ? s * s : -s * s;
+      u = (q >= 0 ? 1 : -1) * W * s * this.sqrt2rho;
+    }
+    this.dp1 = dp; this.u = u;
+    const p = base + zEff * u;
+    const dpdt = 2 * this.fs * (p - this.pc1) - this.dc1;
+    this.pc1 = p; this.dc1 = dpdt; this.pmp = p;
+    return p - a;
+  }
+}
+
+const VW_REED_DEFAULT = { opening: 0.0003, stiffness: 15.0e6, freqHz: 480, q: 3.3, width: 0.018 };
+const VW_MAX_REED_HOLES = 12;
+
+// g: {boreRadius, length, reedLength, reedVolume, holePos[n], holeRadius[n], chimney[n]} (metres, positions
+// from the top of the body). s: {sampleRate, tempC, dispersion, wallLoss, noise}.
+class VwReedInstrument {
+  constructor(g, rp = VW_REED_DEFAULT, s = {}) {
+    this.g = g;
+    this.s = Object.assign({ sampleRate: 96000, tempC: 30, dispersion: 0.991, wallLoss: 1, noise: 0 }, s);
+    const S = this.s;
+    this.c = 331.3 * Math.sqrt((S.tempC + 273.15) / 273.15) * S.dispersion;
+    this.rho = 1.2041 * 293.15 / (S.tempC + 273.15);
+    this.z0 = this.rho * this.c / (Math.PI * g.boreRadius * g.boreRadius);
+    this.nh = Math.min(VW_MAX_REED_HOLES, g.holePos.length);
+    const x = [0, ...g.holePos.slice(0, this.nh).map((p) => g.reedLength + p), g.reedLength + g.length];
+    this.segLen = []; this.segDelay = []; this.right = []; this.left = [];
+    for (let k = 0; k < this.nh + 1; k++) {
+      const d = (x[k + 1] - x[k]) / this.c * S.sampleRate;
+      if (!(d >= 2 && d <= 1021)) throw new Error(`VwReedInstrument: segment ${k} is ${d.toFixed(2)} samples of travel; needs 2+ (sample rate too low?)`);
+      this.segLen.push(x[k + 1] - x[k]); this.segDelay.push(d);
+      this.right.push(new VwDelay(1024)); this.left.push(new VwDelay(1024));
+    }
+    this.wallR = Array.from({ length: this.nh + 1 }, () => new VwOnePole());
+    this.wallL = Array.from({ length: this.nh + 1 }, () => new VwOnePole());
+    if (S.wallLoss > 0) for (let k = 0; k < this.nh + 1; k++) {
+      const f = vwFitWallLoss(this.segLen[k], g.boreRadius, S.wallLoss, S.sampleRate);
+      for (const flt of [this.wallR[k], this.wallL[k]]) { flt.k = f.k; flt.a = f.a; flt.b = f.b; }
+    }
+    this.holeFilt = Array.from({ length: this.nh }, () => new VwBiquad());
+    this.open = new Float64Array(this.nh);
+    for (let i = 0; i < this.nh; i++) this.setOpenness(i, 0, true);
+    this.footFilt = new VwBiquad();
+    const a = g.boreRadius, tl = a / this.c, tauA = 0.1133 * a / this.c;
+    this.footFilt.setAnalog(-1, tauA, 0, 1, tauA + tl, tauA * tl, S.sampleRate);
+    this.reed = new VwReedExciter(rp, this.z0, this.rho, S.sampleRate);
+    this.reed.setCavity(g.reedVolume / this.c);
+    this.out = new VwDc(); this.lastU = 0; this.breath = 0;
+    this.noise = 22222 >>> 0;
+    this.rOut = new Float64Array(this.nh + 1); this.lOut = new Float64Array(this.nh + 1);
+  }
+  setBreath(b) { this.breath = b < 0 ? 0 : b; }
+  setEmbouchure(openScale, freqScale) { this.reed.setScales(openScale, freqScale); }
+  setOpenness(i, o, force = false) {
+    if (i < 0 || i >= this.nh) return;
+    o = Math.min(1, Math.max(0, o));
+    if (!force && Math.abs(o - this.open[i]) < 1e-4) return;
+    this.open[i] = o;
+    vwDesignToneHole(this.holeFilt[i], o, this.g.boreRadius, this.g.holeRadius[i], this.g.chimney[i], this.c, this.s.sampleRate);
+  }
+  white() {
+    let n = this.noise;
+    n ^= n << 13; n >>>= 0; n ^= n >>> 17; n ^= n << 5; n >>>= 0;
+    this.noise = n;
+    return n * (2 / 4294967295) - 1;
+  }
+  process() {
+    const nh = this.nh, rOut = this.rOut, lOut = this.lOut, wall = this.s.wallLoss > 0;
+    for (let k = 0; k < nh + 1; k++) {
+      rOut[k] = this.right[k].read(this.segDelay[k]);
+      lOut[k] = this.left[k].read(this.segDelay[k]);
+      if (wall) { rOut[k] = this.wallR[k].process(rOut[k]); lOut[k] = this.wallL[k].process(lOut[k]); }
+    }
+    let pm = this.breath * this.reed.closingPressure();
+    if (this.s.noise > 0) pm *= 1 + this.s.noise * this.white();
+    this.right[0].write(this.reed.process(pm, lOut[0]));
+    let uOut = 0;
+    for (let i = 0; i < nh; i++) {
+      const a = rOut[i], b = lOut[i + 1];
+      const pJ = this.holeFilt[i].process(a + b);
+      this.left[i].write(pJ - a);
+      this.right[i + 1].write(pJ - b);
+      uOut += a + b - pJ;
+    }
+    const aFoot = rOut[nh], refl = this.footFilt.process(aFoot);
+    this.left[nh].write(refl);
+    uOut += aFoot - refl;
+    const y = this.out.process(uOut - this.lastU);
+    this.lastU = uOut;
+    return y;
+  }
+}
+
+// ---------------------------------------------------------------- the A duduk (tune/presets/duduk_a.json)
+// Geometry: Maugeais & Dalmont (2024) Fig. 1; reed channel/cavity, hole sizes and shifts fitted with the
+// C++ model (tune/fit_duduk.py); lip table from tune/duduk_lip.py. tests/test_duduk_js.py checks these
+// numbers against the preset file.
+const VW_DUDUK_A = {
+  reedLength: 53.0, reedVolume: 63.92,
+  holePos: [45.0, 57.3, 79.2, 111.2, 143.2, 170.7, 201.2, 231.7, 260.1, 297.6],
+  holeDia: [9.538, 11.5, 9.718, 11.5, 8.784, 11.5, 10.947, 6.792, 11.5, 9.905],
+  holeShift: [0.0, -0.43, 0.0, 0.0, 0.0, -4.51, 0.0, 0.0, -1.77, 0.0],
+  // F_r scale giving -50/-100/-150/-200 cents of bend, per natural fingering (0 = all closed .. 10 = all open)
+  lipDepths: [50, 100, 150, 200],
+  lipFreqScale: [[0.5076, 0.4601, 0.4166, 0.3754], [0.5748, 0.5193, 0.4695, 0.4229], [0.6562, 0.5927, 0.5348, 0.4807],
+    [0.7007, 0.6328, 0.5703, 0.5122], [0.7963, 0.7169, 0.6425, 0.5755], [0.8797, 0.7847, 0.6983, 0.625],
+    [0.8863, 0.7856, 0.6997, 0.6277], [0.8824, 0.7859, 0.7031, 0.6301], [0.8893, 0.7914, 0.7128, 0.6707],
+    [0.8818, 0.8101, 0.7691, 0.7395], [0.8974, 0.8433, 0.807, 0.7828]],
+  rawPeak: 136.2252,
+};
+function vwDudukGeometry(p = VW_DUDUK_A) {
+  const mm = 1e-3;
+  return {
+    boreRadius: 6 * mm, length: 354 * mm, reedLength: p.reedLength * mm, reedVolume: p.reedVolume * mm,
+    holePos: p.holePos.map((x, i) => (x + p.holeShift[i]) * mm), holeRadius: p.holeDia.map((d) => d / 2 * mm),
+    chimney: p.holePos.map(() => 5 * mm),
+  };
+}
+
+// The duduk as the play page drives it: same interface as VwWhistle (nh, setOpenness, setBreath, process)
+// plus setLip. Control-layer choices, not acoustics:
+//  - Breath: the page's breath (fraction of 1500 Pa, 0..1.25) maps to mouth pressure as a fraction of the
+//    reed's closing pressure: the first 4 % of the pad ramps to 0.30 (just under the reed's threshold,
+//    0.31), the rest spreads 0.30..1.0. So the duduk starts with as light a breath as the whistle.
+//  - Lip (-1..1): down bends by up to LIP_CENTS through the reed resonance, scaled per fingering from the
+//    lip table so every note bends about the same; up closes the reed (opening x 0.5 at +1), a little sharp.
+const VW_DUDUK_PAD_MAX = 1.25, VW_DUDUK_ONSET = 0.04, VW_DUDUK_LIP_CENTS = 200;
+function vwDudukBreath(pageBreath) {
+  const u = Math.max(0, pageBreath) / VW_DUDUK_PAD_MAX;
+  return u < VW_DUDUK_ONSET ? 0.30 * u / VW_DUDUK_ONSET : Math.min(1, 0.30 + 0.70 * (u - VW_DUDUK_ONSET) / (1 - VW_DUDUK_ONSET));
+}
+function vwDudukPageBreath(reedBreath) {   // inverse, for the pad's bands
+  const u = reedBreath <= 0.30 ? reedBreath / 0.30 * VW_DUDUK_ONSET : VW_DUDUK_ONSET + (reedBreath - 0.30) / 0.70 * (1 - VW_DUDUK_ONSET);
+  return u * VW_DUDUK_PAD_MAX;
+}
+class VwDuduk {
+  constructor(sampleRate, p = VW_DUDUK_A) {
+    this.p = p;
+    this.m = new VwReedInstrument(vwDudukGeometry(p), VW_REED_DEFAULT, { sampleRate });
+    this.nh = this.m.nh;
+    this.lip = 0; this.modelBreath = 0; this.openScale = 1; this.freqScale = 1;
+  }
+  setOpenness(i, o, force) { this.m.setOpenness(i, o, force); }
+  setBreath(b) { this.modelBreath = vwDudukBreath(b); this.m.setBreath(this.modelBreath); }
+  setWallLoss() {}
+  // Which natural fingering this is, continuously: 10 - (topmost open hole) with that hole's openness as the
+  // fraction, so a half-opened next hole sits halfway between the two notes' lip settings.
+  fingering() {
+    const o = this.m.open;
+    for (let i = 0; i < this.nh; i++) if (o[i] > 0.02) return Math.min(10, 10 - i - 1 + o[i]);
+    return 0;
+  }
+  setLip(l) {
+    // Recomputed every call (once per audio block): the fingering under a held lip changes the scale.
+    l = Math.max(-1, Math.min(1, l || 0));
+    this.lip = l;
+    let fr = 1, op = 1;
+    if (l < 0) {
+      const cents = -l * VW_DUDUK_LIP_CENTS, D = this.p.lipDepths, T = this.p.lipFreqScale;
+      const k = this.fingering(), k0 = Math.floor(k), k1 = Math.min(10, k0 + 1), w = k - k0;
+      const at = (row) => {   // F_r scale for this many cents on one fingering: linear from (0, 1) through the table
+        if (cents <= D[0]) return 1 + (row[0] - 1) * cents / D[0];
+        for (let j = 1; j < D.length; j++) if (cents <= D[j]) return row[j - 1] + (row[j] - row[j - 1]) * (cents - D[j - 1]) / (D[j] - D[j - 1]);
+        return row[D.length - 1];
+      };
+      fr = at(T[k0]) * (1 - w) + at(T[k1]) * w;
+    } else op = 1 - 0.5 * l;
+    this.openScale = op; this.freqScale = fr;
+    this.m.setEmbouchure(op, fr);
+  }
+  process() { return this.m.process(); }
+}
+
+// On the play page: the duduk as an instrument. Output level matched to Generation D's (raw peak ~1100 at
+// full breath); pitch tracker for its range (E3 = 165 Hz, a window holding a period of the lowest bend);
+// MIDI out centred on C4.
+if (typeof VW_INSTRUMENTS !== 'undefined') {
+  VW_INSTRUMENTS.duduk = {
+    name: 'Duduk (A)', holes: 7, reed: true, midiNote: 60,
+    make: (sampleRate) => ({ w: new VwDuduk(sampleRate), rawGain: 1100 / VW_DUDUK_A.rawPeak }),
+    tracker: { fmin: 140, fmax: 1000, window: 0.008 },
+  };
+}
+
+if (typeof module !== 'undefined') module.exports = { vwDesignToneHole, VwReedExciter, VwReedInstrument, VW_REED_DEFAULT, VW_DUDUK_A, vwDudukGeometry, VwDuduk, vwDudukBreath, vwDudukPageBreath };
 
 // Pitch and gate tracker for MIDI out: listens to the model's own audio and reports what it is sounding.
 // Not part of the acoustic model (dsp/whistle.hpp has no counterpart); it is control-layer code for the
@@ -795,10 +1055,36 @@ try { const v = localStorage.getItem(INST_KEY); if (v && VW_INSTRUMENTS[v]) inst
 const nHoles = () => VW_INSTRUMENTS[inst].holes;
 let breath = 0;
 let ctx = null, node = null, sp = null;
+// Duduk only: thumb and bell sensors are played (1 = covered), and the lip (-1..1) bends the reed.
+let thumb = 1, bellCov = 1, lip = 0, lipSlider = 0, lipTilt = 0;
+const isReed = () => !!VW_INSTRUMENTS[inst].reed;
+const clamp01 = (x) => Math.max(0, Math.min(1, x));
+// Duduk holes 1-10 (bore order: 1 top front, 2 back thumb, 3-9 front, 10 lower back) from the WARBL sensors
+// (decided 2026-12-01): L1-R4 = holes 3-9; thumb = hole 2, and a full lift also opens hole 1; bell = hole 10.
+function dudukOpen() {
+  const u = 1 - thumb, o = new Array(10);
+  o[0] = clamp01((u - 0.75) / 0.25); o[1] = clamp01(u / 0.5);
+  for (let i = 0; i < 7; i++) o[2 + i] = 1 - holes[i];
+  o[9] = 1 - bellCov;
+  return o;
+}
+// Natural fingering: n holes open from the bottom. Names are concert pitch (the A duduk sounds a minor
+// third below its written names).
+const DUDUK_NOTES = [['E3', 0], ['F#3', 1], ['G#3', 2], ['A3', 3], ['B3', 4], ['C#4', 5], ['D4', 6], ['E4', 7], ['F#4', 8], ['G#4', 9], ['A4', 10]];
+const dudukPat = (o) => o.map((v) => (v < 0.25 ? 'x' : v > 0.75 ? 'o' : 'h')).join('');
+const DUDUK_NAME = Object.fromEntries(DUDUK_NOTES.map(([nm, n]) => [Array.from({ length: 10 }, (_, i) => (i >= 10 - n ? 'o' : 'x')).join(''), nm]));
 
 // ---------------------------------------------------------------- UI
 const tube = document.getElementById('tube');
 const bellEl = tube.querySelector('.sensor.bell');
+const thumbEl = tube.querySelector('.sensor.thumb');
+// Thumb cycles covered -> half (back hole open) -> off (top front hole too); bell toggles. Duduk only.
+function tapThumb() { thumb = thumb > 0.75 ? 0.5 : thumb > 0.25 ? 0 : 1; update(); }
+function tapBell() { bellCov = bellCov > 0.5 ? 0 : 1; update(); }
+for (const [el, fn] of [[thumbEl, tapThumb], [bellEl, tapBell]]) {
+  el.addEventListener('pointerdown', (e) => { if (!isReed()) return; e.preventDefault(); fn(); });
+  el.addEventListener('keydown', (e) => { if (isReed() && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); fn(); } });
+}
 const holeEls = holes.map((_, i) => {
   const b = document.createElement('button');
   b.className = 'hole covered' + (i === 6 ? ' r4' : '');
@@ -820,23 +1106,61 @@ requestAnimationFrame(placeThumb);
 holes[6] = 0;   // R4 rests off its hole: D with six fingers, as on Generation D
 
 const notesEl = document.getElementById('notes');
-const keyEls = NOTES.map(([n, p]) => {
-  const b = document.createElement('button');
-  b.className = 'key' + (p.length === 7 ? ' lowc' : ''); b.type = 'button'; b.textContent = n; b.id = 'key-' + n.replace("'", '2').replace('#', 's');
-  b.addEventListener('click', () => { holes[6] = 0; [...p].forEach((c, i) => holes[i] = c === 'x' ? 1 : 0); update(); });
-  notesEl.appendChild(b);
-  return [b, p];
-});
+// Note keys, rebuilt for each instrument: [button, chart pattern it sets and lights up on].
+let keyEls = [];
+function buildKeys() {
+  notesEl.innerHTML = '';
+  if (isReed()) {
+    keyEls = DUDUK_NOTES.map(([nm, n]) => {
+      const b = document.createElement('button');
+      b.className = 'key'; b.type = 'button'; b.textContent = nm; b.id = 'key-' + nm.replace('#', 's');
+      const o = Array.from({ length: 10 }, (_, i) => (i >= 10 - n ? 1 : 0));
+      b.addEventListener('click', () => {
+        for (let i = 0; i < 7; i++) holes[i] = o[2 + i] ? 0 : 1;
+        bellCov = o[9] ? 0 : 1; thumb = o[0] ? 0 : o[1] ? 0.5 : 1;
+        update();
+      });
+      notesEl.appendChild(b);
+      return [b, dudukPat(o)];
+    });
+    return;
+  }
+  keyEls = NOTES.map(([n, p]) => {
+    const b = document.createElement('button');
+    b.className = 'key' + (p.length === 7 ? ' lowc' : ''); b.type = 'button'; b.textContent = n; b.id = 'key-' + n.replace("'", '2').replace('#', 's');
+    b.addEventListener('click', () => { holes[6] = 0; [...p].forEach((c, i) => holes[i] = c === 'x' ? 1 : 0); update(); });
+    notesEl.appendChild(b);
+    return [b, p];
+  });
+}
 
 const pad = document.getElementById('pad');
 const level = document.getElementById('level');
-function pattern() { return holes.slice(0, nHoles()).map((h) => (h > 0.75 ? 'x' : h < 0.25 ? 'o' : 'h')).join(''); }
+function pattern() {
+  if (isReed()) return dudukPat(dudukOpen());
+  return holes.slice(0, nHoles()).map((h) => (h > 0.75 ? 'x' : h < 0.25 ? 'o' : 'h')).join('');
+}
 // REG / NAME / note-key lookup: the six finger holes, except low C (all seven closed). R4 closed under an
 // open finger hole barely moves the pitch, so it shares the six-hole entry.
 function chartKey(p) { return p === 'xxxxxxx' ? p : p.slice(0, 6); }
 
 function drawBands() {
   pad.querySelectorAll('.band, .lbl').forEach((e) => e.remove());
+  if (isReed()) {
+    // Mouth pressure as a fraction of the reed's closing pressure (4500 Pa): sounds from 0.31, steadiest
+    // pitch 0.44-0.60 (docs/results/2026-12-01-duduk-holes.md). Labels in the model's mouth pressure.
+    [[0.31, 1.0, 'sounds'], [0.44, 0.60, 'steadiest pitch']].forEach(([lo, hi, txt], k) => {
+      const top = (1 - Math.min(vwDudukPageBreath(hi), MAX_BREATH) / MAX_BREATH) * 100, bottom = (1 - vwDudukPageBreath(lo) / MAX_BREATH) * 100;
+      const d = document.createElement('div');
+      d.className = 'band r' + (k + 1); d.style.top = top + '%'; d.style.height = (bottom - top) + '%';
+      pad.insertBefore(d, pad.firstChild);
+      const l = document.createElement('div');
+      l.className = 'lbl'; l.style.top = 'calc(' + top + '% + 4px)';
+      l.textContent = txt + '  ' + (lo * 4.5).toFixed(1) + '-' + (hi * 4.5).toFixed(1) + ' kPa in the reed';
+      pad.insertBefore(l, pad.firstChild);
+    });
+    return;
+  }
   const r = REG[chartKey(pattern())];
   if (!r) return;
   r.forEach((range, k) => {
@@ -863,6 +1187,15 @@ function update() {
   });
   const p = pattern();
   document.getElementById('patOut').textContent = p;
+  if (isReed()) {
+    thumbEl.style.setProperty('--cover', thumb.toFixed(3));
+    bellEl.style.setProperty('--cover', bellCov.toFixed(3));
+    document.getElementById('noteOut').textContent = DUDUK_NAME[p] || '–';
+    keyEls.forEach(([b, kp]) => b.classList.toggle('active', kp === p));
+    drawBands();
+    send();
+    return;
+  }
   const reg = REG[chartKey(p)];
   let name = NAME[chartKey(p)] || '–';
   if (reg && breath > 0 && reg[1] && breath >= reg[1][0] && name !== "D'") name = name + "'";
@@ -872,9 +1205,13 @@ function update() {
   send();
 }
 
+function showBreath() {
+  document.getElementById('breathOut').textContent = Math.round(breath * 1500) + ' Pa' +
+    (isReed() ? ' (reed ' + (vwDudukBreath(breath) * 4.5).toFixed(2) + ' kPa)' : '');
+}
 function setBreath(b) {
   breath = Math.max(0, Math.min(MAX_BREATH, b));
-  document.getElementById('breathOut').textContent = Math.round(breath * 1500) + ' Pa';
+  showBreath();
   pad.setAttribute('aria-valuenow', String(Math.round(breath * 1500)));
   level.style.top = ((1 - breath / MAX_BREATH) * 100) + '%';
   update();
@@ -906,8 +1243,8 @@ class WhistleProc extends AudioWorkletProcessor {
     super();
     this.factor = Math.max(1, Math.round(96000 / sampleRate));
     this.w = new VwWhistle(vwGenerationD(), { sampleRate: sampleRate * this.factor });
-    this.tHoles = [0,0,0,0,0,0,1]; this.cHoles = [0,0,0,0,0,0,1];
-    this.tBreath = 0; this.cBreath = 0;
+    this.tHoles = [0,0,0,0,0,0,1,0,0,0,0,0]; this.cHoles = [0,0,0,0,0,0,1,0,0,0,0,0];   // up to 12 holes (duduk: 10)
+    this.tBreath = 0; this.cBreath = 0; this.lip = 0;
     this.gain = 0.0006;   // raw model peaks ~1100 at full second-octave breath
     this.rec = false;
     // MIDI out: the tracker listens to the model before the mute, so MIDI keeps working with audio muted.
@@ -921,9 +1258,11 @@ class WhistleProc extends AudioWorkletProcessor {
       if ('wall' in e.data) {
         const v = vwMakeVariant(e.data.wall, sampleRate * this.factor, e.data.inst);
         for (let i = 0; i < v.w.nh; i++) v.w.setOpenness(i, this.cHoles[i], true);
-        this.w = v.w; this.gain = 0.0006 * v.rawGain; return;
+        this.w = v.w; this.gain = 0.0006 * v.rawGain;
+        this.tr = new VwPitchTracker(sampleRate, VW_INSTRUMENTS[e.data.inst].tracker || {});
+        return;
       }
-      this.tHoles = e.data.holes; this.tBreath = e.data.breath;
+      this.tHoles = e.data.holes; this.tBreath = e.data.breath; this.lip = e.data.lip || 0;
     };
   }
   process(inputs, outputs) {
@@ -940,6 +1279,7 @@ class WhistleProc extends AudioWorkletProcessor {
     const bs = bStep * Math.max(0.3, db > 0 ? this.tBreath : this.cBreath);
     this.cBreath += Math.abs(db) <= bs ? db : Math.sign(db) * bs;
     this.w.setBreath(this.cBreath);
+    if (this.w.setLip) this.w.setLip(this.lip);
     for (let k = 0; k < n; k++) {
       let acc = 0;
       for (let j = 0; j < this.factor; j++) {
@@ -959,14 +1299,18 @@ class WhistleProc extends AudioWorkletProcessor {
     }
     for (let c = 1; c < outputs[0].length; c++) outputs[0][c].set(out);
     // Recording: the controls the model actually used this block (after smoothing) plus its audio.
-    if (this.rec) this.port.postMessage({ t: currentFrame / sampleRate, o: this.cHoles.slice(0, this.w.nh), b: this.cBreath, a: this.y.slice() });
+    // Reed instruments record the model's own breath (fraction of closing pressure) and embouchure scales,
+    // so render/render_reed replays the take.
+    if (this.rec) this.port.postMessage({ t: currentFrame / sampleRate, o: this.cHoles.slice(0, this.w.nh),
+      b: this.w.setLip ? this.w.modelBreath : this.cBreath, e: this.w.setLip ? [this.w.openScale, this.w.freqScale] : null, a: this.y.slice() });
     return true;
   }
 }
 registerProcessor('whistle', WhistleProc);
 `;
 
-function message() { return { holes: holes.map((h) => 1 - h), breath }; }   // model wants openness
+// The model wants openness (1 - cover), in its own hole order.
+function message() { return { holes: isReed() ? dudukOpen() : holes.map((h) => 1 - h), breath, lip }; }
 function send() { if (node) node.port.postMessage(message()); if (sp) sp.target = message(); }
 
 // ---------------------------------------------------------------- Statistics
@@ -994,18 +1338,19 @@ async function start() {
     sp = ctx.createScriptProcessor(512, 0, 2);
     sp.whistle = w; sp.factor = factor; sp.gain = 0.0006;
     sp.target = message();
-    const cur = { holes: [0, 0, 0, 0, 0, 0, 1], breath: 0 };
+    const cur = { holes: [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0], breath: 0 };
     sp.cur = cur;
-    sp.tracker = new VwPitchTracker(ctx.sampleRate);
+    sp.tracker = new VwPitchTracker(ctx.sampleRate, VW_INSTRUMENTS[inst].tracker || {});
     let spFrame = 0;
     sp.onaudioprocess = (ev) => {
       const L = ev.outputBuffer.getChannelData(0), R = ev.outputBuffer.getChannelData(1);
       const w = sp.whistle, gain = sp.gain;   // the selector can swap the whistle between buffers
       if (!sp.lin || sp.lin.length !== L.length) { sp.lin = new Float32Array(L.length); sp.y = new Float32Array(L.length); }
       for (let b = 0; b < L.length; b += 32) {
-        if (rec) onRecBlock({ data: { t: (spFrame + b) / ctx.sampleRate, o: cur.holes.slice(0, w.nh), b: cur.breath, a: null } });
+        if (rec) onRecBlock({ data: { t: (spFrame + b) / ctx.sampleRate, o: cur.holes.slice(0, w.nh), b: w.setLip ? w.modelBreath : cur.breath, e: w.setLip ? [w.openScale, w.freqScale] : null, a: null } });
         const f = 1 / (0.015 * ctx.sampleRate * factor), d0 = sp.target.breath - cur.breath, s = 32 / (0.008 * ctx.sampleRate) * Math.max(0.3, d0 > 0 ? sp.target.breath : cur.breath);
         const d = sp.target.breath - cur.breath; cur.breath += Math.abs(d) <= s ? d : Math.sign(d) * s; w.setBreath(cur.breath);
+        if (w.setLip) w.setLip(sp.target.lip);
         for (let k = b; k < b + 32; k++) {
           let a = 0;
           for (let j = 0; j < factor; j++) {
@@ -1040,14 +1385,15 @@ document.getElementById('startBtn').addEventListener('click', start);
 // ---------------------------------------------------------------- Recording
 // Record saves two files to Downloads: the model's audio (32-bit float WAV, mono) and the
 // controls it used (CSV "t,o1..oN,breath", N = the instrument's holes, one row per audio block, after the page's
-// finger/breath smoothing), which render/render can replay offline.
+// finger/breath smoothing), which render/render can replay offline. The duduk writes its ten model holes, its
+// reed breath (fraction of closing pressure) and embouchure ("t,o1..o10,breath,open,freq") for render/render_reed.
 let rec = null;
 function onRecBlock(e) {
   if (!rec) return;
   const m = e.data;
   if (rec.t0 === null) rec.t0 = m.t;
   if (m.a) rec.audio.push(m.a);
-  rec.rows.push([(m.t - rec.t0).toFixed(6), ...m.o.map((v) => v.toFixed(5)), m.b.toFixed(5)].join(','));
+  rec.rows.push([(m.t - rec.t0).toFixed(6), ...m.o.map((v) => v.toFixed(5)), m.b.toFixed(5), ...(m.e ? m.e.map((v) => v.toFixed(5)) : [])].join(','));
   const secs = Math.floor(m.t - rec.t0);
   if (secs !== rec.shown) { rec.shown = secs; document.getElementById('recBtn').textContent = 'Stop (' + secs + ' s)'; }
 }
@@ -1071,7 +1417,7 @@ async function toggleRecord() {
   const btn = document.getElementById('recBtn');
   if (!rec) {
     if (!ctx) await start();
-    rec = { t0: null, audio: [], rows: [], shown: -1, sr: ctx.sampleRate, input: (rawSeen ? 'raw' : 'stock') + (node ? '' : '-sp'), n: nHoles(), inst };
+    rec = { t0: null, audio: [], rows: [], shown: -1, sr: ctx.sampleRate, input: (rawSeen ? 'raw' : 'stock') + (node ? '' : '-sp'), n: isReed() ? 10 : nHoles(), reed: isReed(), inst };
     if (node) node.port.postMessage({ rec: true });
     btn.textContent = 'Stop (0 s)'; btn.classList.remove('ghost');
     return;
@@ -1085,7 +1431,7 @@ async function toggleRecord() {
   const stamp = d.getFullYear() + z(d.getMonth() + 1) + z(d.getDate()) + '-' + z(d.getHours()) + z(d.getMinutes()) + z(d.getSeconds());
   const base = 'vw-take-' + stamp + (r.inst === 'generationD' ? '' : '-' + r.inst) + '-' + r.input + '-' + r.sr;
   download(wavFloat32(r.audio, r.sr), base + '.wav');
-  const head = ['t', ...Array.from({ length: r.n }, (_, i) => 'o' + (i + 1)), 'breath'].join(',');
+  const head = ['t', ...Array.from({ length: r.n }, (_, i) => 'o' + (i + 1)), 'breath', ...(r.reed ? ['open', 'freq'] : [])].join(',');
   download(new Blob([head + '\n' + r.rows.join('\n') + '\n'], { type: 'text/csv' }), base + '.csv');
 }
 document.getElementById('recBtn').addEventListener('click', toggleRecord);
@@ -1093,8 +1439,24 @@ document.getElementById('recBtn').addEventListener('click', toggleRecord);
 // ---------------------------------------------------------------- Instrument
 const instSel = document.getElementById('instSel');
 for (const [k, v] of Object.entries(VW_INSTRUMENTS)) { const o = document.createElement('option'); o.value = k; o.textContent = v.name; instSel.appendChild(o); }
+let builtFor = null;
 function applyInstrument() {
   instSel.value = inst;
+  document.body.classList.toggle('reed', isReed());
+  for (const el of [thumbEl, bellEl]) {
+    el.classList.toggle('played', isReed());
+    el.setAttribute('aria-hidden', String(!isReed()));
+    if (isReed()) { el.setAttribute('role', 'button'); el.tabIndex = 0; } else { el.removeAttribute('role'); el.removeAttribute('tabindex'); }
+  }
+  thumbEl.title = isReed() ? 'Thumb: tap for half off (back hole open), then off (top front hole open too)' : 'Thumb sensor (on the back; not used by these instruments)';
+  bellEl.title = isReed() ? 'Bell: covered closes the lower back hole' : 'Bell sensor (not used by these instruments; can send a MIDI CC)';
+  if (builtFor !== inst) {
+    if (isReed()) { holes.fill(1); thumb = 1; bellCov = 1; }   // start on the lowest note, all closed
+    else { thumbEl.style.removeProperty('--cover'); if (builtFor && VW_INSTRUMENTS[builtFor].reed) { holes.fill(1); holes[6] = 0; } }
+    midiAllOff();
+    buildKeys(); builtFor = inst;
+  }
+  showBreath();
   tube.classList.toggle('seven', nHoles() === 7);
   notesEl.classList.toggle('seven', nHoles() === 7);
   placeThumb();
@@ -1118,6 +1480,7 @@ function sendWall() {
     const v = vwMakeVariant(wallMode, ctx.sampleRate * sp.factor, inst);
     for (let i = 0; i < v.w.nh; i++) v.w.setOpenness(i, sp.cur.holes[i], true);
     sp.whistle = v.w; sp.gain = 0.0006 * v.rawGain;
+    sp.tracker = new VwPitchTracker(ctx.sampleRate, VW_INSTRUMENTS[inst].tracker || {});
   }
 }
 
@@ -1142,7 +1505,7 @@ const breathGain = 0.75;
 function scheduleUi() {
   if (uiPending) return;
   uiPending = true;
-  requestAnimationFrame(() => { uiPending = false; update(); document.getElementById('breathOut').textContent = Math.round(breath * 1500) + ' Pa'; level.style.top = ((1 - breath / MAX_BREATH) * 100) + '%'; });
+  requestAnimationFrame(() => { uiPending = false; update(); showBreath(); level.style.top = ((1 - breath / MAX_BREATH) * 100) + '%'; });
 }
 // One MIDI access for the WARBL input and MIDI out. SysEx is needed only for the raw stream.
 let midiAccess = null, midiSysex = false;
@@ -1239,6 +1602,8 @@ function onStreamMessage(d, type) {
   onMotion(msg, bell);                                 // WARBL orientation and bell -> MIDI CCs
   if (!fresh || !streamInfo) return;
   WHISTLE_BITS.forEach((bit, i) => { holes[i] = WS.coverage(streamInfo, fresh.holes[bit], bit); });
+  thumb = WS.coverage(streamInfo, fresh.holes[8], 8);    // firmware hole 8 = thumb
+  if (bell !== null) bellCov = bell;
   const pa = Math.max(0, WS.pressurePa(streamInfo, fresh.pressure)) * breathGain;
   breath = Math.min(MAX_BREATH, pa / 1500);
   send();                                              // to the audio engine every frame
@@ -1261,6 +1626,7 @@ function onMidi(ev) {
   else if (d1 === 115) {
     const covered = (msb114 << 7) | d2;
     WHISTLE_BITS.forEach((bit, i) => { holes[i] = (covered >> bit) & 1; });
+    thumb = (covered >> 8) & 1; bellCov = covered & 1;
     update();
   } else if (d1 === 116) lsbPressure = d2;
   else if (d1 === 118) {
@@ -1284,16 +1650,34 @@ addEventListener('pagehide', () => {
 // low C is below D5, so the panel also offers +-24 and +-48 (the MPE default for member channels).
 // Breath: the breath the model is being driven with (after the WARBL breath mapping and the page's ramps),
 // 0-1500 Pa as 0-127, on the CC chosen in the panel.
-const MIDI_NOTE = 86;            // D6
+const midiNote = () => VW_INSTRUMENTS[inst].midiNote || 86;   // D6; the duduk uses C4
 const BEND_RANGES = [12, 24, 48];
 let bendRange = 12;              // semitones each way
 let midiOn = false, muted = false, midiOut = null, midiCh = 0, breathCc = '2';
+let mNote = null;                // the note held while sounding (so a switch of instrument still turns it off)
 let mSounding = false, mBend = -1, mBreath = -1, mUi = { g: false, f: 0, bend: 8192, b: 0 }, mUiPending = false;
 const PREF_KEY = 'vw.midiOut';
 // WARBL orientation and bell sensor (sensor stream only) as CCs: X = yaw (turning left-right), Y = elevation
 // (tilting the end up-down), roll: 64 at the centre, 0/127 at ±MOTION_SPAN degrees. Centre: where the WARBL
 // points when MIDI out is turned on or Center is pressed. Bell: 0 open .. 127 covered (calibrated coverage).
 const MOTION_SPAN = 45;
+const LIP_SPAN = 30;   // degrees of tilt for the full duduk lip bend
+let lipSrc = 'tilt';
+// Lip = slider + tilt, clamped. The slider springs back to the middle when released.
+function setLip() {
+  lip = Math.max(-1, Math.min(1, lipSlider + lipTilt));
+  document.getElementById('lipOut').textContent = (lip >= 0 ? '+' : '') + lip.toFixed(2);
+  send();
+}
+{
+  const lipIn = document.getElementById('lipIn'), lipSel = document.getElementById('lipSrc');
+  try { const v = localStorage.getItem('vw.lipSrc'); if (v && [...lipSel.options].some((o) => o.value === v)) lipSrc = v; } catch (e) {}
+  lipSel.value = lipSrc;
+  lipSel.addEventListener('change', () => { lipSrc = lipSel.value; if (lipSrc === 'off') lipTilt = 0; try { localStorage.setItem('vw.lipSrc', lipSrc); } catch (e) {} setLip(); });
+  lipIn.addEventListener('input', () => { lipSlider = Number(lipIn.value); setLip(); });
+  const back = () => { lipIn.value = '0'; lipSlider = 0; setLip(); };
+  lipIn.addEventListener('pointerup', back); lipIn.addEventListener('pointercancel', back); lipIn.addEventListener('keyup', (e) => { if (!/Arrow|Page|Home|End/.test(e.key)) return; back(); });
+}
 const MOTION_CCS = [['off', 'Off'], ['16', 'CC 16 GP 1'], ['17', 'CC 17 GP 2'], ['18', 'CC 18 GP 3'], ['19', 'CC 19 GP 4'],
   ['1', 'CC 1 Mod wheel'], ['11', 'CC 11 Expression'], ['74', 'CC 74 Brightness'], ['71', 'CC 71 Resonance'], ['10', 'CC 10 Pan']];
 const motionCc = { x: '16', y: '17', r: '18', b: '19' };
@@ -1320,6 +1704,13 @@ function onMotion(msg, bell) {
   const a = { x: msg.yaw, y: msg.elevation, r: msg.roll };
   if (!Number.isFinite(a.x)) return;
   if (!motionZero) motionZero = a;          // bars run whenever the stream does; CCs only while MIDI out is on
+  // Duduk lip from tilt (Y = elevation): LIP_SPAN degrees gives a full bend. Sign: elevation up is positive,
+  // so tilting the end down bends down (unless inverted).
+  if (isReed() && lipSrc !== 'off') {
+    const t = wrap180(a.y - motionZero.y) / LIP_SPAN;
+    lipTilt = Math.max(-1, Math.min(1, lipSrc === 'tilt-inv' ? -t : t));
+    setLip();
+  }
   const v = {};
   for (const k of ['x', 'y', 'r', 'b']) {
     if (k === 'b') { if (bell === null) continue; v.b = Math.round((bellInvert ? 1 - bell : bell) * 127); }
@@ -1370,11 +1761,11 @@ function sendBreath(v) {
 }
 function sendBend(v) { mBend = v; midiSend([0xE0 | midiCh, v & 0x7F, v >> 7]); }
 function bendFor(f) {
-  const semis = 69 + 12 * Math.log2(f / 440) - MIDI_NOTE;
+  const semis = 69 + 12 * Math.log2(f / 440) - (mNote ?? midiNote());
   return Math.max(0, Math.min(16383, Math.round(8192 + semis / bendRange * 8192)));
 }
 function midiAllOff() {
-  if (mSounding) midiSend([0x80 | midiCh, MIDI_NOTE, 0]);
+  if (mSounding) midiSend([0x80 | midiCh, mNote, 0]);
   mSounding = false;
   if (midiOut) { sendBreath(0); sendBend(8192); }
 }
@@ -1383,11 +1774,12 @@ function midiAllOff() {
 function onTrack(m) {
   if (!midiOn) return;
   const bv = Math.min(127, Math.round(m.b * 127));
+  if (!mSounding) mNote = midiNote();                          // the bend is relative to the note about to start
   if (m.g && m.f > 0) {
     const bend = bendFor(m.f);
     if (!mSounding) {
       sendBend(bend); sendBreath(bv);                          // pitch and breath first, so the note starts in place
-      midiSend([0x90 | midiCh, MIDI_NOTE, 100]);
+      midiSend([0x90 | midiCh, mNote, 100]);
       mSounding = true;
     } else {
       if (Math.abs(bend - mBend) >= 2) sendBend(bend);         // 2 units = 0.3 cents at ±12, 1.2 at ±48
@@ -1395,7 +1787,7 @@ function onTrack(m) {
     }
     mUi.bend = bend;
   } else {
-    if (mSounding) { midiSend([0x80 | midiCh, MIDI_NOTE, 0]); mSounding = false; }
+    if (mSounding) { midiSend([0x80 | midiCh, mNote, 0]); mSounding = false; }
     sendBreath(bv);
   }
   mUi.g = mSounding; mUi.f = m.f; mUi.b = bv;
@@ -1406,7 +1798,8 @@ const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 
 function drawMidiUi() {
   mUiPending = false;
   const u = mUi, semi = (u.bend - 8192) / 8192 * bendRange;
-  document.getElementById('mNoteOut').textContent = midiOn ? (u.g ? 'D6 on' : 'off') : '–';
+  const nn = mNote ?? midiNote();
+  document.getElementById('mNoteOut').textContent = midiOn ? (u.g ? NOTE_NAMES[nn % 12] + (Math.floor(nn / 12) - 1) + ' on' : 'off') : '–';
   if (midiOn && u.f > 0) {
     const m = 69 + 12 * Math.log2(u.f / 440), r = Math.round(m), c = Math.round((m - r) * 100);
     const clamp = u.bend === 0 || u.bend === 16383 ? ' (bend at its limit)' : '';
@@ -1826,6 +2219,7 @@ const VW_INSTRUMENTS = {
 // note tails, 'retuned' the generationDWall preset. inst: a VW_INSTRUMENTS key (default Generation D);
 // the wall-loss and jet settings are the same for every instrument.
 function vwMakeVariant(mode, sampleRate, inst = 'generationD') {
+  if (VW_INSTRUMENTS[inst].make) return VW_INSTRUMENTS[inst].make(sampleRate);   // other engines (web/reed-model.js)
   const p = mode === 'retuned' ? VW_PRESETS.generationDWall : VW_PRESETS.generationD;
   const w = new VwWhistle(VW_INSTRUMENTS[inst].geometry(), Object.assign({ sampleRate }, p.settings));
   if (mode === 'release') w.setWallLoss(1, true);
@@ -1833,6 +2227,246 @@ function vwMakeVariant(mode, sampleRate, inst = 'generationD') {
 }
 
 if (typeof module !== 'undefined') module.exports = { VwWhistle, vwGenerationD, vwGenerationDLowC, VW_INSTRUMENTS, VW_DEFAULT_SETTINGS, VW_MAX_HOLES, VW_HOLE_LEAK, vwFitWallLoss, VW_PRESETS, vwMakeVariant };
+
+// JavaScript port of dsp/reed.hpp (reed exciter + reed instrument), plus the duduk's control layer for
+// the play page (VwDuduk: breath map, lip bends). Kept line-for-line close to the C++ so the two can be
+// checked against each other (tests/test_duduk_js.py renders the same control script with both).
+// Needs web/whistle-model.js loaded first (VwDelay, VwBiquad, VwOnePole, VwDc, vwFitWallLoss).
+
+// Tonehole junction filter, as designToneHole in dsp/whistle.hpp (radiation on).
+function vwDesignToneHole(filt, o, a, b, t, c, fs) {
+  const Sb = Math.PI * a * a, Sh = Math.PI * b * b;
+  const ti = (br) => { const d = br / a; return br * (0.82 - 0.193 * d - 1.09 * d * d + 1.27 * d ** 3 - 0.71 * d ** 4); };
+  const tauC = (Sh / Sb) * (t + ti(b)) / c;
+  const oo = o <= 1e-4 ? 0 : o;
+  const bo = b * Math.sqrt(oo), So = Math.PI * bo * bo;
+  const A = So / Sb, tauI = (t + ti(bo)) / c, tauR = 0.61 * bo / c;
+  const t1 = tauI + tauR, t2 = tauI * tauR;
+  const leak = 2 * t1 * VW_HOLE_LEAK;
+  const a0 = Math.max(A, leak), b0 = Math.max(0, leak - A);
+  filt.setAnalog(b0, 2 * t1, 2 * t2, a0, 2 * t1 + A * tauR, 2 * t2 + (1 - oo) * tauC * t1, fs);
+}
+
+// Three-equation reed (Maugeais & Dalmont 2024), flow and bore solved in closed form; reed cavity as a
+// trapezoidal compliance. p: {opening, stiffness, freqHz, q, width} (SI).
+class VwReedExciter {
+  constructor(p, z0, rho, fs) {
+    this.p = p; this.z0 = z0; this.rho = rho; this.fs = fs;
+    this.sqrt2rho = Math.sqrt(2 / rho);
+    this.setScales(1, 1);
+    this.setCavity(0);
+    this.y1 = 0; this.y2 = 0; this.dp1 = 0; this.u = 0; this.pmp = 0;
+  }
+  setScales(openScale, freqScale) {
+    this.h0 = this.p.opening * (openScale > 0 ? openScale : 0);
+    const w = 2 * Math.PI * this.p.freqHz * (freqScale > 0.01 ? freqScale : 0.01), fs = this.fs;
+    const A = fs * fs / (w * w), B = fs / (2 * this.p.q * w), c0 = A + B;
+    this.k1 = (2 * A - 1) / c0; this.k2 = (B - A) / c0; this.kp = -1 / (this.p.stiffness * c0);
+  }
+  setCavity(travelSeconds) {
+    this.zc = travelSeconds > 0 ? travelSeconds : 0;
+    this.alpha = 1 / (1 + 2 * this.fs * this.zc);
+    this.pc1 = 0; this.dc1 = 0;
+  }
+  closingPressure() { return this.p.stiffness * this.p.opening; }
+  process(pm, a) {
+    let y = this.k1 * this.y1 + this.k2 * this.y2 + this.kp * this.dp1;
+    if (y < -this.h0) y = -this.h0;
+    this.y2 = this.y1; this.y1 = y;
+    const h = this.h0 + y;
+    const base = this.alpha * (2 * a + this.zc * (2 * this.fs * this.pc1 + this.dc1));
+    const zEff = this.alpha * this.z0;
+    const q = pm - base;
+    let dp, u;
+    if (h <= 0) { dp = q; u = 0; }
+    else {
+      const W = this.p.width * h, beta = zEff * W * this.sqrt2rho, aq = Math.abs(q);
+      const s = 0.5 * (Math.sqrt(beta * beta + 4 * aq) - beta);
+      dp = q >= 0 ? s * s : -s * s;
+      u = (q >= 0 ? 1 : -1) * W * s * this.sqrt2rho;
+    }
+    this.dp1 = dp; this.u = u;
+    const p = base + zEff * u;
+    const dpdt = 2 * this.fs * (p - this.pc1) - this.dc1;
+    this.pc1 = p; this.dc1 = dpdt; this.pmp = p;
+    return p - a;
+  }
+}
+
+const VW_REED_DEFAULT = { opening: 0.0003, stiffness: 15.0e6, freqHz: 480, q: 3.3, width: 0.018 };
+const VW_MAX_REED_HOLES = 12;
+
+// g: {boreRadius, length, reedLength, reedVolume, holePos[n], holeRadius[n], chimney[n]} (metres, positions
+// from the top of the body). s: {sampleRate, tempC, dispersion, wallLoss, noise}.
+class VwReedInstrument {
+  constructor(g, rp = VW_REED_DEFAULT, s = {}) {
+    this.g = g;
+    this.s = Object.assign({ sampleRate: 96000, tempC: 30, dispersion: 0.991, wallLoss: 1, noise: 0 }, s);
+    const S = this.s;
+    this.c = 331.3 * Math.sqrt((S.tempC + 273.15) / 273.15) * S.dispersion;
+    this.rho = 1.2041 * 293.15 / (S.tempC + 273.15);
+    this.z0 = this.rho * this.c / (Math.PI * g.boreRadius * g.boreRadius);
+    this.nh = Math.min(VW_MAX_REED_HOLES, g.holePos.length);
+    const x = [0, ...g.holePos.slice(0, this.nh).map((p) => g.reedLength + p), g.reedLength + g.length];
+    this.segLen = []; this.segDelay = []; this.right = []; this.left = [];
+    for (let k = 0; k < this.nh + 1; k++) {
+      const d = (x[k + 1] - x[k]) / this.c * S.sampleRate;
+      if (!(d >= 2 && d <= 1021)) throw new Error(`VwReedInstrument: segment ${k} is ${d.toFixed(2)} samples of travel; needs 2+ (sample rate too low?)`);
+      this.segLen.push(x[k + 1] - x[k]); this.segDelay.push(d);
+      this.right.push(new VwDelay(1024)); this.left.push(new VwDelay(1024));
+    }
+    this.wallR = Array.from({ length: this.nh + 1 }, () => new VwOnePole());
+    this.wallL = Array.from({ length: this.nh + 1 }, () => new VwOnePole());
+    if (S.wallLoss > 0) for (let k = 0; k < this.nh + 1; k++) {
+      const f = vwFitWallLoss(this.segLen[k], g.boreRadius, S.wallLoss, S.sampleRate);
+      for (const flt of [this.wallR[k], this.wallL[k]]) { flt.k = f.k; flt.a = f.a; flt.b = f.b; }
+    }
+    this.holeFilt = Array.from({ length: this.nh }, () => new VwBiquad());
+    this.open = new Float64Array(this.nh);
+    for (let i = 0; i < this.nh; i++) this.setOpenness(i, 0, true);
+    this.footFilt = new VwBiquad();
+    const a = g.boreRadius, tl = a / this.c, tauA = 0.1133 * a / this.c;
+    this.footFilt.setAnalog(-1, tauA, 0, 1, tauA + tl, tauA * tl, S.sampleRate);
+    this.reed = new VwReedExciter(rp, this.z0, this.rho, S.sampleRate);
+    this.reed.setCavity(g.reedVolume / this.c);
+    this.out = new VwDc(); this.lastU = 0; this.breath = 0;
+    this.noise = 22222 >>> 0;
+    this.rOut = new Float64Array(this.nh + 1); this.lOut = new Float64Array(this.nh + 1);
+  }
+  setBreath(b) { this.breath = b < 0 ? 0 : b; }
+  setEmbouchure(openScale, freqScale) { this.reed.setScales(openScale, freqScale); }
+  setOpenness(i, o, force = false) {
+    if (i < 0 || i >= this.nh) return;
+    o = Math.min(1, Math.max(0, o));
+    if (!force && Math.abs(o - this.open[i]) < 1e-4) return;
+    this.open[i] = o;
+    vwDesignToneHole(this.holeFilt[i], o, this.g.boreRadius, this.g.holeRadius[i], this.g.chimney[i], this.c, this.s.sampleRate);
+  }
+  white() {
+    let n = this.noise;
+    n ^= n << 13; n >>>= 0; n ^= n >>> 17; n ^= n << 5; n >>>= 0;
+    this.noise = n;
+    return n * (2 / 4294967295) - 1;
+  }
+  process() {
+    const nh = this.nh, rOut = this.rOut, lOut = this.lOut, wall = this.s.wallLoss > 0;
+    for (let k = 0; k < nh + 1; k++) {
+      rOut[k] = this.right[k].read(this.segDelay[k]);
+      lOut[k] = this.left[k].read(this.segDelay[k]);
+      if (wall) { rOut[k] = this.wallR[k].process(rOut[k]); lOut[k] = this.wallL[k].process(lOut[k]); }
+    }
+    let pm = this.breath * this.reed.closingPressure();
+    if (this.s.noise > 0) pm *= 1 + this.s.noise * this.white();
+    this.right[0].write(this.reed.process(pm, lOut[0]));
+    let uOut = 0;
+    for (let i = 0; i < nh; i++) {
+      const a = rOut[i], b = lOut[i + 1];
+      const pJ = this.holeFilt[i].process(a + b);
+      this.left[i].write(pJ - a);
+      this.right[i + 1].write(pJ - b);
+      uOut += a + b - pJ;
+    }
+    const aFoot = rOut[nh], refl = this.footFilt.process(aFoot);
+    this.left[nh].write(refl);
+    uOut += aFoot - refl;
+    const y = this.out.process(uOut - this.lastU);
+    this.lastU = uOut;
+    return y;
+  }
+}
+
+// ---------------------------------------------------------------- the A duduk (tune/presets/duduk_a.json)
+// Geometry: Maugeais & Dalmont (2024) Fig. 1; reed channel/cavity, hole sizes and shifts fitted with the
+// C++ model (tune/fit_duduk.py); lip table from tune/duduk_lip.py. tests/test_duduk_js.py checks these
+// numbers against the preset file.
+const VW_DUDUK_A = {
+  reedLength: 53.0, reedVolume: 63.92,
+  holePos: [45.0, 57.3, 79.2, 111.2, 143.2, 170.7, 201.2, 231.7, 260.1, 297.6],
+  holeDia: [9.538, 11.5, 9.718, 11.5, 8.784, 11.5, 10.947, 6.792, 11.5, 9.905],
+  holeShift: [0.0, -0.43, 0.0, 0.0, 0.0, -4.51, 0.0, 0.0, -1.77, 0.0],
+  // F_r scale giving -50/-100/-150/-200 cents of bend, per natural fingering (0 = all closed .. 10 = all open)
+  lipDepths: [50, 100, 150, 200],
+  lipFreqScale: [[0.5076, 0.4601, 0.4166, 0.3754], [0.5748, 0.5193, 0.4695, 0.4229], [0.6562, 0.5927, 0.5348, 0.4807],
+    [0.7007, 0.6328, 0.5703, 0.5122], [0.7963, 0.7169, 0.6425, 0.5755], [0.8797, 0.7847, 0.6983, 0.625],
+    [0.8863, 0.7856, 0.6997, 0.6277], [0.8824, 0.7859, 0.7031, 0.6301], [0.8893, 0.7914, 0.7128, 0.6707],
+    [0.8818, 0.8101, 0.7691, 0.7395], [0.8974, 0.8433, 0.807, 0.7828]],
+  rawPeak: 136.2252,
+};
+function vwDudukGeometry(p = VW_DUDUK_A) {
+  const mm = 1e-3;
+  return {
+    boreRadius: 6 * mm, length: 354 * mm, reedLength: p.reedLength * mm, reedVolume: p.reedVolume * mm,
+    holePos: p.holePos.map((x, i) => (x + p.holeShift[i]) * mm), holeRadius: p.holeDia.map((d) => d / 2 * mm),
+    chimney: p.holePos.map(() => 5 * mm),
+  };
+}
+
+// The duduk as the play page drives it: same interface as VwWhistle (nh, setOpenness, setBreath, process)
+// plus setLip. Control-layer choices, not acoustics:
+//  - Breath: the page's breath (fraction of 1500 Pa, 0..1.25) maps to mouth pressure as a fraction of the
+//    reed's closing pressure: the first 4 % of the pad ramps to 0.30 (just under the reed's threshold,
+//    0.31), the rest spreads 0.30..1.0. So the duduk starts with as light a breath as the whistle.
+//  - Lip (-1..1): down bends by up to LIP_CENTS through the reed resonance, scaled per fingering from the
+//    lip table so every note bends about the same; up closes the reed (opening x 0.5 at +1), a little sharp.
+const VW_DUDUK_PAD_MAX = 1.25, VW_DUDUK_ONSET = 0.04, VW_DUDUK_LIP_CENTS = 200;
+function vwDudukBreath(pageBreath) {
+  const u = Math.max(0, pageBreath) / VW_DUDUK_PAD_MAX;
+  return u < VW_DUDUK_ONSET ? 0.30 * u / VW_DUDUK_ONSET : Math.min(1, 0.30 + 0.70 * (u - VW_DUDUK_ONSET) / (1 - VW_DUDUK_ONSET));
+}
+function vwDudukPageBreath(reedBreath) {   // inverse, for the pad's bands
+  const u = reedBreath <= 0.30 ? reedBreath / 0.30 * VW_DUDUK_ONSET : VW_DUDUK_ONSET + (reedBreath - 0.30) / 0.70 * (1 - VW_DUDUK_ONSET);
+  return u * VW_DUDUK_PAD_MAX;
+}
+class VwDuduk {
+  constructor(sampleRate, p = VW_DUDUK_A) {
+    this.p = p;
+    this.m = new VwReedInstrument(vwDudukGeometry(p), VW_REED_DEFAULT, { sampleRate });
+    this.nh = this.m.nh;
+    this.lip = 0; this.modelBreath = 0; this.openScale = 1; this.freqScale = 1;
+  }
+  setOpenness(i, o, force) { this.m.setOpenness(i, o, force); }
+  setBreath(b) { this.modelBreath = vwDudukBreath(b); this.m.setBreath(this.modelBreath); }
+  setWallLoss() {}
+  // Which natural fingering this is, continuously: 10 - (topmost open hole) with that hole's openness as the
+  // fraction, so a half-opened next hole sits halfway between the two notes' lip settings.
+  fingering() {
+    const o = this.m.open;
+    for (let i = 0; i < this.nh; i++) if (o[i] > 0.02) return Math.min(10, 10 - i - 1 + o[i]);
+    return 0;
+  }
+  setLip(l) {
+    // Recomputed every call (once per audio block): the fingering under a held lip changes the scale.
+    l = Math.max(-1, Math.min(1, l || 0));
+    this.lip = l;
+    let fr = 1, op = 1;
+    if (l < 0) {
+      const cents = -l * VW_DUDUK_LIP_CENTS, D = this.p.lipDepths, T = this.p.lipFreqScale;
+      const k = this.fingering(), k0 = Math.floor(k), k1 = Math.min(10, k0 + 1), w = k - k0;
+      const at = (row) => {   // F_r scale for this many cents on one fingering: linear from (0, 1) through the table
+        if (cents <= D[0]) return 1 + (row[0] - 1) * cents / D[0];
+        for (let j = 1; j < D.length; j++) if (cents <= D[j]) return row[j - 1] + (row[j] - row[j - 1]) * (cents - D[j - 1]) / (D[j] - D[j - 1]);
+        return row[D.length - 1];
+      };
+      fr = at(T[k0]) * (1 - w) + at(T[k1]) * w;
+    } else op = 1 - 0.5 * l;
+    this.openScale = op; this.freqScale = fr;
+    this.m.setEmbouchure(op, fr);
+  }
+  process() { return this.m.process(); }
+}
+
+// On the play page: the duduk as an instrument. Output level matched to Generation D's (raw peak ~1100 at
+// full breath); pitch tracker for its range (E3 = 165 Hz, a window holding a period of the lowest bend);
+// MIDI out centred on C4.
+if (typeof VW_INSTRUMENTS !== 'undefined') {
+  VW_INSTRUMENTS.duduk = {
+    name: 'Duduk (A)', holes: 7, reed: true, midiNote: 60,
+    make: (sampleRate) => ({ w: new VwDuduk(sampleRate), rawGain: 1100 / VW_DUDUK_A.rawPeak }),
+    tracker: { fmin: 140, fmax: 1000, window: 0.008 },
+  };
+}
+
+if (typeof module !== 'undefined') module.exports = { vwDesignToneHole, VwReedExciter, VwReedInstrument, VW_REED_DEFAULT, VW_DUDUK_A, vwDudukGeometry, VwDuduk, vwDudukBreath, vwDudukPageBreath };
 
 // Pitch and gate tracker for MIDI out: listens to the model's own audio and reports what it is sounding.
 // Not part of the acoustic model (dsp/whistle.hpp has no counterpart); it is control-layer code for the
