@@ -63,8 +63,8 @@
       "name": "3",
       "position": 232,
       "traced_diameter": 8.5,
-      "copy_diameter": 6.8,
-      "_copy_note": "Norm's copy, measured 2026-12-02 (full list; an earlier answer said 5 mm)"
+      "copy_diameter": 6.7,
+      "_copy_note": "Norm's copy, measured 2026-12-02 (6.7 confirmed; earlier answers 5 and 6.8)"
     },
     {
       "name": "4",
@@ -101,52 +101,51 @@
   "tonic": "C",
   "chart": [
     {
-      "note": "Bb",
-      "pattern": "xxxxxxxx",
-      "semitones": -2,
-      "fit": false
-    },
-    {
       "note": "C",
-      "pattern": "xxxxxxxo",
+      "pattern": "xxxxxxxx",
       "semitones": 0
     },
     {
       "note": "D",
-      "pattern": "xxxxxxoo",
+      "pattern": "xxxxxxxo",
       "semitones": 2
     },
     {
       "note": "E",
-      "pattern": "xxxxxooo",
+      "pattern": "xxxxxxoo",
       "semitones": 4
     },
     {
       "note": "F",
-      "pattern": "xxxxoooo",
+      "pattern": "xxxxxooo",
       "semitones": 5
     },
     {
       "note": "G",
-      "pattern": "xxxooooo",
+      "pattern": "xxxxoooo",
       "semitones": 7
     },
     {
       "note": "A",
-      "pattern": "xxoooooo",
+      "pattern": "xxxooooo",
       "semitones": 9
     },
     {
       "note": "B",
-      "pattern": "xooooooo",
+      "pattern": "xxoooooo",
       "semitones": 11
     },
     {
       "note": "C'",
-      "pattern": "oooooooo",
+      "pattern": "xooooooo",
       "semitones": 12
+    },
+    {
+      "note": "D'",
+      "pattern": "oooooooo",
+      "semitones": 14
     }
   ],
-  "_chart_note": "Pattern: Th, 1..7 top to bottom; x closed, o open. Norm's earlier grand cornemuse chart (Bb subtonic all closed, C = hole 7 open). Absolute pitch not targeted: intervals only.",
+  "_chart_note": "Norm 2026-12-02: G = thumb + 3 left-hand fingers (xxxxoooo), so all closed = C (the earlier B-flat-subtonic chart was one step off). Holes Th,1..7; x closed, o open.",
   "_holes_note": "traced_diameter = 2005 tracing of the original as it is now; Norm: holes almost certainly enlarged by later users, so as-made sizes were smaller. copy_diameter = Norm's late-1980s copy."
 }

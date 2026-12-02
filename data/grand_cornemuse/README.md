@@ -137,3 +137,15 @@ widening to 28 mm. Nothing in the bore or the holes is fitted now; only the reed
 - **Both:** B♭ is 44 c flat. D, E and F (holes 6, 5, 4 open) are 40–70 c flat with the copy's hole
   sizes, so in the model those holes act too small. Open questions: are the copy's holes undercut, are
   its hole positions the original's, and does the copy play in tune with this fingering?
+
+## Chart corrected; hole 3 = 6.7 mm (2026-12-02)
+
+Norm: G is thumb + three left-hand fingers (`xxxxoooo`). So the all-closed note is C; the earlier
+chart (B♭ subtonic, C = hole 7 open) was one step off. Now C D E F G A B C′ D′, opening one hole at a
+time from the bottom. Hole 3 on the copy is 6.7 mm (confirmed).
+
+The impedance fit's first-peak pitch doesn't predict the reed (step 2), so the reed volume (0.7 cm³)
+was chosen with the reed playing. At 0.45–0.55 of the closing pressure every note is within 20 c, and
+in cents from target, measured from D: C −178, E −43, F +38, G −21, A +92, B −36, C′ +12, D′ −40.
+Open: the all-closed C is too flat (vent holes in the bell? flare shape?), and A (hole 3, 69 mm above
+hole 4) is sharp.

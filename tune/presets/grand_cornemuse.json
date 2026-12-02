@@ -1,14 +1,5 @@
 {
-  "_note": "written by tune/grand_cornemuse.py --fit (impedance model, 20 C)",
-  "hole_dia": [
-    2.999,
-    5.003,
-    5.002,
-    6.792,
-    6.008,
-    6.81,
-    5.01,
-    4.995
-  ],
-  "reed_volume_cm3": 0.5895
+  "_note": "Holes = Norm's copy (2026-12-02). Reed volume 0.7 cm3 chosen with the reed playing (render/cornemuse.py, breath 0.45-0.55: every note within 20 c), not by tune/grand_cornemuse.py --fit, whose first-peak fit does not match the reed's pitch (results 2026-12-02 step 2).",
+  "hole_dia": [3.0, 5.0, 5.0, 6.7, 6.0, 6.8, 5.0, 5.0],
+  "reed_volume_cm3": 0.7
 }
