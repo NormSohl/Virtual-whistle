@@ -120,3 +120,20 @@ Current fit (the other five holes may only shrink):
   6 7.5, 7 5.0. Holes 4 and 5 stay at their traced sizes.
 - **Pitch:** C sounds 280 Hz (+120 c from C4 at A440): the flare shortens the instrument. Absolute
   pitch isn't fitted; a bigger reed lowers it.
+
+## All holes from Norm's copy, bell flare 60 mm (2026-12-02)
+
+Norm's copy, mm: Th 3, 1 5, 2 5, 3 6.8, 4 6, 5 6.8, 6 5, 7 5. This full list has hole 3 at 6.8, but an
+earlier answer said 5 (asked). The taper meets the bell flare 60 mm from the end (575 from the top),
+widening to 28 mm. Nothing in the bore or the holes is fitted now; only the reed volume.
+
+- **With hole 3 at 6.8:** best reed 0.55 cm³, C 285 Hz.
+
+  | | D | E | F | G | A | B | C′ | rms |
+  |---|---|---|---|---|---|---|---|---|
+  | cents | −42 | −69 | −48 | +61 | −2 | −15 | +35 | 45 |
+
+- **With hole 3 at 5.0:** rms 40 c. G +12, the rest about the same.
+- **Both:** B♭ is 44 c flat. D, E and F (holes 6, 5, 4 open) are 40–70 c flat with the copy's hole
+  sizes, so in the model those holes act too small. Open questions: are the copy's holes undercut, are
+  its hole positions the original's, and does the copy play in tune with this fingering?
