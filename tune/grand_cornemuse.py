@@ -25,6 +25,7 @@ from acoustics.tmm import Air, Bore, Hole, bore_input_impedance
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data" / "grand_cornemuse"
+PRESET = ROOT / "tune" / "presets" / "grand_cornemuse.json"
 
 AIR = Air(temp_c=20.0)
 TOP = 35.0          # throat: the bore model starts here (mm from the chanter top)
@@ -141,6 +142,10 @@ def main() -> None:
     if "--fit" in sys.argv:
         d, v = fit(g)
         report(g, d, v, "Fitted")
+        PRESET.write_text(json.dumps({"_note": "written by tune/grand_cornemuse.py --fit (impedance model, 20 C)",
+                                      "hole_dia": [round(x, 3) for x in d], "reed_volume_cm3": round(v, 4)},
+                                     indent=2) + "\n")
+        print(f"wrote {PRESET.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":

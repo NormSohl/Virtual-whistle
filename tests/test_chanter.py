@@ -1,0 +1,38 @@
+"""Grand cornemuse chanter, step 1 (docs/results/2026-12-02-cornemuse-chanter-step1.md)."""
+import numpy as np
+
+from analysis.pitch import cents
+from render import cornemuse as cm
+from tune import grand_cornemuse as gc
+
+
+def _first_peak(x, sr, lo=120.0):
+    X = np.abs(np.fft.rfft(x, 8 * len(x)))
+    f = np.fft.rfftfreq(8 * len(x), 1 / sr)
+    sel = f > lo
+    f, m = f[sel], X[sel]
+    for i in range(1, len(f) - 1):
+        if m[i] > m[i - 1] and m[i] >= m[i + 1] and m[i] > 0.3 * m.max():
+            return f[i]
+    return float("nan")
+
+
+def test_bore_matches_impedance_model():
+    """Flow impulse into the stepped conical bore: first resonance within 30 c of the impedance model."""
+    g, pre = gc.load_geometry(), cm.load_preset()
+    bore, holes = gc.make_bore(g), gc.make_holes(g, pre["hole_dia"])
+    for row in g["chart"][::2]:
+        op = [1.0 if c == "o" else 0.0 for c in row["pattern"]]
+        x, sr = cm.render(cm.config(g, pre, impulse=1, dispersion=1.0, reed_volume_cm3=0),
+                          [[0] + op + [0], [1] + op + [0]], len(g["holes"]))
+        assert abs(cents(_first_peak(x, sr), gc.sounding(bore, holes, op, 1e-9))) < 30, row["note"]
+
+
+def test_reed_sounds_and_low_note_matches():
+    """At 0.35 of the closing pressure every fingering sounds; the all-closed note is within 20 c of the
+    impedance model (the other notes aren't tuned yet: step 1)."""
+    g, pre = gc.load_geometry(), cm.load_preset()
+    got = cm.pitches(g, pre, 0.35)
+    assert all(np.isfinite(got)), got
+    tmm = dict(gc.predict(g, pre["hole_dia"], pre["reed_volume_cm3"]))
+    assert abs(cents(got[0], tmm[g["chart"][0]["note"]])) < 20

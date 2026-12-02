@@ -1,0 +1,107 @@
+"""Grand cornemuse chanter (step 1): drive the real-time chanter model (dsp/chanter.hpp) and compare its
+playing pitch with the impedance model (tune/grand_cornemuse.py) for the same geometry.
+
+    python -m render.cornemuse [breath]      # pitch table, every chart fingering
+"""
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import numpy as np
+
+from analysis.pitch import cents, load_audio, pitch_track
+from tune import grand_cornemuse as gc
+
+ROOT = Path(__file__).resolve().parent.parent
+BIN = ROOT / "build/render_chanter"
+HOLD = 1.0  # s per note; pitch measured over 0.5-0.95 s
+
+
+def build() -> None:
+    src = ROOT / "render/render_chanter.cpp"
+    deps = [src, ROOT / "dsp/chanter.hpp", ROOT / "dsp/whistle.hpp"]
+    if not BIN.exists() or BIN.stat().st_mtime < max(p.stat().st_mtime for p in deps):
+        BIN.parent.mkdir(exist_ok=True)
+        subprocess.run(["g++", "-std=c++17", "-O2", "-o", str(BIN), str(src)], check=True)
+
+
+def load_preset() -> dict:
+    return json.loads(gc.PRESET.read_text())
+
+
+def config(g: dict, preset: dict, **overrides) -> dict:
+    pts = [p for p in g["bore"]["points"] if p[0] >= gc.TOP]
+    cfg = {"sample_rate": 96000, "temp_c": gc.AIR.temp_c, "reed_volume_cm3": preset["reed_volume_cm3"],
+           "prof_n": len(pts), "num_holes": len(g["holes"]), "normalize": 0}
+    for i, (t, d) in enumerate(pts, 1):
+        cfg[f"prof{i}_x"], cfg[f"prof{i}_d"] = t - gc.TOP, gc.bore_diameter(t, g)
+    for i, (h, d) in enumerate(zip(g["holes"], preset["hole_dia"]), 1):
+        cfg[f"hole{i}_pos"] = h["position"] - gc.TOP
+        cfg[f"hole{i}_dia"] = d
+        cfg[f"hole{i}_wall"] = (g["body_od"] - gc.bore_diameter(h["position"], g)) / 2
+    cfg.update(overrides)
+    return cfg
+
+
+def render(cfg: dict, rows: list[list[float]], n_holes: int) -> tuple[np.ndarray, int]:
+    build()
+    with tempfile.TemporaryDirectory() as d:
+        d = Path(d)
+        (d / "c.txt").write_text("".join(f"{k} = {v}\n" for k, v in cfg.items()))
+        head = "t," + ",".join(f"o{i}" for i in range(1, n_holes + 1)) + ",breath\n"
+        (d / "c.csv").write_text(head + "".join(",".join(f"{v:g}" for v in r) + "\n" for r in rows))
+        r = subprocess.run([str(BIN), str(d / "c.txt"), str(d / "c.csv"), str(d / "o.wav")], capture_output=True, text=True)
+        if r.returncode:
+            raise RuntimeError(r.stderr)
+        return load_audio(str(d / "o.wav"))
+
+
+SQUEEZE = 0.45  # start of every note: the bag is squeezed to start the reed (Carral: starts ~6 kPa, plays ~3.7)
+
+
+def chart_rows(g: dict, breath: float, squeeze: float = SQUEEZE) -> list[list[float]]:
+    """Each note: silence 0.05 s, squeeze to start, settle to `breath` by 0.25 s, hold."""
+    rows, t = [], 0.0
+    for row in g["chart"]:
+        o = [1.0 if c == "o" else 0.0 for c in row["pattern"]]
+        start = max(squeeze, breath)
+        rows += [[t] + o + [0.0], [t + 0.05] + o + [start], [t + 0.15] + o + [start],
+                 [t + 0.25] + o + [breath], [t + HOLD - 0.001] + o + [breath]]
+        t += HOLD
+    return rows
+
+
+def measure(x: np.ndarray, sr: int, count: int) -> list[float]:
+    out = []
+    for k in range(count):
+        seg = x[int((k * HOLD + 0.5) * sr):int((k * HOLD + 0.95) * sr)]
+        if np.std(seg) < 1e-6:
+            out.append(float("nan"))
+            continue
+        f = pitch_track(seg, sr, fmin=100, fmax=2000, frame_s=0.06).freqs
+        out.append(float(np.nanmedian(f)) if np.any(~np.isnan(f)) else float("nan"))
+    return out
+
+
+def pitches(g: dict, preset: dict, breath: float, **overrides) -> list[float]:
+    x, sr = render(config(g, preset, output=1, **overrides), chart_rows(g, breath), len(g["holes"]))
+    return measure(x, sr, len(g["chart"]))
+
+
+def main() -> None:
+    g, preset = gc.load_geometry(), load_preset()
+    breath = float(sys.argv[1]) if len(sys.argv) > 1 else 0.25
+    tmm = dict(gc.predict(g, preset["hole_dia"], preset["reed_volume_cm3"]))
+    got = pitches(g, preset, breath)
+    print(f"# breath {breath} of the closing pressure; impedance model vs real-time model")
+    for row, f in zip(g["chart"], got):
+        t = tmm[row["note"]]
+        print(f"{row['note']:3s} {row['pattern']}  impedance {t:7.1f} Hz  real-time {f:7.1f} Hz  {cents(f, t):+7.1f} c")
+
+
+if __name__ == "__main__":
+    main()

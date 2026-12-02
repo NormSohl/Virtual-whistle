@@ -1,0 +1,14 @@
+{
+  "_note": "written by tune/grand_cornemuse.py --fit (impedance model, 20 C)",
+  "hole_dia": [
+    3.412,
+    5.748,
+    6.908,
+    4.99,
+    8.951,
+    10.4,
+    6.197,
+    4.486
+  ],
+  "reed_volume_cm3": 0.7315
+}
