@@ -101,52 +101,61 @@
   "tonic": "C",
   "chart": [
     {
-      "note": "C",
+      "note": "Bb",
       "pattern": "xxxxxxxx",
-      "semitones": 0
+      "semitones": -2,
+      "just_cents": -204
+    },
+    {
+      "note": "C",
+      "pattern": "xxxxxxxo",
+      "semitones": 0,
+      "just_cents": 0
     },
     {
       "note": "D",
-      "pattern": "xxxxxxxo",
-      "semitones": 2
+      "pattern": "xxxxxxoo",
+      "semitones": 2,
+      "just_cents": 204
     },
     {
       "note": "E",
-      "pattern": "xxxxxxoo",
-      "semitones": 4
+      "pattern": "xxxxxooo",
+      "semitones": 4,
+      "just_cents": 386
     },
     {
       "note": "F",
-      "pattern": "xxxxxooo",
-      "semitones": 5
+      "pattern": "xxxxoooo",
+      "semitones": 5,
+      "just_cents": 498
     },
     {
       "note": "G",
-      "pattern": "xxxxoooo",
-      "semitones": 7
+      "pattern": "xxxooooo",
+      "semitones": 7,
+      "just_cents": 702
     },
     {
       "note": "A",
-      "pattern": "xxxooooo",
-      "semitones": 9
+      "pattern": "xxoooooo",
+      "semitones": 9,
+      "just_cents": 884
     },
     {
       "note": "B",
-      "pattern": "xxoooooo",
-      "semitones": 11
+      "pattern": "xooooooo",
+      "semitones": 11,
+      "just_cents": 1088
     },
     {
       "note": "C'",
-      "pattern": "xooooooo",
-      "semitones": 12
-    },
-    {
-      "note": "D'",
       "pattern": "oooooooo",
-      "semitones": 14
+      "semitones": 12,
+      "just_cents": 1200
     }
   ],
-  "_chart_note": "Norm 2026-12-02: G = thumb + 3 left-hand fingers (xxxxoooo), so all closed = C (the earlier B-flat-subtonic chart was one step off). Holes Th,1..7; x closed, o open.",
+  "_chart_note": "Norm 2026-12-02 (final): G = thumb + holes 1-2 closed, hole 3 open (xxxooooo); the fork xxxoxxoo is also usable. All closed = B-flat subtonic, C = hole 7 open. Played against a C drone: targets are just intervals from C (just_cents); F (4:3) and G (3:2) must be solid, thirds may lean just. Holes Th,1..7; x closed, o open.",
   "_holes_note": "traced_diameter = 2005 tracing of the original as it is now; Norm: holes almost certainly enlarged by later users, so as-made sizes were smaller. copy_diameter = Norm's late-1980s copy.",
   "vents": [
     {

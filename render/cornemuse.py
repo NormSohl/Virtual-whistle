@@ -44,7 +44,8 @@ def config(g: dict, preset: dict, staple: tuple[float, float] | None = None, **o
            "prof_n": len(prof), "num_holes": n_holes(g), "normalize": 0}
     for i, (x, d) in enumerate(prof, 1):
         cfg[f"prof{i}_x"], cfg[f"prof{i}_d"] = x, d
-    places = [(h["position"], d) for h, d in zip(g["holes"], preset["hole_dia"])] + gc.vent_holes(g)
+    pos = preset.get("hole_pos") or [h["position"] for h in g["holes"]]
+    places = list(zip(pos, preset["hole_dia"])) + gc.vent_holes(g, preset)
     for i, (t, d) in enumerate(places, 1):
         cfg[f"hole{i}_pos"] = t - gc.TOP + ls
         cfg[f"hole{i}_dia"] = d

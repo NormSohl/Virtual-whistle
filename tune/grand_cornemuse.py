@@ -50,10 +50,11 @@ def make_bore(g: dict) -> Bore:
     return Bore(length=(LENGTH - TOP) / 1000.0, sections=sections)
 
 
-def vent_holes(g: dict) -> list[tuple[float, float]]:
+def vent_holes(g: dict, preset: dict | None = None) -> list[tuple[float, float]]:
     """Always-open vent holes as (position mm, diameter mm); a pair at one height is one hole of the
-    combined area."""
-    return [(v["position"], v["diameter"] * v.get("count", 1) ** 0.5) for v in g.get("vents", [])]
+    combined area. A preset's "vent_dia" (one per vent entry, per hole) overrides the measured size."""
+    sizes = (preset or {}).get("vent_dia") or [v["diameter"] for v in g.get("vents", [])]
+    return [(v["position"], d * v.get("count", 1) ** 0.5) for v, d in zip(g.get("vents", []), sizes)]
 
 
 def openness(g: dict, pattern: str) -> list[float]:
@@ -61,9 +62,11 @@ def openness(g: dict, pattern: str) -> list[float]:
     return [1.0 if c == "o" else 0.0 for c in pattern] + [1.0] * len(vent_holes(g))
 
 
-def make_holes(g: dict, diameters: list[float]) -> list[Hole]:
+def make_holes(g: dict, diameters: list[float], preset: dict | None = None) -> list[Hole]:
+    """Finger holes then vents; a preset's "hole_pos" / "vent_dia" override the measured ones."""
     holes = []
-    places = [(h["position"], d) for h, d in zip(g["holes"], diameters)] + vent_holes(g)
+    pos = (preset or {}).get("hole_pos") or [h["position"] for h in g["holes"]]
+    places = list(zip(pos, diameters)) + vent_holes(g, preset)
     for t, d in places:
         wall = (g["body_od"] - bore_diameter(t, g)) / 2.0
         holes.append(Hole(position=(t - TOP) / 1000.0, radius=d / 2000.0, chimney=wall / 1000.0))

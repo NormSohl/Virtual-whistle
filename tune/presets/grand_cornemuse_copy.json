@@ -1,0 +1,15 @@
+{
+  "_note": "As measured on Norm's copy (holes, positions, vents), reed volume 0.8 cm3 at breath 0.47: the starting point for tuning (Norm 2026-12-02).",
+  "hole_dia": [
+    3.0,
+    5.0,
+    5.0,
+    6.7,
+    6.0,
+    6.8,
+    5.0,
+    5.0
+  ],
+  "reed_volume_cm3": 0.8,
+  "playing_breath": 0.47
+}

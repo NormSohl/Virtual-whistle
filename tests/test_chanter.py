@@ -20,7 +20,7 @@ def _first_peak(x, sr, lo=120.0):
 def test_bore_matches_impedance_model():
     """Flow impulse into the stepped conical bore: first resonance within 30 c of the impedance model."""
     g, pre = gc.load_geometry(), cm.load_preset()
-    bore, holes = gc.make_bore(g), gc.make_holes(g, pre["hole_dia"])
+    bore, holes = gc.make_bore(g), gc.make_holes(g, pre["hole_dia"], pre)
     for row in g["chart"][::2]:
         op = gc.openness(g, row["pattern"])
         x, sr = cm.render(cm.config(g, pre, impulse=1, dispersion=1.0, reed_volume_cm3=0),
