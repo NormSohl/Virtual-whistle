@@ -6,7 +6,7 @@
 //   prof_n (2..16), profN_x, profN_d (bore diameter profile, straight lines between; last x = length),
 //   max_step (15), reed_volume_cm3 (reed + staple), sample_rate (96000), temp_c (25), dispersion (0.991),
 //   wall_loss (1), noise (0), reed_opening_mm (0.3), reed_stiffness (55e6 Pa/m), reed_freq_hz (4500),
-//   reed_q (12), reed_width_mm (10), staple_area_mm2 (8), recovery (0.8),
+//   reed_q (12), reed_width_mm (5), staple_area_mm2 (8), recovery (0.8),
 //   num_holes (0..12), holeN_pos, holeN_dia, holeN_wall, radiation (1),
 //   output (0: radiated sound; 1: reed-end pressure, Pa), normalize (1)
 // control.csv: header "t,o1..oN,breath" (o = hole openness 0 closed .. 1 open; breath = bag pressure as a
@@ -161,7 +161,7 @@ int main(int argc, char** argv) {
     rp.stiffness = float(get("reed_stiffness", rp.stiffness));
     rp.freqHz = float(get("reed_freq_hz", rp.freqHz));
     rp.q = float(get("reed_q", rp.q));
-    rp.width = float(get("reed_width_mm", 10.0) * mm);
+    rp.width = float(get("reed_width_mm", 5.0) * mm);
     rp.stapleArea = float(get("staple_area_mm2", 8.0) * 1e-6);
     rp.recovery = float(get("recovery", rp.recovery));
 

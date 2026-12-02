@@ -36,7 +36,9 @@ struct DoubleReedParams {
     float stiffness = 55.0e6f;    // k, Pa/m (Carral: 45-70 MPa/m); closing pressure k H ~ 16.5 kPa
     float freqHz = 4500.f;        // reed resonance (Carral: 4.2-4.8 kHz)
     float q = 12.f;               // resonance / 3 dB bandwidth (Carral: 300-400 Hz at ~4.5 kHz)
-    float width = 0.010f;         // effective tip width, m: S = width * h (eye-shaped opening ~ pi/4 x 12.7 mm head)
+    float width = 0.005f;         // effective tip width, m: S = width * h. Eye-shaped opening (pi/4 x head width) times a
+                                  // jet contraction ~0.6; 5 mm holds every note within ~30 c over +-10 % bag pressure,
+                                  // 10 mm (no contraction) jumps registers (results 2026-12-02 step 2)
     float stapleArea = 8.0e-6f;   // staple constriction cross-section Sc, m^2 (3.2 mm ID)
     float recovery = 0.8f;        // pressure recovery coefficient Cp in the staple (Almeida et al.: 0.8, oboe)
 };

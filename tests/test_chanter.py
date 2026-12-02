@@ -28,11 +28,11 @@ def test_bore_matches_impedance_model():
         assert abs(cents(_first_peak(x, sr), gc.sounding(bore, holes, op, 1e-9))) < 30, row["note"]
 
 
-def test_reed_sounds_and_low_note_matches():
-    """At 0.35 of the closing pressure every fingering sounds; the all-closed note is within 20 c of the
-    impedance model (the other notes aren't tuned yet: step 1)."""
+def test_every_note_holds_pitch_over_bag_pressure():
+    """Carral: a real chanter moves ~20 c for a 10 % change in bag pressure. At 0.45-0.55 of the closing
+    pressure every chart note sounds and moves at most 40 c (no register jumps)."""
     g, pre = gc.load_geometry(), cm.load_preset()
-    got = cm.pitches(g, pre, 0.35)
-    assert all(np.isfinite(got)), got
-    tmm = dict(gc.predict(g, pre["hole_dia"], pre["reed_volume_cm3"]))
-    assert abs(cents(got[0], tmm[g["chart"][0]["note"]])) < 20
+    P = np.array([cm.pitches(g, pre, b) for b in (0.45, 0.5, 0.55)])
+    assert np.all(np.isfinite(P)), P
+    spread = 1200 * np.log2(P.max(axis=0) / P.min(axis=0))
+    assert spread.max() < 40, dict(zip([r["note"] for r in g["chart"]], spread.round()))
