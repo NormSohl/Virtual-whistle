@@ -190,7 +190,7 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
         <dt>Fingering</dt><dd id="patOut">xxxxxx</dd>
         <dt>Breath</dt><dd id="breathOut">0 Pa</dd>
         <dt>Engine</dt><dd id="engineOut">not started</dd>
-        <dt>Delay</dt><dd id="latencyOut" title="From a finger or breath change to sound: the audio block, plus what this browser reports for its output. Fingers then glide over 15 ms, breath over 8 ms, to avoid clicks. Bluetooth audio adds more than browsers report.">not started</dd>
+        <dt>Delay</dt><dd id="latencyOut" title="From a finger or breath change to sound: the audio block, plus what this browser reports for its output. Fingers then follow within 2 ms (the last bit of closing a hole takes 4 ms more), breath over 8 ms. Bluetooth audio adds more than browsers report.">not started</dd>
       </dl>
       <p class="note" id="midiNote"><b>WARBL:</b> needs a browser with Web MIDI, such as Chrome or Edge on a computer, or a Web MIDI browser on iPad. Safari has none; there, play with touch or the mouse.</p>
     </section>
@@ -447,6 +447,23 @@ const VW_MAX_HOLES = 9;
 // stable in float32 and far below audio frequencies; a matching zero cancels it when fully closed.
 const VW_HOLE_LEAK = 1.0;
 
+// Finger glide (2026-12-02, Norm: the model must follow the fingers, not lag them). A hole may move its
+// whole travel in 2 ms (one WARBL sensor frame); the 15 % nearest closed takes 4 ms, opening or
+// closing, which is where the hole filter changes fastest. Measured: as quiet as the old 15 ms glide on every whistle hole at
+// three breath levels (docs/results/2026-12-02-finger-glide.md). Hosts call this every model sample.
+const VW_FINGER_MS = 2, VW_TAIL = 0.15, VW_TAIL_MS = 4;
+function vwFingerSteps(fs) { return [1 / (VW_FINGER_MS * 1e-3 * fs), VW_TAIL / (VW_TAIL_MS * 1e-3 * fs)]; }
+function vwFingerStep(c, t, steps) {
+  if (t > c) {                                   // opening: the first 15 % takes 2 ms, the rest follows
+    let n = c + (c < VW_TAIL ? steps[1] : steps[0]);
+    if (c < VW_TAIL && n > VW_TAIL) n = VW_TAIL;
+    return Math.min(t, n);
+  }
+  let n = c - (c > VW_TAIL ? steps[0] : steps[1]);   // closing: the last 15 % takes 2 ms
+  if (c > VW_TAIL && n < VW_TAIL) n = VW_TAIL;
+  return Math.max(t, n);
+}
+
 class VwWhistle {
   // g: {boreRadius, length, holePos[n], holeRadius[n], chimney[n], windowLength, windowWidth, windowWall, windowScale} (metres)
   // n = holePos.length, up to 9 (VW_MAX_HOLES), holes in bore order from the window.
@@ -681,7 +698,7 @@ function vwMakeVariant(mode, sampleRate, inst = 'generationD') {
   return { w, rawGain: p.rawGain };
 }
 
-if (typeof module !== 'undefined') module.exports = { VwWhistle, vwGenerationD, vwGenerationDLowC, VW_INSTRUMENTS, VW_DEFAULT_SETTINGS, VW_MAX_HOLES, VW_HOLE_LEAK, vwFitWallLoss, VW_PRESETS, vwMakeVariant };
+if (typeof module !== 'undefined') module.exports = { vwFingerStep, vwFingerSteps, VW_FINGER_MS, VW_TAIL, VW_TAIL_MS, VwWhistle, vwGenerationD, vwGenerationDLowC, VW_INSTRUMENTS, VW_DEFAULT_SETTINGS, VW_MAX_HOLES, VW_HOLE_LEAK, vwFitWallLoss, VW_PRESETS, vwMakeVariant };
 
 // JavaScript port of dsp/reed.hpp (reed exciter + reed instrument), plus the duduk's control layer for
 // the play page (VwDuduk: breath map, lip bends). Kept line-for-line close to the C++ so the two can be
@@ -1561,10 +1578,10 @@ class WhistleProc extends AudioWorkletProcessor {
     const out = outputs[0][0];
     const n = out.length;
     if (this.lin.length !== n) { this.lin = new Float32Array(n); this.y = new Float32Array(n); }
-    // Fingers move over ~15 ms and breath over ~8 ms: instant changes click.
+    // Fingers follow within 2 ms (vwFingerStep: the 15 % nearest closed takes 4 ms); breath ~8 ms.
     // Fingers ramp per model sample (a hole's filter changes fastest just before it closes, and
     // block-sized steps there click); breath per block.
-    const fStep = 1 / (0.015 * sampleRate * this.factor), bStep = n / (0.008 * sampleRate);
+    const fSteps = vwFingerSteps(sampleRate * this.factor), bStep = n / (0.008 * sampleRate);
     const db = this.tBreath - this.cBreath;
     // Up: scaled to the target so second-octave attacks are as quick as low ones. Down: scaled to the
     // current level, so any release takes ~8 ms (a tongue stop) instead of sliding through the low register.
@@ -1577,7 +1594,7 @@ class WhistleProc extends AudioWorkletProcessor {
       for (let j = 0; j < this.factor; j++) {
         for (let i = 0; i < this.w.nh; i++) {
           const d = this.tHoles[i] - this.cHoles[i];
-          if (d !== 0) { this.cHoles[i] += Math.abs(d) <= fStep ? d : Math.sign(d) * fStep; this.w.setOpenness(i, this.cHoles[i]); }
+          if (d !== 0) { this.cHoles[i] = vwFingerStep(this.cHoles[i], this.tHoles[i], fSteps); this.w.setOpenness(i, this.cHoles[i]); }
         }
         acc += this.w.process();
       }
@@ -1659,13 +1676,13 @@ async function start() {
       if (!sp.lin || sp.lin.length !== L.length) { sp.lin = new Float32Array(L.length); sp.y = new Float32Array(L.length); }
       for (let b = 0; b < L.length; b += 32) {
         if (rec) onRecBlock({ data: { t: (spFrame + b) / ctx.sampleRate, o: cur.holes.slice(0, w.nh), b: w.setLip ? w.modelBreath : cur.breath, e: w.setLip ? [w.openScale, w.freqScale] : null, a: null } });
-        const f = 1 / (0.015 * ctx.sampleRate * factor), d0 = sp.target.breath - cur.breath, s = 32 / (0.008 * ctx.sampleRate) * Math.max(0.3, d0 > 0 ? sp.target.breath : cur.breath);
+        const f = vwFingerSteps(ctx.sampleRate * factor), d0 = sp.target.breath - cur.breath, s = 32 / (0.008 * ctx.sampleRate) * Math.max(0.3, d0 > 0 ? sp.target.breath : cur.breath);
         const d = sp.target.breath - cur.breath; cur.breath += Math.abs(d) <= s ? d : Math.sign(d) * s; w.setBreath(cur.breath);
         if (w.setLip) w.setLip(sp.target.lip);
         for (let k = b; k < b + 32; k++) {
           let a = 0;
           for (let j = 0; j < factor; j++) {
-            for (let i = 0; i < w.nh; i++) { const dh = sp.target.holes[i] - cur.holes[i]; if (dh !== 0) { cur.holes[i] += Math.abs(dh) <= f ? dh : Math.sign(dh) * f; w.setOpenness(i, cur.holes[i]); } }
+            for (let i = 0; i < w.nh; i++) { const dh = sp.target.holes[i] - cur.holes[i]; if (dh !== 0) { cur.holes[i] = vwFingerStep(cur.holes[i], sp.target.holes[i], f); w.setOpenness(i, cur.holes[i]); } }
             a += w.process();
           }
           sp.lin[k] = gain * a / factor;
@@ -2303,6 +2320,23 @@ const VW_MAX_HOLES = 9;
 // stable in float32 and far below audio frequencies; a matching zero cancels it when fully closed.
 const VW_HOLE_LEAK = 1.0;
 
+// Finger glide (2026-12-02, Norm: the model must follow the fingers, not lag them). A hole may move its
+// whole travel in 2 ms (one WARBL sensor frame); the 15 % nearest closed takes 4 ms, opening or
+// closing, which is where the hole filter changes fastest. Measured: as quiet as the old 15 ms glide on every whistle hole at
+// three breath levels (docs/results/2026-12-02-finger-glide.md). Hosts call this every model sample.
+const VW_FINGER_MS = 2, VW_TAIL = 0.15, VW_TAIL_MS = 4;
+function vwFingerSteps(fs) { return [1 / (VW_FINGER_MS * 1e-3 * fs), VW_TAIL / (VW_TAIL_MS * 1e-3 * fs)]; }
+function vwFingerStep(c, t, steps) {
+  if (t > c) {                                   // opening: the first 15 % takes 2 ms, the rest follows
+    let n = c + (c < VW_TAIL ? steps[1] : steps[0]);
+    if (c < VW_TAIL && n > VW_TAIL) n = VW_TAIL;
+    return Math.min(t, n);
+  }
+  let n = c - (c > VW_TAIL ? steps[0] : steps[1]);   // closing: the last 15 % takes 2 ms
+  if (c > VW_TAIL && n < VW_TAIL) n = VW_TAIL;
+  return Math.max(t, n);
+}
+
 class VwWhistle {
   // g: {boreRadius, length, holePos[n], holeRadius[n], chimney[n], windowLength, windowWidth, windowWall, windowScale} (metres)
   // n = holePos.length, up to 9 (VW_MAX_HOLES), holes in bore order from the window.
@@ -2537,7 +2571,7 @@ function vwMakeVariant(mode, sampleRate, inst = 'generationD') {
   return { w, rawGain: p.rawGain };
 }
 
-if (typeof module !== 'undefined') module.exports = { VwWhistle, vwGenerationD, vwGenerationDLowC, VW_INSTRUMENTS, VW_DEFAULT_SETTINGS, VW_MAX_HOLES, VW_HOLE_LEAK, vwFitWallLoss, VW_PRESETS, vwMakeVariant };
+if (typeof module !== 'undefined') module.exports = { vwFingerStep, vwFingerSteps, VW_FINGER_MS, VW_TAIL, VW_TAIL_MS, VwWhistle, vwGenerationD, vwGenerationDLowC, VW_INSTRUMENTS, VW_DEFAULT_SETTINGS, VW_MAX_HOLES, VW_HOLE_LEAK, vwFitWallLoss, VW_PRESETS, vwMakeVariant };
 
 // JavaScript port of dsp/reed.hpp (reed exciter + reed instrument), plus the duduk's control layer for
 // the play page (VwDuduk: breath map, lip bends). Kept line-for-line close to the C++ so the two can be
