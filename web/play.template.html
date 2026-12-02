@@ -59,9 +59,9 @@ h1 { font-size: 1.75rem; font-weight: 700; letter-spacing: 0.01em; margin: 0; te
 /* Instrument body, drawn as a WARBL: black mouthpiece (no windway; the WARBL senses breath) and black body
    with a light outline, so it reads on light and dark pages. Thumb and bell sensors are outlined, not played. */
 .whistle { position: relative; display: grid; grid-template-columns: 16% 1fr; align-items: center; height: 112px; }
-/* The mouthpiece is wider than the body, as on the WARBL. */
-.head { height: 66px; background: var(--body); border: 2px solid var(--outline);
-  border-radius: 33px 8px 8px 33px; box-sizing: border-box; margin-right: -2px; position: relative; z-index: 1; }
+/* The mouthpiece is wider than the body (56 vs 46 px), as on the WARBL. */
+.head { height: 56px; background: var(--body); border: 2px solid var(--outline);
+  border-radius: 28px 8px 8px 28px; box-sizing: border-box; margin-right: -2px; position: relative; z-index: 1; }
 .tube { height: 46px; border-radius: 0 10px 10px 0; position: relative; box-sizing: border-box;
   background: var(--body); border: 2px solid var(--outline); box-shadow: 0 0 0 1px var(--line);
   display: grid; grid-template-columns: minmax(0, 1fr) repeat(6, minmax(0, 76px)) minmax(0, 1fr);
@@ -562,6 +562,9 @@ function stat(name, data) { try { if (window.umami) window.umami.track(name, dat
 async function start() {
   if (ctx) { if (ctx.state === 'suspended') await ctx.resume(); return; }
   const chip = document.getElementById('audioChip');
+  // iPhone/iPad: web audio is silenced by the silent switch unless the page asks to play like a music app
+  // (Safari 17+; elsewhere navigator.audioSession doesn't exist and this does nothing).
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
   ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
   const modelSrc = document.getElementById('modelSrc').textContent;
   try {
