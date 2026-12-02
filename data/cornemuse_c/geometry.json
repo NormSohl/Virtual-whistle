@@ -169,6 +169,8 @@
   ],
   "tuning_limits": {
     "last_hole_max": 489.7,
-    "_note": "tune/cornemuse_holes.py: hole 7 must stay above the vents."
+    "_note": "tune/cornemuse_holes.py: hole 7 must stay above the vents.",
+    "gap": 8.0,
+    "_thumb": "Norm: the thumb hole may sit anywhere at or above hole 1 (it is on the back, so it can't clash), never below; its height matters for how well the octave speaks. 8 mm is the model's own limit at 96 kHz, not a physical one."
   }
 }

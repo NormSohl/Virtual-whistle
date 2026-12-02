@@ -190,6 +190,7 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
         <dt>Fingering</dt><dd id="patOut">xxxxxx</dd>
         <dt>Breath</dt><dd id="breathOut">0 Pa</dd>
         <dt>Engine</dt><dd id="engineOut">not started</dd>
+        <dt>Delay</dt><dd id="latencyOut" title="From a finger or breath change to sound: the audio block, plus what this browser reports for its output. Fingers then glide over 15 ms, breath over 8 ms, to avoid clicks. Bluetooth audio adds more than browsers report.">not started</dd>
       </dl>
       <p class="note" id="midiNote"><b>WARBL:</b> needs a browser with Web MIDI, such as Chrome or Edge on a computer, or a Web MIDI browser on iPad. Safari has none; there, play with touch or the mouse.</p>
     </section>
@@ -565,6 +566,21 @@ function send() { if (node) node.port.postMessage(message()); if (sp) sp.target 
 // No device names, no playing data. Silently nothing when the tracker isn't loaded or is blocked.
 function stat(name, data) { try { if (window.umami) window.umami.track(name, data); } catch (e) {} }
 
+// Delay readout: one audio block plus the output delay the browser reports. outputLatency settles after
+// sound starts and isn't in every browser (older Safari), so it is read again every 2 s.
+function showLatency() {
+  const el = document.getElementById('latencyOut');
+  const tick = () => {
+    if (!ctx) return;
+    const block = (sp ? 512 : 128) / ctx.sampleRate * 1000;
+    const base = (ctx.baseLatency || 0) * 1000, outL = (ctx.outputLatency || 0) * 1000;
+    el.textContent = '\u2248 ' + (block + base + outL).toFixed(0) + ' ms (block ' + block.toFixed(1) + ', browser ' + base.toFixed(1) +
+      ', output ' + (ctx.outputLatency === undefined ? 'not reported' : outL.toFixed(1)) + ')';
+  };
+  tick();
+  if (!showLatency.timer) showLatency.timer = setInterval(tick, 2000);
+}
+
 async function start() {
   if (ctx) { if (ctx.state === 'suspended') await ctx.resume(); return; }
   const chip = document.getElementById('audioChip');
@@ -572,6 +588,7 @@ async function start() {
   // (Safari 17+; elsewhere navigator.audioSession doesn't exist and this does nothing).
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
   ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+  showLatency();
   const modelSrc = document.getElementById('modelSrc').textContent;
   try {
     const url = URL.createObjectURL(new Blob([modelSrc + '\n' + PROC], { type: 'application/javascript' }));

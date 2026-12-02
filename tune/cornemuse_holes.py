@@ -102,6 +102,8 @@ def tune_note(g, pre, row) -> str:
         pos = pre["hole_pos"]
         lo_p = (pos[i - 1] + GAP) if i > 0 else _LIM.get("first_hole_min", gc.TOP + 40)
         hi_p = (pos[i + 1] - GAP) if i + 1 < len(pos) else _LIM.get("last_hole_max", 600.0)
+        if i == 0:                      # the thumb hole: never below hole 1 (Norm)
+            hi_p = min(hi_p, pos[1] - GAP)
 
         def by_p(p):
             pos[i] = round(p, 1)

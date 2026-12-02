@@ -173,7 +173,8 @@
     "gap": 8.0,
     "first_hole_min": 50.3,
     "last_hole_max": 323.3,
-    "_note": "tune/cornemuse_holes.py limits, the C pipe's x 2/3."
+    "_note": "tune/cornemuse_holes.py limits, the C pipe's x 2/3.",
+    "_thumb": "Norm: the thumb hole may sit anywhere at or above hole 1 (it is on the back, so it can't clash), never below; its height matters for how well the octave speaks. 8 mm is the model's own limit at 96 kHz, not a physical one."
   },
   "throat_top": 23.333
 }

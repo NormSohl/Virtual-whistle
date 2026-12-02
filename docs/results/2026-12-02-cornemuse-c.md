@@ -85,10 +85,14 @@ Error in cents against each pipe's own target (A440 tonic), breath 0.47, C++ mod
 | Pipe | low | tonic | 2 | 3 | 4 | 5 | 6 | fork | 7 | octave |
 |---|---|---|---|---|---|---|---|---|---|---|
 | C, just | B♭ 0 | C −1 | D −3 | E −2 | F −3 | G +2 | A −2 | B♭′ −2 | B 0 | C′ −3 |
-| C, equal | B♭ −1 | C 0 | D 0 | E −3 | F +1 | G +1 | A +1 | B♭′ 0 | B −8 | C′ +1 |
+| C, equal | B♭ 0 | C +1 | D +1 | E −1 | F +3 | G +1 | A 0 | B♭′ +1 | B 0 | C′ +1 |
 | G, just | F 0 | G −2 | A −4 | B −2 | C 0 | D −4 | E −3 | F′ −5 | F♯ −1 | G′ −3 |
 | G, equal | F −2 | G 0 | A +2 | B −2 | C 0 | D −1 | E −2 | F′ 0 | F♯ 0 | G′ 0 |
 
-The C equal pipe's B is 8 c flat: hole 1 can't grow or move up further without coming within 8 mm of the
-thumb hole, the closest the model allows at 96 kHz. All four are on the play page and match the C++
+Thumb hole (Norm): it is on the back, so it may sit anywhere at or above hole 1, never below; its height
+matters for how the octave speaks. A sweep on the C equal pipe (thumb 134 → 95 mm, each refitted for C′ and
+B): the higher the thumb, the more C′ wanders with breath (spread 4 c at 134 mm, 25 c at 115, 40+ c sharp
+at 95). The first fit's B, 8 c flat, came from the tuner keeping hole 1 10 mm from the thumb where the model
+needs only 8. Final: thumb 130 mm (2.2 mm), hole 1 at 141.3 mm (2.94 mm), fitted together for C′, B and the
+fork; C′ spread over breath 0.42–0.56 is about 10 c, as before. All four are on the play page and match the C++
 model within 2 c (`tests/test_cornemuse_js.py`).
