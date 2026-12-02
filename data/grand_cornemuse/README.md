@@ -1,0 +1,107 @@
+# Grand cornemuse chanter (speculative)
+
+An 18th-century French grand cornemuse in a private collection, documented by
+Norm in 2005: <https://www.sohl.com/2005/06/15/a-french-grand-cornemuse-18th-c-private-collection/>.
+The chanter is original; Norm made a flamed-maple copy of it in the late 1980s
+with a reamer he made for it. This model is speculative: the original's bore
+was never measured directly, and nobody has recorded it playing.
+
+## Sources for `geometry.json`
+
+- **Length, holes, outside:** Norm's 2005 notes (mm from the chanter top).
+  Hole diameters are from tracings; Norm noted the real throats are "a bit
+  smaller". Hole 5 is oval (9 × 12), modelled as an equal-area circle. Hole
+  7 is doubled, one side plugged with wax, so one hole is modelled. Body OD
+  about 28 mm (from the tracing).
+- **Bore:** Norm's reamer (2026-12-02).
+  - Caliper: 16.0 mm at the foot line (the chanter's foot) and 10.5 mm at the
+    middle line.
+  - From photos: the middle line is about 305 mm above the foot line, and the
+    tip about 582 mm above it. The narrow half tapers to about 4.5 mm at the
+    tip, a photo estimate of about ±0.5 mm.
+  - The reamer is two straight cones that meet at the middle line. Its tip
+    stops below the 4 mm throat, which starts 35 mm from the top.
+  - The inside of the bell (OD 66) is unknown, so the model uses 16 mm to the
+    end.
+- **Reed:** not modelled yet. Measured chanter-reed parameters (Carral 2005,
+  Edinburgh thesis, Scottish Border chanter; open at
+  <https://era.ed.ac.uk/handle/1842/10862>) are listed in the Hub row's
+  "Grand cornemuse (speculative) plan".
+
+## Chart
+
+Norm's earlier chart: B♭ subtonic all closed, C = hole 7 open, natural
+opening upward, thumb open = C′. Only intervals are fitted, not absolute
+pitch.
+
+## First result (2026-12-02, `tune/grand_cornemuse.py`)
+
+- **Traced holes, reed volume 0.7 cm³:** C sounds 269 Hz (+48 c from C4). C to
+  F are within 41 c, but from G up the notes are 140–280 c sharp: opening
+  hole 3 jumps too far.
+- **Fitted (holes may only shrink):** C to C′ within 5 c and B♭ 29 c flat,
+  with a reed volume of 1.29 cm³ and C at 250 Hz.
+  - Holes in mm (traced → fitted): Th 5.0 → 2.6, 1 6.0 → 5.7, 2 7.0 → 5.2,
+    3 8.5 → 4.0, 4 9.0 → 7.7, 5 10.4 → 10.4, 6 8.5 → 5.8, 7 6.5 → 4.3.
+  - That is much smaller than traced at Th, 3, 6 and 7. Either the throats
+    really are that small, or the narrow half of the bore or the chart is
+    off. The hole sizes on Norm's copy would settle it.
+
+## Hole 3 from Norm's copy (2026-12-02)
+
+Norm drilled hole 3 on his copy at 5 mm, close to the 4.0 mm the fit asked
+for, so the 2005 tracings overstate the throats. With hole 3 held at 5 mm
+and the others free to shrink:
+
+- **Scale:** C to C′ within 21 c (G +21, B −16, E −14, the rest within 5). B♭
+  is 25 c flat.
+- **Fit values:** reed volume 1.41 cm³. Holes in mm: Th 3.1, 1 6.0, 2 6.2,
+  3 5.0 (fixed), 4 8.1, 5 10.4, 6 6.2, 7 4.3.
+- **Pitch:** C sounds 246 Hz, about B3 (−103 c from C4 at A440).
+- **Still open:** the copy's other hole sizes would fix the rest; the thumb
+  (3.1 vs 5.0 traced) and hole 7 (4.3 vs 6.5) move most.
+
+## The holes were enlarged after the chanter was made
+
+Norm (2026-12-02): the original's finger holes are almost certainly larger
+than first made; there are signs of modification by later users. So the 2005
+tracings show the holes as modified, and the fitted (smaller) sizes are
+estimates of the holes as made. Norm's copy (hole 3 drilled 5 mm) is his
+reconstruction of the original. Enlarging a hole raises its note, so later
+players were probably sharpening flat notes or raising the chanter's pitch;
+with the traced sizes the model plays G and above 140–280 c sharp, which
+suggests they also used a different reed or fingering. The model targets the
+chanter as made.
+
+## Narrow half of the reamer (2026-12-02)
+
+Norm measured the reamer 100 mm from its point and wrote ".5". Read as 5.0 mm,
+the chanter came out near D4 with a 0.33 cm³ reed and B♭ 341 c flat. Read as
+6.5 mm (which matches the photo), it is the better chanter, so 6.5 is in
+`geometry.json`, marked unconfirmed until Norm rechecks.
+
+Current fit (6.5 mm; hole 3 fixed at the copy's 5 mm; the rest may only
+shrink):
+
+- **Scale:** C to C′ within 22 c (G +22, E −21, D +10, the rest within 8).
+  B♭ is 61 c flat.
+- **Fit values:** reed volume 1.17 cm³. Holes in mm: Th 2.5, 1 5.6, 2 5.6,
+  3 5.0, 4 9.0, 5 10.4, 6 7.2, 7 4.7.
+- **Pitch:** C sounds 255 Hz (−42 c from C4).
+
+## Caliper readings on the narrow half (2026-12-02, supersede the above)
+
+The reamer is about 4.5 mm at 50 mm from its point and about 8.2 mm at 200 mm,
+so the earlier ".5" at 100 mm was probably 5.5. Above about 83 mm from the
+chanter top the reamer is under 4 mm, so the bore there is the unreamed
+pilot, whose size is unknown (Norm); the 2005 throat reading of about 4 mm
+is used.
+
+Current fit (hole 3 fixed at the copy's 5 mm; the rest may only shrink):
+
+- **Scale:** C to C′ within 31 c (B −31, G +18, C′ +14, E −12, D +10, the rest
+  within 7). B♭ is 72 c flat.
+- **Fit values:** reed volume 0.73 cm³, close to an uilleann C reed and
+  staple. Holes in mm: Th 3.4, 1 5.7, 2 6.9, 3 5.0, 4 9.0, 5 10.4, 6 6.2,
+  7 4.5.
+- **Pitch:** C sounds 270 Hz (+58 c from C4 at A440).

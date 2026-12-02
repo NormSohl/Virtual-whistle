@@ -1,0 +1,134 @@
+{
+  "_note": "Speculative grand cornemuse chanter (18th c., private collection), from Norm's 2005 measurements and his reamer. mm from the chanter top. See README.md.",
+  "length": 635,
+  "body_od": 28,
+  "bore": {
+    "throat_diameter": 4.0,
+    "points": [
+      [
+        35,
+        4.0
+      ],
+      [
+        83,
+        4.0
+      ],
+      [
+        103,
+        4.5
+      ],
+      [
+        253,
+        8.2
+      ],
+      [
+        330,
+        10.5
+      ],
+      [
+        635,
+        16.0
+      ]
+    ],
+    "_points_note": "All mm from the chanter top; reamer readings by Norm with calipers, 2026-12-02. Foot line at 635: 16.0. Middle line at 330 (305 above the foot line, from photo): 10.5. 50 mm from the reamer's point (at 103): about 4.5. 200 mm from the point (at 253): about 8.2. The point is at about 53 (582 above the foot line, from photo). Above about 83 the reamer is under 4 mm, so the bore there is the unreamed pilot, size UNKNOWN; the 2005 throat reading (about 4 at 35) is used from 35 to 83. An earlier reading at 100 mm from the point ('.5') is superseded. Straight lines between points. Bell flare inside unknown: 16 mm to the end."
+  },
+  "holes": [
+    {
+      "name": "Th",
+      "position": 139,
+      "traced_diameter": 5.0,
+      "back": true
+    },
+    {
+      "name": "1",
+      "position": 170,
+      "traced_diameter": 6.0
+    },
+    {
+      "name": "2",
+      "position": 202,
+      "traced_diameter": 7.0
+    },
+    {
+      "name": "3",
+      "position": 232,
+      "traced_diameter": 8.5,
+      "copy_diameter": 5.0,
+      "_copy_note": "Norm's late-1980s copy, drilled 5 mm (2026-12-02)"
+    },
+    {
+      "name": "4",
+      "position": 301,
+      "traced_diameter": 9.0
+    },
+    {
+      "name": "5",
+      "position": 335,
+      "traced_diameter": 10.4,
+      "_note": "oval 9 x 12, equal-area circle"
+    },
+    {
+      "name": "6",
+      "position": 373,
+      "traced_diameter": 8.5
+    },
+    {
+      "name": "7",
+      "position": 405,
+      "traced_diameter": 6.5,
+      "_note": "doubled, one plugged with wax: one hole modelled"
+    }
+  ],
+  "reed_volume_start": 0.7,
+  "tonic": "C",
+  "chart": [
+    {
+      "note": "Bb",
+      "pattern": "xxxxxxxx",
+      "semitones": -2,
+      "fit": false
+    },
+    {
+      "note": "C",
+      "pattern": "xxxxxxxo",
+      "semitones": 0
+    },
+    {
+      "note": "D",
+      "pattern": "xxxxxxoo",
+      "semitones": 2
+    },
+    {
+      "note": "E",
+      "pattern": "xxxxxooo",
+      "semitones": 4
+    },
+    {
+      "note": "F",
+      "pattern": "xxxxoooo",
+      "semitones": 5
+    },
+    {
+      "note": "G",
+      "pattern": "xxxooooo",
+      "semitones": 7
+    },
+    {
+      "note": "A",
+      "pattern": "xxoooooo",
+      "semitones": 9
+    },
+    {
+      "note": "B",
+      "pattern": "xooooooo",
+      "semitones": 11
+    },
+    {
+      "note": "C'",
+      "pattern": "oooooooo",
+      "semitones": 12
+    }
+  ],
+  "_chart_note": "Pattern: Th, 1..7 top to bottom; x closed, o open. Norm's earlier grand cornemuse chart (Bb subtonic all closed, C = hole 7 open). Absolute pitch not targeted: intervals only.",
+  "_holes_note": "traced_diameter = 2005 tracing of the original as it is now; Norm: holes almost certainly enlarged by later users, so as-made sizes were smaller. copy_diameter = Norm's late-1980s copy."
+}
