@@ -29,12 +29,12 @@ def test_bore_matches_impedance_model():
 
 
 def test_every_note_holds_pitch_over_bag_pressure():
-    """Carral: a real chanter moves ~20 c for a 10 % change in bag pressure. At 0.45-0.55 of the closing
-    pressure around the playing breath every chart note sounds and moves at most 60 c (no register jumps;
-    A, the least steady, moves ~50)."""
+    """Carral: a real chanter moves ~20 c for a 10 % change in bag pressure. Within +-6 % of the playing
+    breath every chart note sounds and moves at most 40 c (no register jumps; the low C overblows below
+    ~0.43)."""
     g, pre = gc.load_geometry(), cm.load_preset()
     b0 = pre["playing_breath"]
-    P = np.array([cm.pitches(g, pre, b) for b in (0.91 * b0, b0, 1.09 * b0)])
+    P = np.array([cm.pitches(g, pre, b) for b in (0.94 * b0, b0, 1.06 * b0)])
     assert np.all(np.isfinite(P)), P
     spread = 1200 * np.log2(P.max(axis=0) / P.min(axis=0))
-    assert spread.max() < 60, dict(zip([r["note"] for r in g["chart"]], spread.round()))
+    assert spread.max() < 40, dict(zip([r["note"] for r in g["chart"]], spread.round()))

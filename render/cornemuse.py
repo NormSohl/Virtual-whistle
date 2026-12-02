@@ -85,6 +85,21 @@ def chart_rows(g: dict, breath: float, squeeze: float = SQUEEZE) -> list[list[fl
     return rows
 
 
+def legato_rows(g: dict, breath: float, squeeze: float = SQUEEZE) -> list[list[float]]:
+    """As a piper plays: one start (squeeze, settle) on the first fingering, then every fingering in turn
+    at a steady bag pressure, changed in 5 ms, no stops. Note k sits in [k*HOLD, (k+1)*HOLD)."""
+    rows, t = [], 0.0
+    first = gc.openness(g, g["chart"][0]["pattern"])
+    start = max(squeeze, breath)
+    rows += [[0.0] + first + [0.0], [0.05] + first + [start], [0.15] + first + [start], [0.25] + first + [breath]]
+    for k, row in enumerate(g["chart"]):
+        o = gc.openness(g, row["pattern"])
+        if k:
+            rows.append([k * HOLD + 0.005] + o + [breath])
+        rows.append([(k + 1) * HOLD - 0.001] + o + [breath])
+    return rows
+
+
 def measure(x: np.ndarray, sr: int, count: int) -> list[float]:
     out = []
     for k in range(count):
@@ -97,8 +112,9 @@ def measure(x: np.ndarray, sr: int, count: int) -> list[float]:
     return out
 
 
-def pitches(g: dict, preset: dict, breath: float, staple=None, **overrides) -> list[float]:
-    x, sr = render(config(g, preset, staple, output=1, **overrides), chart_rows(g, breath), n_holes(g))
+def pitches(g: dict, preset: dict, breath: float, staple=None, legato: bool = False, **overrides) -> list[float]:
+    rows = legato_rows(g, breath) if legato else chart_rows(g, breath)
+    x, sr = render(config(g, preset, staple, output=1, **overrides), rows, n_holes(g))
     return measure(x, sr, len(g["chart"]))
 
 

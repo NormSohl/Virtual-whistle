@@ -166,3 +166,30 @@ from C at 0.44:
 
 A (hole 3 opened) is still the outlier and the least steady (50 c across the range). Open: are the 2005
 hole positions right on the copy, especially hole 3 at 232 mm?
+
+## Hole positions checked; reed volume 0.8 cm³ (2026-12-02)
+
+Norm's photos of his copy against a rule from the reed end: holes 1–3 at ~172, ~201, ~233 mm, within
+2–3 mm of the 2005 positions (170, 202, 232). So hole 3 isn't misplaced; the wide G→A step is in the
+geometry.
+
+A larger reed volume narrows that step, but the low C then overblows to its octave in a pocket of bag
+pressure (fundamental 60–90 dB below the octave: real, not a tracker error). Legato playing (one start,
+fingers changed at steady pressure) gives the same pitches as restarting each note.
+
+| Reed volume, cm³ | Bag pressures where low C stays down |
+|---|---|
+| 0.65 | 0.34–0.50 |
+| 0.70 | 0.34–0.48 |
+| 0.75 | 0.34–0.36 and 0.44–0.48 |
+| 0.80 | 0.34 and 0.44–0.50 |
+| 0.90 | 0.34–0.36 and 0.44–0.52 |
+
+Chosen: 0.8 cm³ at 0.47 (0.44–0.50, every note within 22 c). Cents from target, from C (C ≈ 233 Hz,
+B♭3):
+
+| D | E | F | G | A | B | C′ | D′ |
+|---|---|---|---|---|---|---|---|
+| +31 | −24 | +46 | −22 | +61 | −54 | −5 | −50 |
+
+The steps that are off: G→A is 283 c and A→B only 85 c.
