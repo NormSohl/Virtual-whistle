@@ -101,6 +101,23 @@ const VW_MAX_HOLES = 9;
 // stable in float32 and far below audio frequencies; a matching zero cancels it when fully closed.
 const VW_HOLE_LEAK = 1.0;
 
+// Finger glide (2026-12-02, Norm: the model must follow the fingers, not lag them). A hole may move its
+// whole travel in 2 ms (one WARBL sensor frame); the 15 % nearest closed takes 4 ms, opening or
+// closing, which is where the hole filter changes fastest. Measured: as quiet as the old 15 ms glide on every whistle hole at
+// three breath levels (docs/results/2026-12-02-finger-glide.md). Hosts call this every model sample.
+const VW_FINGER_MS = 2, VW_TAIL = 0.15, VW_TAIL_MS = 4;
+function vwFingerSteps(fs) { return [1 / (VW_FINGER_MS * 1e-3 * fs), VW_TAIL / (VW_TAIL_MS * 1e-3 * fs)]; }
+function vwFingerStep(c, t, steps) {
+  if (t > c) {                                   // opening: the first 15 % takes 2 ms, the rest follows
+    let n = c + (c < VW_TAIL ? steps[1] : steps[0]);
+    if (c < VW_TAIL && n > VW_TAIL) n = VW_TAIL;
+    return Math.min(t, n);
+  }
+  let n = c - (c > VW_TAIL ? steps[0] : steps[1]);   // closing: the last 15 % takes 2 ms
+  if (c > VW_TAIL && n < VW_TAIL) n = VW_TAIL;
+  return Math.max(t, n);
+}
+
 class VwWhistle {
   // g: {boreRadius, length, holePos[n], holeRadius[n], chimney[n], windowLength, windowWidth, windowWall, windowScale} (metres)
   // n = holePos.length, up to 9 (VW_MAX_HOLES), holes in bore order from the window.
@@ -335,4 +352,4 @@ function vwMakeVariant(mode, sampleRate, inst = 'generationD') {
   return { w, rawGain: p.rawGain };
 }
 
-if (typeof module !== 'undefined') module.exports = { VwWhistle, vwGenerationD, vwGenerationDLowC, VW_INSTRUMENTS, VW_DEFAULT_SETTINGS, VW_MAX_HOLES, VW_HOLE_LEAK, vwFitWallLoss, VW_PRESETS, vwMakeVariant };
+if (typeof module !== 'undefined') module.exports = { vwFingerStep, vwFingerSteps, VW_FINGER_MS, VW_TAIL, VW_TAIL_MS, VwWhistle, vwGenerationD, vwGenerationDLowC, VW_INSTRUMENTS, VW_DEFAULT_SETTINGS, VW_MAX_HOLES, VW_HOLE_LEAK, vwFitWallLoss, VW_PRESETS, vwMakeVariant };

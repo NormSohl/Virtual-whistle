@@ -11,6 +11,7 @@ bore instead (secant on position, at least 10 mm from its neighbours). A render 
 rejected. Two passes (closed holes shift the notes below a little).
 
     PYTHONPATH=. .venv/bin/python tune/cornemuse_holes.py      # writes tune/presets/grand_cornemuse.json
+    CORNEMUSE=cornemuse_g PYTHONPATH=. .venv/bin/python tune/cornemuse_holes.py   # the G pipe
 """
 from __future__ import annotations
 
@@ -26,19 +27,25 @@ from render import cornemuse as cm
 from tune import grand_cornemuse as gc
 
 ROOT = Path(__file__).resolve().parent.parent
-START = ROOT / "tune/presets/grand_cornemuse_copy.json"
-OUT = ROOT / "tune/presets/grand_cornemuse.json"
-DMIN, DCAP, BORE_FRAC = 2.5, 9.0, 0.85
-GAP = 10.0   # mm, closest hole spacing allowed
+START = ROOT / "tune/presets" / f"{gc.INSTRUMENT}_copy.json"
+OUT = gc.PRESET
+_LIM = gc.load_geometry().get("tuning_limits", {})
+DMIN = _LIM.get("dmin", 2.5)      # mm
+DCAP = _LIM.get("dcap", 9.0)      # mm
+BORE_FRAC = 0.85
+GAP = _LIM.get("gap", 10.0)       # mm, closest hole spacing allowed
 TOL = 3.0    # cents
 
 
 def note_error(g: dict, pre: dict, row: dict) -> float:
-    """Cents from the just target, relative to C, at the playing breath (nan if either note is silent)."""
+    """Cents from the just target, relative to the tonic, at the playing breath (nan if either note is silent)."""
     sub = copy.deepcopy(g)
     sub["chart"] = [r for r in g["chart"] if r["note"] == g["tonic"]] + [row]
-    c, f = cm.pitches(sub, pre, pre["playing_breath"])
-    return cents(f, c) - row["just_cents"] if np.isfinite(c) and np.isfinite(f) else float("nan")
+    try:
+        c, f = cm.pitches(sub, pre, pre["playing_breath"])
+    except RuntimeError:          # the renderer refuses the geometry (e.g. holes too close): treat as silent
+        return float("nan")
+    return cents(f, c) - gc.target_cents(row) if np.isfinite(c) and np.isfinite(f) else float("nan")
 
 
 def control(row: dict) -> tuple[str, int]:
@@ -83,17 +90,20 @@ def tune_note(g, pre, row) -> str:
 
     e0 = note_error(g, pre, row)
     x0 = math.log(min(arr[i], hi))
-    if abs(e0) >= TOL:
+    fixed = kind == "hole" and i in pre.get("fixed_dia", [])   # size held (e.g. for a fork); position only
+    if abs(e0) >= TOL and not fixed:
         x1 = x0 + (0.06 if e0 < 0 else -0.06)
         x, e = secant(by_d, x0, e0, x1, math.log(DMIN), math.log(hi), 0.25)
         arr[i] = round(math.exp(x), 3)
         e0 = e
     moved = ""
-    stuck = (e0 < -TOL and arr[i] >= hi - 0.01) or (e0 > TOL and arr[i] <= DMIN + 0.01)
+    stuck = (e0 < -TOL and arr[i] >= hi - 0.01) or (e0 > TOL and arr[i] <= DMIN + 0.01) or (fixed and abs(e0) >= TOL)
     if kind == "hole" and stuck:
         pos = pre["hole_pos"]
-        lo_p = (pos[i - 1] + GAP) if i > 0 else gc.TOP + 40
-        hi_p = (pos[i + 1] - GAP) if i + 1 < len(pos) else 600.0
+        lo_p = (pos[i - 1] + GAP) if i > 0 else _LIM.get("first_hole_min", gc.TOP + 40)
+        hi_p = (pos[i + 1] - GAP) if i + 1 < len(pos) else _LIM.get("last_hole_max", 600.0)
+        if i == 0:                      # the thumb hole: never below hole 1 (Norm)
+            hi_p = min(hi_p, pos[1] - GAP)
 
         def by_p(p):
             pos[i] = round(p, 1)
@@ -114,13 +124,15 @@ def main() -> None:
     pre = json.loads(START.read_text())
     pre.setdefault("vent_dia", [v["diameter"] for v in g.get("vents", [])])
     pre.setdefault("hole_pos", [h["position"] for h in g["holes"]])
-    order = [r for r in g["chart"] if r["note"] != g["tonic"]]
+    order = [r for r in g["chart"] if r["note"] != g["tonic"] and not r.get("fork")]   # forks are reported, not tuned
     for p in (1, 2):
         print(f"pass {p}")
         for row in order:
             print(tune_note(g, pre, row), flush=True)
-    pre["_note"] = ("Tuned by tune/cornemuse_holes.py from the copy as measured (grand_cornemuse_copy.json) with the "
-                    "reed playing at playing_breath, to just intervals from C: diameter first, position if needed.")
+    for row in (r for r in g["chart"] if r.get("fork")):
+        print(f"  {row['note']:3s} fork {row['pattern']}  {note_error(g, pre, row):+5.1f} c (not tuned)")
+    pre["_note"] = (f"Tuned by tune/cornemuse_holes.py from {START.name} with the reed playing at playing_breath, "
+                    f"to just intervals from {g['tonic']}: diameter first, position if needed.")
     OUT.write_text(json.dumps(pre, indent=2) + "\n")
     print(f"wrote {OUT.relative_to(ROOT)}")
 

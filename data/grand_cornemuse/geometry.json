@@ -143,6 +143,14 @@
       "just_cents": 884
     },
     {
+      "note": "Bb'",
+      "pattern": "xoxxxxox",
+      "semitones": 10,
+      "just_cents": 1018,
+      "fork": true,
+      "_note": "Forked B-flat above F (minor seventh, 9:5 from the tonic), Norm 2026-12-02. Not tuned: tune/cornemuse_holes.py skips fork rows and only reports them. Fork survey: docs/results/2026-12-02-cornemuse-g.md."
+    },
+    {
       "note": "B",
       "pattern": "xooooooo",
       "semitones": 11,

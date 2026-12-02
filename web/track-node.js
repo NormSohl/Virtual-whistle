@@ -1,10 +1,10 @@
 // MIDI-out tracker check (tests/test_pitch_tracker.py): node web/track-node.js <repo> tongued|slur <outdir>
 // Offline check of the MIDI-out tracker: play the two-octave scale (page engine settings: release-only wall
-// losses, 2x oversampling, 0.0006 gain, 15 ms fingers / 8 ms breath ramps), track it in 128-sample blocks,
+// losses, 2x oversampling, 0.0006 gain, page finger rule (vwFingerStep) / 8 ms breath ramps), track it in 128-sample blocks,
 // write the model audio (48 kHz float) and the tracker's per-block output for comparison with analysis.pitch.
 const fs = require('fs');
 const path = process.argv[2], outDir = process.argv[4] || '.';
-const { vwMakeVariant } = require(path + '/web/whistle-model.js');
+const { vwMakeVariant, vwFingerStep, vwFingerSteps } = require(path + '/web/whistle-model.js');
 const { VwPitchTracker } = require(path + '/web/pitch-tracker.js');
 const sr = 48000, factor = 2, B = 128;
 const v = vwMakeVariant('release', sr * factor), w = v.w, gain = 0.0006 * v.rawGain;
@@ -24,7 +24,7 @@ for (const [name, pat, b] of plan) {
 const total = t + 0.3, nb = Math.ceil(total * sr / B);
 const audio = new Float32Array(nb * B), log = [];
 const cH = [0, 0, 0, 0, 0, 0]; let cB = 0;
-const fStep = 1 / (0.015 * sr * factor);
+const fSteps = vwFingerSteps(sr * factor);
 for (let k = 0; k < nb; k++) {
   const tb = k * B / sr;
   const s = seg.find((s) => tb >= s.t0 && tb < s.t1) || (mode === 'slur' ? null : null);
@@ -36,7 +36,7 @@ for (let k = 0; k < nb; k++) {
   for (let i = 0; i < B; i++) {
     let acc = 0;
     for (let j = 0; j < factor; j++) {
-      for (let h = 0; h < 6; h++) { const d = tH[h] - cH[h]; if (d !== 0) { cH[h] += Math.abs(d) <= fStep ? d : Math.sign(d) * fStep; w.setOpenness(h, cH[h]); } }
+      for (let h = 0; h < 6; h++) { const d = tH[h] - cH[h]; if (d !== 0) { cH[h] = vwFingerStep(cH[h], tH[h], fSteps); w.setOpenness(h, cH[h]); } }
       acc += w.process();
     }
     blk[i] = gain * acc / factor;

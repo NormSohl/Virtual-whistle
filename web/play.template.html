@@ -190,6 +190,7 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
         <dt>Fingering</dt><dd id="patOut">xxxxxx</dd>
         <dt>Breath</dt><dd id="breathOut">0 Pa</dd>
         <dt>Engine</dt><dd id="engineOut">not started</dd>
+        <dt>Delay</dt><dd id="latencyOut" title="From a finger or breath change to sound: the audio block, plus what this browser reports for its output. Fingers then follow within 2 ms (the last bit of closing a hole takes 4 ms more), breath over 8 ms. Bluetooth audio adds more than browsers report.">not started</dd>
       </dl>
       <p class="note" id="midiNote"><b>WARBL:</b> needs a browser with Web MIDI, such as Chrome or Edge on a computer, or a Web MIDI browser on iPad. Safari has none; there, play with touch or the mouse.</p>
     </section>
@@ -203,7 +204,7 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
         <div class="hint">Press and hold to blow.<br>Higher on the pad is harder.</div>
         <div class="level" id="level"></div>
       </div>
-      <p class="note reed-only"><span>Green band: where the reed sounds (it starts at about a third of its closing pressure). Brass band: where the pitch is steadiest; softer goes sharp on the low notes, harder goes sharp on the high ones, as on a real duduk without lip correction. Thumb: half off opens the back hole, all the way off also opens the top front hole. Bell: covered closes the lower back hole. <b>Duduk (A), extended</b> has no bell hole: 7 fingers and the thumb, with forked fingerings for A#3, C4, D#4, F4 and G4 (see the note keys); below G#3, half-hole R4 (F3 a crack, F#3 a little, G3 about a third) or bend down with the lip.</span></p>
+      <p class="note reed-only"><span>Green band: where the reed sounds (it starts at about a third of its closing pressure). Brass band: where the pitch is steadiest; softer goes sharp on the low notes, harder goes sharp on the high ones, as on a real duduk without lip correction. Thumb: half off opens the back hole, all the way off also opens the top front hole. Bell: covered closes the lower back hole. <b>Duduk (A), extended</b> has no bell hole: 7 fingers and the thumb, with forked fingerings for A#3, C4, D#4, F4 and G4 (see the note keys); below G#3, half-hole R4 (F3 a crack, F#3 a little, G3 about a third) or bend down with the lip. <b>Cornemuse (C)</b>: a bagpipe chanter (no lip; the pad is bag pressure, steadiest in the brass band). All 7 fingers down = B♭3, lift R4 for the tonic C4, then one finger at a time up to B4; thumb off = C5. B♭4 is the fork thumb + L2 + L3. <b>Cornemuse (G)</b> is the same chanter a fifth up: F4, tonic G4 … G5, fork F5. Each pipe comes in its traditional tuning (just intervals against the drones) and <b>equal tempered</b>, to play with fixed-pitch instruments; same fingering.</span></p>
       <p class="note whistle-only">Green band: this fingering's first register. Brass band: its second register. Bands come from the model's own register map, so blowing into the brass band overblows the octave, as on the real whistle.</p>
     </section>
   </div>
@@ -384,19 +385,25 @@ function pattern() {
 // open finger hole barely moves the pitch, so it shares the six-hole entry.
 function chartKey(p) { return p === 'xxxxxxx' ? p : p.slice(0, 6); }
 
+// A reed instrument's breath map: page breath <-> pressure as a fraction of the reed's closing pressure, the
+// closing pressure (kPa) and the pad's bands. The duduk's is the default; an instrument may bring its own.
+const DUDUK_BREATH = { model: vwDudukBreath, page: vwDudukPageBreath, kPa: 4.5,
+  // Mouth pressure as a fraction of the reed's closing pressure (4500 Pa): sounds from 0.31, steadiest
+  // pitch 0.44-0.60 (docs/results/2026-12-01-duduk-holes.md).
+  bands: [[0.31, 1.0, 'sounds'], [0.44, 0.60, 'steadiest pitch']] };
+const reedBreath = () => VW_INSTRUMENTS[inst].breathMap || DUDUK_BREATH;
 function drawBands() {
   pad.querySelectorAll('.band, .lbl').forEach((e) => e.remove());
   if (isReed()) {
-    // Mouth pressure as a fraction of the reed's closing pressure (4500 Pa): sounds from 0.31, steadiest
-    // pitch 0.44-0.60 (docs/results/2026-12-01-duduk-holes.md). Labels in the model's mouth pressure.
-    [[0.31, 1.0, 'sounds'], [0.44, 0.60, 'steadiest pitch']].forEach(([lo, hi, txt], k) => {
-      const top = (1 - Math.min(vwDudukPageBreath(hi), MAX_BREATH) / MAX_BREATH) * 100, bottom = (1 - vwDudukPageBreath(lo) / MAX_BREATH) * 100;
+    const bm = reedBreath();   // labels in the model's mouth/bag pressure
+    bm.bands.forEach(([lo, hi, txt], k) => {
+      const top = (1 - Math.min(bm.page(hi), MAX_BREATH) / MAX_BREATH) * 100, bottom = (1 - bm.page(lo) / MAX_BREATH) * 100;
       const d = document.createElement('div');
       d.className = 'band r' + (k + 1); d.style.top = top + '%'; d.style.height = (bottom - top) + '%';
       pad.insertBefore(d, pad.firstChild);
       const l = document.createElement('div');
       l.className = 'lbl'; l.style.top = 'calc(' + top + '% + 4px)';
-      l.textContent = txt + '  ' + (lo * 4.5).toFixed(1) + '-' + (hi * 4.5).toFixed(1) + ' kPa in the reed';
+      l.textContent = txt + '  ' + (lo * bm.kPa).toFixed(1) + '-' + (hi * bm.kPa).toFixed(1) + ' kPa in the reed';
       pad.insertBefore(l, pad.firstChild);
     });
     return;
@@ -447,7 +454,7 @@ function update() {
 
 function showBreath() {
   document.getElementById('breathOut').textContent = Math.round(breath * 1500) + ' Pa' +
-    (isReed() ? ' (reed ' + (vwDudukBreath(breath) * 4.5).toFixed(2) + ' kPa)' : '');
+    (isReed() ? ' (reed ' + (reedBreath().model(breath) * reedBreath().kPa).toFixed(2) + ' kPa)' : '');
 }
 function setBreath(b) {
   breath = Math.max(0, Math.min(MAX_BREATH, b));
@@ -509,10 +516,10 @@ class WhistleProc extends AudioWorkletProcessor {
     const out = outputs[0][0];
     const n = out.length;
     if (this.lin.length !== n) { this.lin = new Float32Array(n); this.y = new Float32Array(n); }
-    // Fingers move over ~15 ms and breath over ~8 ms: instant changes click.
+    // Fingers follow within 2 ms (vwFingerStep: the 15 % nearest closed takes 4 ms); breath ~8 ms.
     // Fingers ramp per model sample (a hole's filter changes fastest just before it closes, and
     // block-sized steps there click); breath per block.
-    const fStep = 1 / (0.015 * sampleRate * this.factor), bStep = n / (0.008 * sampleRate);
+    const fSteps = vwFingerSteps(sampleRate * this.factor), bStep = n / (0.008 * sampleRate);
     const db = this.tBreath - this.cBreath;
     // Up: scaled to the target so second-octave attacks are as quick as low ones. Down: scaled to the
     // current level, so any release takes ~8 ms (a tongue stop) instead of sliding through the low register.
@@ -525,7 +532,7 @@ class WhistleProc extends AudioWorkletProcessor {
       for (let j = 0; j < this.factor; j++) {
         for (let i = 0; i < this.w.nh; i++) {
           const d = this.tHoles[i] - this.cHoles[i];
-          if (d !== 0) { this.cHoles[i] += Math.abs(d) <= fStep ? d : Math.sign(d) * fStep; this.w.setOpenness(i, this.cHoles[i]); }
+          if (d !== 0) { this.cHoles[i] = vwFingerStep(this.cHoles[i], this.tHoles[i], fSteps); this.w.setOpenness(i, this.cHoles[i]); }
         }
         acc += this.w.process();
       }
@@ -559,6 +566,21 @@ function send() { if (node) node.port.postMessage(message()); if (sp) sp.target 
 // No device names, no playing data. Silently nothing when the tracker isn't loaded or is blocked.
 function stat(name, data) { try { if (window.umami) window.umami.track(name, data); } catch (e) {} }
 
+// Delay readout: one audio block plus the output delay the browser reports. outputLatency settles after
+// sound starts and isn't in every browser (older Safari), so it is read again every 2 s.
+function showLatency() {
+  const el = document.getElementById('latencyOut');
+  const tick = () => {
+    if (!ctx) return;
+    const block = (sp ? 512 : 128) / ctx.sampleRate * 1000;
+    const base = (ctx.baseLatency || 0) * 1000, outL = (ctx.outputLatency || 0) * 1000;
+    el.textContent = '\u2248 ' + (block + base + outL).toFixed(0) + ' ms (block ' + block.toFixed(1) + ', browser ' + base.toFixed(1) +
+      ', output ' + (ctx.outputLatency === undefined ? 'not reported' : outL.toFixed(1)) + ')';
+  };
+  tick();
+  if (!showLatency.timer) showLatency.timer = setInterval(tick, 2000);
+}
+
 async function start() {
   if (ctx) { if (ctx.state === 'suspended') await ctx.resume(); return; }
   const chip = document.getElementById('audioChip');
@@ -566,6 +588,7 @@ async function start() {
   // (Safari 17+; elsewhere navigator.audioSession doesn't exist and this does nothing).
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
   ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+  showLatency();
   const modelSrc = document.getElementById('modelSrc').textContent;
   try {
     const url = URL.createObjectURL(new Blob([modelSrc + '\n' + PROC], { type: 'application/javascript' }));
@@ -591,13 +614,13 @@ async function start() {
       if (!sp.lin || sp.lin.length !== L.length) { sp.lin = new Float32Array(L.length); sp.y = new Float32Array(L.length); }
       for (let b = 0; b < L.length; b += 32) {
         if (rec) onRecBlock({ data: { t: (spFrame + b) / ctx.sampleRate, o: cur.holes.slice(0, w.nh), b: w.setLip ? w.modelBreath : cur.breath, e: w.setLip ? [w.openScale, w.freqScale] : null, a: null } });
-        const f = 1 / (0.015 * ctx.sampleRate * factor), d0 = sp.target.breath - cur.breath, s = 32 / (0.008 * ctx.sampleRate) * Math.max(0.3, d0 > 0 ? sp.target.breath : cur.breath);
+        const f = vwFingerSteps(ctx.sampleRate * factor), d0 = sp.target.breath - cur.breath, s = 32 / (0.008 * ctx.sampleRate) * Math.max(0.3, d0 > 0 ? sp.target.breath : cur.breath);
         const d = sp.target.breath - cur.breath; cur.breath += Math.abs(d) <= s ? d : Math.sign(d) * s; w.setBreath(cur.breath);
         if (w.setLip) w.setLip(sp.target.lip);
         for (let k = b; k < b + 32; k++) {
           let a = 0;
           for (let j = 0; j < factor; j++) {
-            for (let i = 0; i < w.nh; i++) { const dh = sp.target.holes[i] - cur.holes[i]; if (dh !== 0) { cur.holes[i] += Math.abs(dh) <= f ? dh : Math.sign(dh) * f; w.setOpenness(i, cur.holes[i]); } }
+            for (let i = 0; i < w.nh; i++) { const dh = sp.target.holes[i] - cur.holes[i]; if (dh !== 0) { cur.holes[i] = vwFingerStep(cur.holes[i], sp.target.holes[i], f); w.setOpenness(i, cur.holes[i]); } }
             a += w.process();
           }
           sp.lin[k] = gain * a / factor;

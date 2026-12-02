@@ -1,0 +1,238 @@
+// JavaScript port of dsp/chanter.hpp (stiff cane double reed on a stepped conical bore), plus the cornemuse's
+// control layer for the play page. Kept line-for-line close to the C++ so the two can be checked against each
+// other (tests/test_cornemuse_js.py renders the same control script with both).
+// Needs web/whistle-model.js and web/reed-model.js loaded first (VwDelay, VwBiquad, VwOnePole, VwDc,
+// vwFitWallLoss, vwDesignToneHole).
+
+// Double reed with partial pressure recovery in the staple (DoubleReed in dsp/chanter.hpp). SI units.
+class VwDoubleReed {
+  constructor(p, z0, rho, fs) {
+    this.p = p; this.z0 = z0; this.rho = rho; this.fs = fs;
+    this.sqrt2rho = Math.sqrt(2 / rho);
+    const w = 2 * Math.PI * p.freqHz, A = fs * fs / (w * w), B = fs / (2 * p.q * w), c0 = A + B;
+    this.k1 = (2 * A - 1) / c0; this.k2 = (B - A) / c0; this.kp = -1 / (p.stiffness * c0);
+    this.invSc2 = p.stapleArea > 0 ? p.recovery / (p.stapleArea * p.stapleArea) : 0;
+    this.setCavity(0);
+    this.y1 = 0; this.y2 = 0; this.dp1 = 0; this.u = 0; this.pmp = 0;
+  }
+  setCavity(travelSeconds) {
+    this.zc = travelSeconds > 0 ? travelSeconds : 0;
+    this.alpha = 1 / (1 + 2 * this.fs * this.zc);
+    this.pc1 = 0; this.dc1 = 0;
+  }
+  closingPressure() { return this.p.stiffness * this.p.opening; }
+  process(pm, a) {
+    let y = this.k1 * this.y1 + this.k2 * this.y2 + this.kp * this.dp1;
+    if (y < -this.p.opening) y = -this.p.opening;
+    this.y2 = this.y1; this.y1 = y;
+    const h = this.p.opening + y;
+    const base = this.alpha * (2 * a + this.zc * (2 * this.fs * this.pc1 + this.dc1));
+    const zEff = this.alpha * this.z0;
+    const q = pm - base;
+    let dp, u;
+    if (h <= 0) { dp = q; u = 0; }
+    else {
+      const S = this.p.width * h;
+      let inv = 1 / (S * S) - this.invSc2;
+      const floorInv = 0.1 / (S * S);
+      if (inv < floorInv) inv = floorInv;
+      const Seff = 1 / Math.sqrt(inv);
+      const beta = zEff * Seff * this.sqrt2rho;
+      const s = 0.5 * (Math.sqrt(beta * beta + 4 * Math.abs(q)) - beta);
+      dp = q >= 0 ? s * s : -s * s;
+      u = (q >= 0 ? 1 : -1) * Seff * s * this.sqrt2rho;
+    }
+    this.dp1 = dp; this.u = u;
+    const p = base + zEff * u;
+    const dpdt = 2 * this.fs * (p - this.pc1) - this.dc1;
+    this.pc1 = p; this.dc1 = dpdt; this.pmp = p;
+    return p - a;
+  }
+}
+
+// g: {profX[], profD[] (mm, from the top of the bore), reedVolume (cm3), maxStep (mm), holePos[], holeDia[],
+// holeWall[] (mm)}; rp: reed (SI); s: {sampleRate, tempC, dispersion, wallLoss, noise}.
+class VwChanter {
+  constructor(g, rp, s = {}) {
+    const mm = 1e-3;
+    this.s = Object.assign({ sampleRate: 96000, tempC: 25, dispersion: 0.991, wallLoss: 1, noise: 0 }, s);
+    const S = this.s;
+    this.c = 331.3 * Math.sqrt((S.tempC + 273.15) / 273.15) * S.dispersion;
+    this.rho = 1.2041 * 293.15 / (S.tempC + 273.15);
+    this.profX = g.profX.map((x) => x * mm); this.profR = g.profD.map((d) => d / 2 * mm);
+    this.holeR = g.holeDia.map((d) => d / 2 * mm); this.chim = g.holeWall.map((w) => w * mm);
+    const holePos = g.holePos.map((x) => x * mm);
+    this.nh = holePos.length;
+    const L = this.profX[this.profX.length - 1];
+    const minLen = 2.05 * this.c / S.sampleRate;
+    const nodes = [0]; this.holeNode = new Int32Array(this.nh);
+    let hi = 0, x = 0;
+    const step = Math.max(g.maxStep * mm, minLen);
+    while (true) {
+      const next = x + step;
+      while (hi < this.nh && holePos[hi] < next) {
+        if (holePos[hi] - nodes[nodes.length - 1] < minLen || L - holePos[hi] < minLen) throw new Error('VwChanter: holes too close for this sample rate');
+        this.holeNode[hi] = nodes.length; nodes.push(holePos[hi]); hi++;
+      }
+      if (next >= L - minLen) break;
+      const nextHole = hi < this.nh ? holePos[hi] : 1e9;
+      if (next - nodes[nodes.length - 1] >= minLen && nextHole - next >= minLen) nodes.push(next);
+      x = next;
+    }
+    nodes.push(L);
+    this.ns = nodes.length - 1;
+    this.segLen = []; this.segDelay = []; this.radius = []; this.Y = [];
+    for (let k = 0; k < this.ns; k++) {
+      const len = nodes[k + 1] - nodes[k];
+      this.segLen.push(len); this.segDelay.push(len / this.c * S.sampleRate);
+      const r = this.radiusAt(0.5 * (nodes[k] + nodes[k + 1]));
+      this.radius.push(r); this.Y.push(Math.PI * r * r);
+    }
+    this.right = Array.from({ length: this.ns }, () => new VwDelay(256));
+    this.left = Array.from({ length: this.ns }, () => new VwDelay(256));
+    this.wallR = Array.from({ length: this.ns }, () => new VwOnePole());
+    this.wallL = Array.from({ length: this.ns }, () => new VwOnePole());
+    if (S.wallLoss > 0) for (let k = 0; k < this.ns; k++) {
+      const f = vwFitWallLoss(this.segLen[k], this.radius[k], S.wallLoss, S.sampleRate);
+      for (const flt of [this.wallR[k], this.wallL[k]]) { flt.k = f.k; flt.a = f.a; flt.b = f.b; }
+    }
+    this.holeFilt = Array.from({ length: this.nh }, () => new VwBiquad());
+    this.open = new Float64Array(this.nh);
+    for (let i = 0; i < this.nh; i++) this.setOpenness(i, 0, true);
+    this.footFilt = new VwBiquad();
+    const a = this.radius[this.ns - 1], tl = a / this.c, tauA = 0.1133 * a / this.c;
+    this.footFilt.setAnalog(-1, tauA, 0, 1, tauA + tl, tauA * tl, S.sampleRate);
+    const S0 = Math.PI * this.radius[0] * this.radius[0];
+    this.z0 = this.rho * this.c / S0;
+    this.reed = new VwDoubleReed(rp, this.z0, this.rho, S.sampleRate);
+    this.reed.setCavity(g.reedVolume * 1e-6 / (S0 * this.c));
+    this.out = new VwDc(); this.lastU = 0; this.breath = 0; this.noise = 22222 >>> 0;
+    this.rOut = new Float64Array(this.ns); this.lOut = new Float64Array(this.ns);
+  }
+  radiusAt(x) {
+    const X = this.profX, R = this.profR, n = X.length;
+    if (x <= X[0]) return R[0];
+    for (let i = 1; i < n; i++) if (x <= X[i]) return R[i - 1] + (x - X[i - 1]) / (X[i] - X[i - 1]) * (R[i] - R[i - 1]);
+    return R[n - 1];
+  }
+  closingPressure() { return this.reed.closingPressure(); }
+  setBreath(b) { this.breath = b < 0 ? 0 : b; }
+  setOpenness(i, o, force = false) {
+    if (i < 0 || i >= this.nh) return;
+    o = Math.min(1, Math.max(0, o));
+    if (!force && Math.abs(o - this.open[i]) < 1e-4) return;
+    this.open[i] = o;
+    const n = this.holeNode[i];
+    const aEq = Math.sqrt(0.5 * (this.radius[n - 1] ** 2 + this.radius[n] ** 2));
+    vwDesignToneHole(this.holeFilt[i], o, aEq, this.holeR[i], this.chim[i], this.c, this.s.sampleRate);
+  }
+  white() {
+    let n = this.noise;
+    n ^= n << 13; n >>>= 0; n ^= n >>> 17; n ^= n << 5; n >>>= 0;
+    this.noise = n;
+    return n * (2 / 4294967295) - 1;
+  }
+  process() {
+    const ns = this.ns, rOut = this.rOut, lOut = this.lOut, wall = this.s.wallLoss > 0, Y = this.Y;
+    for (let k = 0; k < ns; k++) {
+      rOut[k] = this.right[k].read(this.segDelay[k]);
+      lOut[k] = this.left[k].read(this.segDelay[k]);
+      if (wall) { rOut[k] = this.wallR[k].process(rOut[k]); lOut[k] = this.wallL[k].process(lOut[k]); }
+    }
+    let pm = this.breath * this.reed.closingPressure();
+    if (this.s.noise > 0) pm *= 1 + this.s.noise * this.white();
+    this.right[0].write(this.reed.process(pm, lOut[0]));
+    let uOut = 0, hole = 0;
+    for (let n = 1; n < ns; n++) {
+      const a = rOut[n - 1], b = lOut[n];
+      const Y1 = Y[n - 1], Y2 = Y[n], Yb = 0.5 * (Y1 + Y2);
+      const w = (Y1 * a + Y2 * b) / Yb;
+      let pJ = w;
+      if (hole < this.nh && this.holeNode[hole] === n) {
+        pJ = this.holeFilt[hole].process(w);
+        uOut += (w - pJ) * Yb / Y[0];
+        hole++;
+      }
+      this.left[n - 1].write(pJ - a);
+      this.right[n].write(pJ - b);
+    }
+    const aFoot = rOut[ns - 1], refl = this.footFilt.process(aFoot);
+    this.left[ns - 1].write(refl);
+    uOut += (aFoot - refl) * Y[ns - 1] / Y[0];
+    const y = this.out.process(uOut - this.lastU);
+    this.lastU = uOut;
+    return y;
+  }
+}
+
+const VW_DOUBLE_REED_DEFAULT = { opening: 0.0003, stiffness: 55.0e6, freqHz: 4500, q: 12, width: 0.005, stapleArea: 8.0e-6, recovery: 0.8 };
+
+// ---------------------------------------------------------------- instrument data (tune/export_cornemuse_js.py)
+// VW_CORNEMUSE_C: data/cornemuse_c/ + tune/presets/cornemuse_c.json
+const VW_CORNEMUSE_C = {"profX": [0.0, 71.67, 229.77, 310.93, 569.16, 632.4], "profD": [4.0, 4.5, 8.2, 10.5, 15.0, 28.0], "reedVolume": 0.8, "maxStep": 15, "tempC": 20.0, "holePos": [97.8, 107.8, 150.7, 192.2, 264.6, 290.4, 340.2, 389.98, 474.72], "holeDia": [2.58, 3.018, 4.349, 4.683, 4.654, 5.422, 6.186, 4.994, 6.178699], "holeWall": [11.444241, 11.327226, 10.825234, 10.339624, 9.406475, 9.040901, 8.494966, 8.061224, 7.322871], "fingerHoles": 8, "reed": {"opening": 0.0003, "width": 0.005, "stapleArea": 1.2566e-05}, "chart": [["Bb3", "x1111111"], ["C4", "x1111110"], ["D4", "x1111100"], ["E4", "x1111000"], ["F4", "x1110000"], ["G4", "x1100000"], ["A4", "x1000000"], ["Bb4", "x0110000"], ["B4", "x0000000"], ["C5", "o0000000"]], "rawPeak": 3434.692383};
+// VW_CORNEMUSE_C_EQUAL: data/cornemuse_c/ + tune/presets/cornemuse_c_equal.json
+const VW_CORNEMUSE_C_EQUAL = {"profX": [0.0, 71.67, 229.77, 310.93, 569.16, 632.4], "profD": [4.0, 4.5, 8.2, 10.5, 15.0, 28.0], "reedVolume": 0.8, "maxStep": 15, "tempC": 20.0, "holePos": [95.0, 106.3, 150.7, 192.2, 264.6, 290.4, 340.2, 389.98, 474.72], "holeDia": [2.196, 2.941, 5.106, 4.536, 4.942, 6.225, 6.377, 5.009, 6.560537], "holeWall": [11.477005, 11.344779, 10.825234, 10.339624, 9.406475, 9.040901, 8.494966, 8.061224, 7.322871], "fingerHoles": 8, "reed": {"opening": 0.0003, "width": 0.005, "stapleArea": 1.2566e-05}, "chart": [["Bb3", "x1111111"], ["C4", "x1111110"], ["D4", "x1111100"], ["E4", "x1111000"], ["F4", "x1110000"], ["G4", "x1100000"], ["A4", "x1000000"], ["Bb4", "x0110000"], ["B4", "x0000000"], ["C5", "o0000000"]], "rawPeak": 4403.612305};
+// VW_CORNEMUSE_G: data/cornemuse_g/ + tune/presets/cornemuse_g.json
+const VW_CORNEMUSE_G = {"profX": [47.517, 152.337, 206.147, 377.357, 419.277], "profD": [3.0, 5.467, 7.0, 10.0, 18.667], "reedVolume": 0.237, "maxStep": 15, "tempC": 20.0, "holePos": [64.867, 75.667, 99.367, 125.567, 175.427, 192.537, 225.557, 258.557, 312.957], "holeDia": [1.897, 2.388, 3.587, 4.111, 4.992, 4.569, 5.105, 3.952, 5.581901], "holeWall": [7.629329, 7.502237, 7.22334, 6.915024, 6.271093, 6.027369, 5.663446, 5.374327, 4.897719], "fingerHoles": 8, "reed": {"opening": 0.0002, "width": 0.0033330000000000005, "stapleArea": 5.585e-06, "freqHz": 6750.0}, "chart": [["F4", "x1111111"], ["G4", "x1111110"], ["A4", "x1111100"], ["B4", "x1111000"], ["C5", "x1110000"], ["D5", "x1100000"], ["E5", "x1000000"], ["F5", "x0110000"], ["F#5", "x0000000"], ["G5", "o0000000"]], "rawPeak": 1546.117188};
+// VW_CORNEMUSE_G_EQUAL: data/cornemuse_g/ + tune/presets/cornemuse_g_equal.json
+const VW_CORNEMUSE_G_EQUAL = {"profX": [47.517, 152.337, 206.147, 377.357, 419.277], "profD": [3.0, 5.467, 7.0, 10.0, 18.667], "reedVolume": 0.237, "maxStep": 15, "tempC": 20.0, "holePos": [64.867, 74.967, 96.867, 125.567, 174.267, 192.537, 225.557, 258.557, 312.957], "holeDia": [1.844, 2.401, 3.467, 4.111, 5.11, 5.146, 5.27, 4.103, 5.926969], "holeWall": [7.629329, 7.510474, 7.252759, 6.915024, 6.287617, 6.027369, 5.663446, 5.374327, 4.897719], "fingerHoles": 8, "reed": {"opening": 0.0002, "width": 0.0033330000000000005, "stapleArea": 5.585e-06, "freqHz": 6750.0}, "chart": [["F4", "x1111111"], ["G4", "x1111110"], ["A4", "x1111100"], ["B4", "x1111000"], ["C5", "x1110000"], ["D5", "x1100000"], ["E5", "x1000000"], ["F5", "x0110000"], ["F#5", "x0000000"], ["G5", "o0000000"]], "rawPeak": 1436.093384};
+// ---------------------------------------------------------------- end of generated data
+
+// The cornemuse as the play page drives it: the page's reed-instrument interface (10 duduk-shaped holes:
+// 0 top front, 1 back thumb, 2-8 front L1-R4, 9 lower back). Model holes: thumb, L1-R4, then the bell vents
+// (always open). Control-layer choices, not acoustics:
+//  - Thumb: half off already opens the thumb hole fully (page slot 1); slot 0 and the bell are not used.
+//  - Breath = bag pressure as a fraction of the reed's closing pressure. The first 4 % of the pad ramps to
+//    0.42; the rest spreads 0.42..0.56, where every note holds its register (results 2026-12-02).
+const VW_CORNEMUSE_ONSET = 0.04, VW_CORNEMUSE_LO = 0.42, VW_CORNEMUSE_HI = 0.56;
+function vwCornemuseBreath(pageBreath) {
+  const u = Math.max(0, pageBreath) / VW_DUDUK_PAD_MAX;
+  return u < VW_CORNEMUSE_ONSET ? VW_CORNEMUSE_LO * u / VW_CORNEMUSE_ONSET
+    : Math.min(VW_CORNEMUSE_HI, VW_CORNEMUSE_LO + (VW_CORNEMUSE_HI - VW_CORNEMUSE_LO) * (u - VW_CORNEMUSE_ONSET) / (1 - VW_CORNEMUSE_ONSET));
+}
+function vwCornemusePageBreath(b) {   // inverse, for the pad's bands
+  const u = b <= VW_CORNEMUSE_LO ? b / VW_CORNEMUSE_LO * VW_CORNEMUSE_ONSET
+    : VW_CORNEMUSE_ONSET + (b - VW_CORNEMUSE_LO) / (VW_CORNEMUSE_HI - VW_CORNEMUSE_LO) * (1 - VW_CORNEMUSE_ONSET);
+  return u * VW_DUDUK_PAD_MAX;
+}
+// Bag pressure bands on the pad: the reed sounds from about 0.30 of its closing pressure (k H = 16.5 kPa);
+// every note holds its register over 0.44-0.55 (docs/results/2026-12-02-cornemuse-c.md).
+const VW_CORNEMUSE_BREATH = { model: vwCornemuseBreath, page: vwCornemusePageBreath, kPa: 16.5,
+  bands: [[0.30, 0.56, 'sounds'], [0.44, 0.50, 'steadiest pitch']] };
+class VwCornemuse {
+  constructor(sampleRate, d) {
+    this.d = d;
+    const rp = Object.assign({}, VW_DOUBLE_REED_DEFAULT, d.reed || {});
+    this.m = new VwChanter(d, rp, { sampleRate, tempC: d.tempC });
+    this.nFinger = d.fingerHoles;
+    for (let i = this.nFinger; i < this.m.nh; i++) this.m.setOpenness(i, 1, true);   // vents: always open
+    this.nh = 10;
+    this.modelBreath = 0; this.openScale = 1; this.freqScale = 1;
+  }
+  setOpenness(i, o, force) {
+    if (i === 1) this.m.setOpenness(0, o, force);                                   // thumb
+    else if (i >= 2 && i <= 8) this.m.setOpenness(i - 1, o, force);                  // L1..R4
+  }
+  setBreath(b) { this.modelBreath = vwCornemuseBreath(b); this.m.setBreath(this.modelBreath); }
+  setWallLoss() {}
+  process() { return this.m.process(); }
+}
+
+// The pipes on the page: each in just intonation against its drones (the default) and equal temperament.
+if (typeof VW_INSTRUMENTS !== 'undefined') {
+  const pipes = [
+    ['cornemuseC', 'Cornemuse (C)', 60, typeof VW_CORNEMUSE_C !== 'undefined' ? VW_CORNEMUSE_C : null, { fmin: 200, fmax: 1200, window: 0.008 }],
+    ['cornemuseCEqual', 'Cornemuse (C), equal tempered', 60, typeof VW_CORNEMUSE_C_EQUAL !== 'undefined' ? VW_CORNEMUSE_C_EQUAL : null, { fmin: 200, fmax: 1200, window: 0.008 }],
+    ['cornemuseG', 'Cornemuse (G)', 67, typeof VW_CORNEMUSE_G !== 'undefined' ? VW_CORNEMUSE_G : null, { fmin: 300, fmax: 1800, window: 0.006 }],
+    ['cornemuseGEqual', 'Cornemuse (G), equal tempered', 67, typeof VW_CORNEMUSE_G_EQUAL !== 'undefined' ? VW_CORNEMUSE_G_EQUAL : null, { fmin: 300, fmax: 1800, window: 0.006 }],
+  ];
+  for (const [key, name, midiNote, d, tracker] of pipes) {
+    if (!d) continue;
+    VW_INSTRUMENTS[key] = {
+      name, holes: 7, reed: true, bell: false, midiNote, chart: d.chart, breathMap: VW_CORNEMUSE_BREATH,
+      make: (sampleRate) => ({ w: new VwCornemuse(sampleRate, d), rawGain: 1100 / d.rawPeak }), tracker,
+    };
+  }
+}
+
+if (typeof module !== 'undefined') module.exports = { VwDoubleReed, VwChanter, VwCornemuse, vwCornemuseBreath, VW_DOUBLE_REED_DEFAULT, VW_CORNEMUSE_C: (typeof VW_CORNEMUSE_C !== 'undefined') ? VW_CORNEMUSE_C : null };

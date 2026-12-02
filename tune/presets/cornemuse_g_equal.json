@@ -1,0 +1,38 @@
+{
+  "hole_dia": [
+    1.844,
+    2.401,
+    3.467,
+    4.111,
+    5.11,
+    5.146,
+    5.27,
+    4.103
+  ],
+  "hole_pos": [
+    88.2,
+    98.3,
+    120.2,
+    148.9,
+    197.6,
+    215.87,
+    248.89,
+    281.89
+  ],
+  "vent_dia": [
+    4.191
+  ],
+  "reed_volume_cm3": 0.237,
+  "playing_breath": 0.47,
+  "fixed_dia": [
+    1
+  ],
+  "reed": {
+    "reed_width_mm": 3.333,
+    "reed_opening_mm": 0.2,
+    "reed_freq_hz": 6750.0,
+    "staple_area_mm2": 5.585,
+    "_note": "The C pipe's reed x 2/3 (width, opening), resonance x 3/2; staple opening = throat."
+  },
+  "_note": "cornemuse_g, equal temperament (tune/cornemuse_fit.py from cornemuse_g.json): tonic G at A440 via hole 7, fork via hole 1's size (fixed_dia), other holes to the targets."
+}

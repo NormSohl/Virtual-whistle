@@ -1,0 +1,176 @@
+{
+  "_note": "Cornemuse in modern C (tune/cornemuse_c_design.py): Norm's grand cornemuse chanter, 2005 measurements, stretched x1.0540 below the 35 mm socket so hole 7 open plays C4 at A440; bore tapers straight from the reamer cone up to a 4.0 mm throat; staple opening = throat.",
+  "length": 667.4,
+  "body_od": 28,
+  "bore": {
+    "throat_diameter": 4.0,
+    "points": [
+      [
+        35.0,
+        4.0
+      ],
+      [
+        106.67,
+        4.5
+      ],
+      [
+        264.77,
+        8.2
+      ],
+      [
+        345.93,
+        10.5
+      ],
+      [
+        604.16,
+        15.0
+      ],
+      [
+        667.4,
+        28.0
+      ]
+    ]
+  },
+  "holes": [
+    {
+      "name": "Th",
+      "position": 144.62,
+      "traced_diameter": 5.0,
+      "back": true,
+      "copy_diameter": 3.0,
+      "_copy_note": "Norm's copy, measured 2026-12-02"
+    },
+    {
+      "name": "1",
+      "position": 177.29,
+      "traced_diameter": 6.0,
+      "copy_diameter": 5.0,
+      "_copy_note": "Norm's copy, measured 2026-12-02"
+    },
+    {
+      "name": "2",
+      "position": 211.02,
+      "traced_diameter": 7.0,
+      "copy_diameter": 5.0,
+      "_copy_note": "Norm's copy, measured 2026-12-02"
+    },
+    {
+      "name": "3",
+      "position": 242.64,
+      "traced_diameter": 8.5,
+      "copy_diameter": 6.7,
+      "_copy_note": "Norm's copy, measured 2026-12-02 (6.7 confirmed; earlier answers 5 and 6.8)"
+    },
+    {
+      "name": "4",
+      "position": 315.36,
+      "traced_diameter": 9.0,
+      "copy_diameter": 6.0,
+      "_copy_note": "Norm's copy, measured 2026-12-02"
+    },
+    {
+      "name": "5",
+      "position": 351.2,
+      "traced_diameter": 10.4,
+      "_note": "oval 9 x 12, equal-area circle",
+      "copy_diameter": 6.8,
+      "_copy_note": "Norm's copy, measured 2026-12-02"
+    },
+    {
+      "name": "6",
+      "position": 391.25,
+      "traced_diameter": 8.5,
+      "copy_diameter": 5.0,
+      "_copy_note": "Norm's copy, measured 2026-12-02"
+    },
+    {
+      "name": "7",
+      "position": 424.98,
+      "traced_diameter": 6.5,
+      "_note": "doubled, one plugged with wax: one hole modelled",
+      "copy_diameter": 5.0,
+      "_copy_note": "Norm's copy, measured 2026-12-02"
+    }
+  ],
+  "reed_volume_start": 0.7,
+  "tonic": "C",
+  "chart": [
+    {
+      "note": "Bb",
+      "pattern": "xxxxxxxx",
+      "semitones": -2,
+      "just_cents": -204
+    },
+    {
+      "note": "C",
+      "pattern": "xxxxxxxo",
+      "semitones": 0,
+      "just_cents": 0
+    },
+    {
+      "note": "D",
+      "pattern": "xxxxxxoo",
+      "semitones": 2,
+      "just_cents": 204
+    },
+    {
+      "note": "E",
+      "pattern": "xxxxxooo",
+      "semitones": 4,
+      "just_cents": 386
+    },
+    {
+      "note": "F",
+      "pattern": "xxxxoooo",
+      "semitones": 5,
+      "just_cents": 498
+    },
+    {
+      "note": "G",
+      "pattern": "xxxooooo",
+      "semitones": 7,
+      "just_cents": 702
+    },
+    {
+      "note": "A",
+      "pattern": "xxoooooo",
+      "semitones": 9,
+      "just_cents": 884
+    },
+    {
+      "note": "Bb'",
+      "pattern": "xoxxoooo",
+      "semitones": 10,
+      "just_cents": 996,
+      "fork": true,
+      "_note": "Forked B-flat with three fingers down (thumb, holes 2 and 3), Norm 2026-12-02: wanted a simple fork. Target 16:9 from C = a pure fourth above F (entremain in F). Set by a small hole 1 (size held) with the thumb hole moved up; see docs/results/2026-12-02-cornemuse-c.md."
+    },
+    {
+      "note": "B",
+      "pattern": "xooooooo",
+      "semitones": 11,
+      "just_cents": 1088
+    },
+    {
+      "note": "C'",
+      "pattern": "oooooooo",
+      "semitones": 12,
+      "just_cents": 1200
+    }
+  ],
+  "_chart_note": "As the grand cornemuse: B-flat sub-tonic all closed (7 fingers), C = hole 7 open (tonic, 6 fingers + thumb), one hole at a time, thumb = C'. Targets just from C; C itself is C4 at A440.",
+  "vents": [
+    {
+      "position": 509.72,
+      "diameter": 6.7,
+      "count": 2,
+      "_note": "Norm 2026-12-02: two vent holes on opposite sides, 6.7 mm, centreline 110 mm from the bell end; always open. Modelled as one hole of the combined area (9.5 mm)."
+    }
+  ],
+  "tuning_limits": {
+    "last_hole_max": 489.7,
+    "_note": "tune/cornemuse_holes.py: hole 7 must stay above the vents.",
+    "gap": 8.0,
+    "_thumb": "Norm: the thumb hole may sit anywhere at or above hole 1 (it is on the back, so it can't clash), never below; its height matters for how well the octave speaks. 8 mm is the model's own limit at 96 kHz, not a physical one."
+  }
+}
