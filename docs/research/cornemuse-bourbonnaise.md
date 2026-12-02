@@ -195,6 +195,26 @@ On the modern 16-pouce in G, all holes closed gives F, a whole tone below the to
 - **Range.** From one octave to an octave and a fourth, depending on the key. The 13- and 15-pouce reach one octave only.
 - **Alternative fingerings.** Players on old bores use them to shade individual notes, as violinists and singers do; the old scale differs noticeably from the modern one ([CEPI, Sébastien Brebion](http://pedagogie-des-musiques-traditionnelles.fr/?p=336)).
 
+## Playing: plein-jeu and entremain
+
+Centre pipers place the tonic in one of two spots on the chanter, and the old names for them come from Borjon de Scellery's *Traité de la musette* (1672), revived by Éric Montbel ([CRMTL, Winter Chanter](https://crmtl.fr/wp-content/uploads/2022/01/Article-chabrette-2021-Winter-Chanter.pdf)).
+
+| | Plein-jeu | Entremain |
+| --- | --- | --- |
+| Where the tonic is | Bottom of the chanter: every hole closed except the last | Middle of the chanter: left hand down, right hand up |
+| Drone's role | The tonic | The fifth (the tonic is a fourth above the drone) |
+| Modal name | Authentic (« authente ») | Plagal |
+| 16-pouce, G drones | Tunes in G | Tunes in C |
+| Grand cornemuse, C drones | Tunes in C, with B♭ as a sub-tonic below | Tunes in F |
+
+- **Why the sub-tonic matters.** On the modern 16-pouce the all-closed F makes players treat the musette as plagal, « en entremain », in C, rather than plein-jeu in G ([Tradzone](https://forum.tradzone.net/topic/9339-musette-du-centre-moderne-sol-do-16pouces-cl%C3%A9-de-fa/)).
+- **Repertoire is sorted this way.** Montbel's 2007 book of about 200 tunes for chabrette and Centre pipes files plein-jeu and entremain bourrées (and waltzes) separately ([Tradzone review](https://forum.tradzone.net/topic/2172-des-part-on-veut-des-part/)). Jean-Marc Delaunay marks each of his 126 bourrées E or P for the Centre musette ([CRMTL](https://crmtl.fr/ressources/jean-marc-delaunay/repertoire/126-bourrees-tradi-nouvelles-composees-par-jean-marc-delaunay-pour-alimenter-le-repertoire-de-bal/)), and his pages on modes show which scales fit both tonics of an octave-range pipe ([CRMTL, modes](https://crmtl.fr/ressources/jean-marc-delaunay/modes-musicaux/premiere-famille-de-modes-autour-du-mode-de-do-12/)).
+- **Minor tunes.** Players transpose a minor melody one degree up: on a G-drone 16-pouce, an A-minor version stresses C and E; a G-minor version uses the right-thumb hole for B♭ ([Bourdon et modalité](http://pedagogie-des-musiques-traditionnelles.fr/?p=80)). For A minor some raise the drones a whole tone with a ferrule on the drone end ([Tradzone](https://forum.tradzone.net/topic/10421-bourdon-r%C3%A9glable-dans-diff%C3%A9rentes-tonalit%C3%A9s/)).
+- **Other modes.** The chanter is chromatic, so any mode works if transposed to sit consonantly on the drones: in C the tonic is the drones' fifth, on E their third ([Tradzone](https://forum.tradzone.net/topic/1250-les-modes-possibles-en-cornemuse-16-pouces-et-ailleurs/)).
+- **The guiding rule** is resonance: each note of the chanter should ring with the drones, whether the melody rests on the drone note or a degree above. It comes from the ear, not from chord theory (Bourdon et modalité).
+
+**For the grand cornemuse model.** Plein-jeu in C is what the model tunes for now. Entremain in F needs a B♭ above F, but hole 1 gives B♮, so it needs a forked B♭; worth testing whether the model's forks can make one.
+
 ## The 1970s revival
 
 Most Centre pipes played today use a chanter bore designed in the 1970s by Bernard Blanc in France and Rémy Dubois in Belgium, not an old bore.
