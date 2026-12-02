@@ -26,18 +26,24 @@
         10.5
       ],
       [
-        635,
+        605,
         16.0
+      ],
+      [
+        635,
+        28.0
       ]
     ],
-    "_points_note": "All mm from the chanter top; reamer readings by Norm with calipers, 2026-12-02. Foot line at 635: 16.0. Middle line at 330 (305 above the foot line, from photo): 10.5. 50 mm from the reamer's point (at 103): about 4.5. 200 mm from the point (at 253): about 8.2. The point is at about 53 (582 above the foot line, from photo). Above about 83 the reamer is under 4 mm, so the bore there is the unreamed pilot, size UNKNOWN; the 2005 throat reading (about 4 at 35) is used from 35 to 83. An earlier reading at 100 mm from the point ('.5') is superseded. Straight lines between points. Bell flare inside unknown: 16 mm to the end."
+    "_points_note": "All mm from the chanter top; reamer readings by Norm with calipers, 2026-12-02. Foot line at 635: 16.0. Middle line at 330 (305 above the foot line, from photo): 10.5. 50 mm from the reamer's point (at 103): about 4.5. 200 mm from the point (at 253): about 8.2. The point is at about 53 (582 above the foot line, from photo). Above about 83 the reamer is under 4 mm, so the bore there is the unreamed pilot, size UNKNOWN; the 2005 throat reading (about 4 at 35) is used from 35 to 83. An earlier reading at 100 mm from the point ('.5') is superseded. Straight lines between points. Bell flare inside unknown: 16 mm to the end. BELL: Norm 2026-12-02: 28 mm inside at the end. Flare length NOT known: a straight flare from the reamer line (~15.5 at 605) to 28 at 635 is assumed (the 16.0 caliper point moved to 605)."
   },
   "holes": [
     {
       "name": "Th",
       "position": 139,
       "traced_diameter": 5.0,
-      "back": true
+      "back": true,
+      "copy_diameter": 3.0,
+      "_copy_note": "Norm's copy: 3 mm (2026-12-02)"
     },
     {
       "name": "1",
@@ -54,7 +60,7 @@
       "position": 232,
       "traced_diameter": 8.5,
       "copy_diameter": 5.0,
-      "_copy_note": "Norm's late-1980s copy, drilled 5 mm (2026-12-02)"
+      "_copy_note": "Norm's copy: 5 mm (2026-12-02)"
     },
     {
       "name": "4",
@@ -76,7 +82,9 @@
       "name": "7",
       "position": 405,
       "traced_diameter": 6.5,
-      "_note": "doubled, one plugged with wax: one hole modelled"
+      "_note": "doubled, one plugged with wax: one hole modelled",
+      "copy_diameter": 5.0,
+      "_copy_note": "Norm's copy: about 5 mm (2026-12-02)"
     }
   ],
   "reed_volume_start": 0.7,

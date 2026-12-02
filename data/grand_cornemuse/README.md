@@ -105,3 +105,18 @@ Current fit (hole 3 fixed at the copy's 5 mm; the rest may only shrink):
   staple. Holes in mm: Th 3.4, 1 5.7, 2 6.9, 3 5.0, 4 9.0, 5 10.4, 6 6.2,
   7 4.5.
 - **Pitch:** C sounds 270 Hz (+58 c from C4 at A440).
+
+## Thumb, hole 7 and bell from Norm's copy (2026-12-02)
+
+Norm's copy has the thumb hole at 3 mm and hole 7 at about 5 mm (the fit had asked for 3.4 and 4.5), so
+three holes are now held at the copy's sizes: Th 3, 3 5, 7 5. The bell is 28 mm inside at the end. How
+long the flare is isn't known; a straight flare from the reamer line at 605 mm to 28 mm at 635 is
+assumed.
+
+Current fit (the other five holes may only shrink):
+
+- **Scale:** C to C′ within 32 c (E −32, F −18, B −18, C′ +18, G +14, A +9, D +6). B♭ is 63 c flat.
+- **Fit values:** reed volume 0.61 cm³. Holes in mm: Th 3.0, 1 5.6, 2 6.5, 3 5.0, 4 9.0, 5 10.4,
+  6 7.5, 7 5.0. Holes 4 and 5 stay at their traced sizes.
+- **Pitch:** C sounds 280 Hz (+120 c from C4 at A440): the flare shortens the instrument. Absolute
+  pitch isn't fitted; a bigger reed lowers it.
