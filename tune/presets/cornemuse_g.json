@@ -1,0 +1,34 @@
+{
+  "_note": "Tuned by tune/cornemuse_holes.py from cornemuse_g_copy.json with the reed playing at playing_breath, to just intervals from G: diameter first, position if needed.",
+  "hole_dia": [
+    2.802,
+    3.209,
+    3.627,
+    2.547,
+    5.341,
+    5.848,
+    5.376,
+    3.3
+  ],
+  "reed_volume_cm3": 0.237,
+  "playing_breath": 0.47,
+  "reed": {
+    "reed_width_mm": 3.33,
+    "reed_opening_mm": 0.2,
+    "reed_freq_hz": 6750,
+    "_note": "The C chanter's reed (Carral's Border-chanter values) scaled with the chanter: tip width and opening x 2/3, resonance x 3/2. Without it E jumps an octave and the top notes go 200 c flat."
+  },
+  "vent_dia": [
+    6.0
+  ],
+  "hole_pos": [
+    89.5,
+    100.8,
+    122.8,
+    154.7,
+    198.7,
+    215.9,
+    247.7,
+    270.0
+  ]
+}

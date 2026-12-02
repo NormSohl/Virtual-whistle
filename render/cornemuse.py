@@ -50,6 +50,7 @@ def config(g: dict, preset: dict, staple: tuple[float, float] | None = None, **o
         cfg[f"hole{i}_pos"] = t - gc.TOP + ls
         cfg[f"hole{i}_dia"] = d
         cfg[f"hole{i}_wall"] = (g["body_od"] - gc.bore_diameter(t, g)) / 2
+    cfg.update(preset.get("reed", {}))   # per-instrument reed settings (e.g. the G chanter's smaller reed)
     cfg.update(overrides)
     return cfg
 

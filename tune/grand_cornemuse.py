@@ -15,6 +15,7 @@ Run:  PYTHONPATH=. .venv/bin/python tune/grand_cornemuse.py [--fit]
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -24,12 +25,16 @@ from scipy.optimize import least_squares
 from acoustics.tmm import Air, Bore, Hole, bore_input_impedance
 
 ROOT = Path(__file__).resolve().parent.parent
-DATA = ROOT / "data" / "grand_cornemuse"
-PRESET = ROOT / "tune" / "presets" / "grand_cornemuse.json"
+# Which cornemuse: grand_cornemuse (Norm's chanter in C, the default) or cornemuse_g (the same chanter
+# scaled a fifth up, in G). Set CORNEMUSE=cornemuse_g to work on the G pipe.
+INSTRUMENT = os.environ.get("CORNEMUSE", "grand_cornemuse")
+DATA = ROOT / "data" / INSTRUMENT
+PRESET = ROOT / "tune" / "presets" / f"{INSTRUMENT}.json"
 
 AIR = Air(temp_c=20.0)
-TOP = 35.0          # throat: the bore model starts here (mm from the chanter top)
-LENGTH = 635.0
+_G = json.loads((DATA / "geometry.json").read_text())
+TOP = float(_G.get("throat_top", 35.0))   # throat: the bore model starts here (mm from the chanter top)
+LENGTH = float(_G["length"])
 STEP = 5.0          # cylinder segment length for the cones, mm
 
 

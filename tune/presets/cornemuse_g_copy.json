@@ -1,0 +1,21 @@
+{
+  "_note": "Starting point: the C chanter's copy-as-measured preset x 2/3 (holes); reed volume 0.8 x (2/3)^3 cm3; same playing breath.",
+  "hole_dia": [
+    2.0,
+    3.3,
+    3.3,
+    4.5,
+    4.0,
+    4.5,
+    3.3,
+    3.3
+  ],
+  "reed_volume_cm3": 0.237,
+  "playing_breath": 0.47,
+  "reed": {
+    "reed_width_mm": 3.33,
+    "reed_opening_mm": 0.2,
+    "reed_freq_hz": 6750,
+    "_note": "The C chanter's reed (Carral's Border-chanter values) scaled with the chanter: tip width and opening x 2/3, resonance x 3/2. Without it E jumps an octave and the top notes go 200 c flat."
+  }
+}
