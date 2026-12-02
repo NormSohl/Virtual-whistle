@@ -193,3 +193,18 @@ B♭3):
 | +31 | −24 | +46 | −22 | +61 | −54 | −5 | −50 |
 
 The steps that are off: G→A is 283 c and A→B only 85 c.
+
+## All hole positions checked on Norm's copy (2026-12-02)
+
+Norm's top-down photos with the rule laid along the chanter. The rule's zero is at the reed end (within
+~2 mm) for holes 1–4. For the lower holes the rule was moved down, so only the spacings are read; hole 4
+ties the two together.
+
+| | 1 | 2 | 3 | 4 | 5 | 6 | 7 | vents |
+|---|---|---|---|---|---|---|---|---|
+| Copy, mm from top | ~172 | ~200 | ~228–233 | ~296–301 | +34 | +37 | +33 | +121 |
+| 2005 notes | 170 | 202 | 232 | 301 | +34 | +38 | +32 | +120 |
+
+(The lower rows are spacings from the hole before.) Everything agrees within ~3 mm, so the 2005
+positions stay. Hole 7 is doubled on the copy too, the twin on the other side plugged. The thumb hole
+wasn't in view. The sharp A is not a misplaced hole.
