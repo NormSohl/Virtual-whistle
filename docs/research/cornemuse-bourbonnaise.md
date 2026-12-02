@@ -44,6 +44,51 @@ The grande bourbonnaise is a large mouth-blown pipe of the 18th century, recogni
 
 Sand describes such a pipe in the novel: very large, with a double drone, black cherry wood studded with lead ornaments shining like fine silver, and a bag covered in blue-and-white striped cloth ([pdbzro.com](http://www.pdbzro.com/jargon/musique/cornemuse/centre/centre.html)).
 
+### How the big pipes were built
+
+The museum records add up to a consistent recipe for the grande bourbonnaise.
+
+| Feature | What the old pipes show |
+| --- | --- |
+| Chanter | 22–24 pouces (59.7–64.8 cm); a thumb hole plus 6 or 7 front holes; 2 vent holes near the bell ([Montluçon](https://basenationale.philharmoniedeparis.fr/doc/BASENATIONALE/0845952), [Lille](https://pad.philharmoniedeparis.fr/pad/doc/BASENATIONALE/0845964/cornemuse-grande-bourbonnaise-nivernais?_lg=fr-FR)) |
+| Small drone | 46–49 cm in 2 tuning joints, in the stock beside the chanter. The Met says it should reach down to the chanter's tuning holes, and flags its own pipe's as too short ([Met 501470](https://www.metmuseum.org/art/collection/search/501470)) |
+| Shoulder drone | 110–117 cm in 3 or 4 joints. Sand's hero's drone was five feet long assembled, about 1.6 m in old French feet |
+| Stock | Rectangular, or oval on the Montluçon pipe. The chanter sits to the player's left of the small drone, with the right hand below; the pinky-hole twin on the drone side is the one plugged (Met 501470) |
+| Blowpipe | 19.5–20.5 cm |
+| Bag | Leather, often dressed: red flowered silk on the Lille pipe, blue-and-white striped indienne in Sand's novel |
+| Wood | Plum, cherry, maple, fruitwoods generally |
+| Inlay | Pewter poured into cut channels: lattice, fleur-de-lys, tridents, twists; a Nivernais style is recognizable (Lille) |
+
+**A note on the pouce.** The Paris catalogue's figures (22 pouces = 59.7 cm, 24 = 64.8 cm) use the royal pouce of about 2.71 cm. Chassaing found local rulers in the Bourbonnais marked with a pouce of 2.777 cm ([Chassaing 1982 excerpt](https://excerpts.numilog.com/books/9782307462613.pdf)). Norm's 635 mm chanter is about 23½ royal pouces or 23 local ones.
+
+### Keys and pitch
+
+- Blanc measured the largest old pipes at 24 pouces, « censés jouer en si », meant to play in B ([Bernard Blanc](https://www.pipeshow.net/bernard-blanc-article-famille.htm)).
+- Galleazzi builds old-bore chanters at 24 pouces (B–E), 25 (B♭–E♭) and 26 (A–D), each with a key, and offers a pewter-inlaid model ([price list](https://cdn.sanity.io/files/vq0fgxvx/production/42d473d591d2fb0986e3beadf5e0ebb386563d13.pdf?dl=)).
+- No source gives a measured pitch for an original 18th-century chanter. The pitch standard of the time and the reed are both unknown, so a B or B♭ on modern reproductions only bounds what the old pipes played.
+
+### Makers
+
+Most 18th-century grandes bourbonnaises are anonymous. The names that survive come from the 19th century.
+
+- **Jean Sautivet** (1796–1867), maker and player in the Berry, known for pewter-inlaid stocks; subject of the 1996 Montluçon exhibition ([Montbel](https://www.ericmontbel.com/les-grandes-cornemuses-a-miroirs)). A Sautivet pipe with a later Charbonnier chanter was shown at Vichy in 2026 ([Vichy Enchères](https://vichy-encheres.com/2026/09/30/cabrette-histoire-auvergne-paris/)).
+- **Jean Déchaud** (1829–1904), turner at Commentry (Allier), whose stocks carry a painted red ring ([Met 501468](https://www.metmuseum.org/art/collection/search/501468)).
+- **The Pouget workshop** at Ardentes (Indre), making pipes from the 19th century (Vichy Enchères).
+- **« PRADILLON »**, inlaid in pewter on the Montluçon chanter, may be the name of the person who ordered it, not the maker.
+
+### Decline and return
+
+- The larger inlaid pipes were forgotten from the mid-19th century as smaller, nimbler pipes allowed more virtuosity (Met 501470).
+- In the 1970s Blanc's circle dug the « batterie mythique » of inlaid grandes bourbonnaises out of trunks, museums and private collections (Blanc).
+- Today's 23-pouce in C–F is described by the ensemble La Fraternelle as the reinvented child of Sand's grande bourbonnaise ([La Frat](https://lafrat.com/?page_id=41)); Galleazzi and others build pewter-inlaid and old-bore versions.
+- Old instruments still surface: the Musée des Cornemuses du Monde added a pewter-inlaid Berry–Bourbonnais–Nivernais pipe in 2026, described as over 300 years old and exceptionally well preserved ([Ligue auvergnate](https://www.ligue-auvergnate.com/accueil/articles/824-le-musee-des-cornemuses-du-monde-rouvre-ses-portes-2)).
+
+### In paintings and prints
+
+Jean-Luc Matte's inventory of bagpipe iconography in France lists many images of the « grande musette du Centre » incrustée d'étain, some precise enough to show a three-joint shoulder drone, a two-joint small drone, the thumb hole and a tuning hole ([inventory, N](http://jeanluc.matte.free.fr/invn.htm)). One is Camille Pabst's late-19th-century *Triboulet et la maîtresse du roi* in Nice's Musée des Beaux-Arts, with a deflated inlaid pipe on the floor.
+
+A photo of the Met's pipe (89.4.859, public domain) is on Norm's [2005 post](https://www.sohl.com/2005/06/15/a-french-grand-cornemuse-18th-c-private-collection/).
+
 ## Surviving instruments
 
 The big surviving pipes agree on the essentials: chanters of 59–65 cm (22–24 pouces), a thumb hole plus six or seven front holes, two vent holes near the bell, and a shoulder drone of 110–117 cm. Smaller inlaid pipes, like the Met's 42 cm chanter, existed alongside them.
@@ -206,7 +251,7 @@ Norm's 2005 chanter fits the old-bore pattern closely, so the model should follo
 - **The doubled hole 7.** The plugged twin matches the Met pipes. Galleazzi's open double pinky hole, giving both the sub-tonic and the leading tone, is a possible use if B♮ below C is ever wanted without a key.
 - **Tune by drone, not by equal temperament.** Pure fifths, slightly low thirds, as the sources describe. That supports the just-against-C targets already chosen.
 - **Still open: the sub-tonic B♭.** 9:8 or 7:8 has no source yet. Settle it by ear on the play page or from a pitch-tracked old-bore recording.
-- **Size check.** The chanter is about 25 pouces long (23 old pouces of 2.777 cm). Blanc measured old pipes up to 24 pouces, which were meant to play in B, and Galleazzi's modern 25-pouce plays in B♭. A tonic near C runs a little high, which could come from the bore, the reed guess, or an older pitch standard. Worth checking once the copy's real pitch is known.
+- **Size check.** The chanter is about 25 modern inches, 23½ royal pouces or 23 local pouces long. Blanc measured old pipes up to 24 pouces, which were meant to play in B, and Galleazzi's modern 25-pouce plays in B♭. A tonic near C runs a little high, which could come from the bore, the reed guess, or an older pitch standard. Worth checking once the copy's real pitch is known.
 
 ## Sources and further reading
 
