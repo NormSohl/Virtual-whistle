@@ -149,3 +149,20 @@ was chosen with the reed playing. At 0.45–0.55 of the closing pressure every n
 in cents from target, measured from D: C −178, E −43, F +38, G −21, A +92, B −36, C′ +12, D′ −40.
 Open: the all-closed C is too flat (vent holes in the bell? flare shape?), and A (hole 3, 69 mm above
 hole 4) is sharp.
+
+## Bell vent holes (2026-12-02)
+
+Norm: two vent holes on opposite sides of the bell, 6.7 mm, centreline 110 mm from the bell end (525
+from the top), always open. The model has them as one hole of the combined area (9.5 mm), since the two
+sit at the same height. They fix the low C: from 178 c flat to within ~40 c.
+
+With the reed playing, reed volume 0.65 cm³ at 0.40–0.48 of the closing pressure: no register jumps.
+Above ~0.65 cm³ (or a harder squeeze) the low C overblows to its octave. In cents from target, measured
+from C at 0.44:
+
+| D | E | F | G | A | B | C′ | D′ |
+|---|---|---|---|---|---|---|---|
+| +35 | −21 | +63 | −3 | +160 | +16 | +75 | +12 |
+
+A (hole 3 opened) is still the outlier and the least steady (50 c across the range). Open: are the 2005
+hole positions right on the copy, especially hole 3 at 232 mm?

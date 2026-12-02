@@ -41,15 +41,20 @@ def config(g: dict, preset: dict, staple: tuple[float, float] | None = None, **o
     pts = [p for p in g["bore"]["points"] if p[0] >= gc.TOP]
     prof = ([(0.0, dt)] if ls > 0 else []) + [(t - gc.TOP + ls, gc.bore_diameter(t, g)) for t, _ in pts]
     cfg = {"sample_rate": 96000, "temp_c": gc.AIR.temp_c, "reed_volume_cm3": preset["reed_volume_cm3"],
-           "prof_n": len(prof), "num_holes": len(g["holes"]), "normalize": 0}
+           "prof_n": len(prof), "num_holes": n_holes(g), "normalize": 0}
     for i, (x, d) in enumerate(prof, 1):
         cfg[f"prof{i}_x"], cfg[f"prof{i}_d"] = x, d
-    for i, (h, d) in enumerate(zip(g["holes"], preset["hole_dia"]), 1):
-        cfg[f"hole{i}_pos"] = h["position"] - gc.TOP + ls
+    places = [(h["position"], d) for h, d in zip(g["holes"], preset["hole_dia"])] + gc.vent_holes(g)
+    for i, (t, d) in enumerate(places, 1):
+        cfg[f"hole{i}_pos"] = t - gc.TOP + ls
         cfg[f"hole{i}_dia"] = d
-        cfg[f"hole{i}_wall"] = (g["body_od"] - gc.bore_diameter(h["position"], g)) / 2
+        cfg[f"hole{i}_wall"] = (g["body_od"] - gc.bore_diameter(t, g)) / 2
     cfg.update(overrides)
     return cfg
+
+
+def n_holes(g: dict) -> int:
+    return len(g["holes"]) + len(gc.vent_holes(g))
 
 
 def render(cfg: dict, rows: list[list[float]], n_holes: int) -> tuple[np.ndarray, int]:
@@ -72,7 +77,7 @@ def chart_rows(g: dict, breath: float, squeeze: float = SQUEEZE) -> list[list[fl
     """Each note: silence 0.05 s, squeeze to start, settle to `breath` by 0.25 s, hold."""
     rows, t = [], 0.0
     for row in g["chart"]:
-        o = [1.0 if c == "o" else 0.0 for c in row["pattern"]]
+        o = gc.openness(g, row["pattern"])
         start = max(squeeze, breath)
         rows += [[t] + o + [0.0], [t + 0.05] + o + [start], [t + 0.15] + o + [start],
                  [t + 0.25] + o + [breath], [t + HOLD - 0.001] + o + [breath]]
@@ -93,13 +98,13 @@ def measure(x: np.ndarray, sr: int, count: int) -> list[float]:
 
 
 def pitches(g: dict, preset: dict, breath: float, staple=None, **overrides) -> list[float]:
-    x, sr = render(config(g, preset, staple, output=1, **overrides), chart_rows(g, breath), len(g["holes"]))
+    x, sr = render(config(g, preset, staple, output=1, **overrides), chart_rows(g, breath), n_holes(g))
     return measure(x, sr, len(g["chart"]))
 
 
 def main() -> None:
     g, preset = gc.load_geometry(), load_preset()
-    breath = float(sys.argv[1]) if len(sys.argv) > 1 else 0.5
+    breath = float(sys.argv[1]) if len(sys.argv) > 1 else preset.get("playing_breath", 0.44)
     tmm = dict(gc.predict(g, preset["hole_dia"], preset["reed_volume_cm3"]))
     got = pitches(g, preset, breath)
     print(f"# breath {breath} of the closing pressure; impedance model vs real-time model")

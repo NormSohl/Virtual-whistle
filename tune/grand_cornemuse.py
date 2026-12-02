@@ -50,10 +50,21 @@ def make_bore(g: dict) -> Bore:
     return Bore(length=(LENGTH - TOP) / 1000.0, sections=sections)
 
 
+def vent_holes(g: dict) -> list[tuple[float, float]]:
+    """Always-open vent holes as (position mm, diameter mm); a pair at one height is one hole of the
+    combined area."""
+    return [(v["position"], v["diameter"] * v.get("count", 1) ** 0.5) for v in g.get("vents", [])]
+
+
+def openness(g: dict, pattern: str) -> list[float]:
+    """Finger holes from the chart pattern (x closed, o open), then the vents, always open."""
+    return [1.0 if c == "o" else 0.0 for c in pattern] + [1.0] * len(vent_holes(g))
+
+
 def make_holes(g: dict, diameters: list[float]) -> list[Hole]:
     holes = []
-    for h, d in zip(g["holes"], diameters):
-        t = h["position"]
+    places = [(h["position"], d) for h, d in zip(g["holes"], diameters)] + vent_holes(g)
+    for t, d in places:
         wall = (g["body_od"] - bore_diameter(t, g)) / 2.0
         holes.append(Hole(position=(t - TOP) / 1000.0, radius=d / 2000.0, chimney=wall / 1000.0))
     return holes
@@ -88,7 +99,7 @@ def predict(g: dict, diameters: list[float], volume_cm3: float) -> list[tuple[st
     holes = make_holes(g, diameters)
     out = []
     for row in g["chart"]:
-        op = [1.0 if c == "o" else 0.0 for c in row["pattern"]]
+        op = openness(g, row["pattern"])
         out.append((row["note"], sounding(bore, holes, op, volume_cm3)))
     return out
 
@@ -140,6 +151,8 @@ def main() -> None:
     traced = [h["traced_diameter"] for h in g["holes"]]
     report(g, traced, g["reed_volume_start"], "Traced holes, starting reed volume")
     if "--fit" in sys.argv:
+        # Note: the first-peak fit does not predict the reed's pitch (docs/results/2026-12-02-cornemuse-chanter-step2.md);
+        # the preset's reed volume is now chosen with render/cornemuse.py. This overwrites it.
         d, v = fit(g)
         report(g, d, v, "Fitted")
         PRESET.write_text(json.dumps({"_note": "written by tune/grand_cornemuse.py --fit (impedance model, 20 C)",

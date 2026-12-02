@@ -147,5 +147,13 @@
     }
   ],
   "_chart_note": "Norm 2026-12-02: G = thumb + 3 left-hand fingers (xxxxoooo), so all closed = C (the earlier B-flat-subtonic chart was one step off). Holes Th,1..7; x closed, o open.",
-  "_holes_note": "traced_diameter = 2005 tracing of the original as it is now; Norm: holes almost certainly enlarged by later users, so as-made sizes were smaller. copy_diameter = Norm's late-1980s copy."
+  "_holes_note": "traced_diameter = 2005 tracing of the original as it is now; Norm: holes almost certainly enlarged by later users, so as-made sizes were smaller. copy_diameter = Norm's late-1980s copy.",
+  "vents": [
+    {
+      "position": 525.0,
+      "diameter": 6.7,
+      "count": 2,
+      "_note": "Norm 2026-12-02: two vent holes on opposite sides, 6.7 mm, centreline 110 mm from the bell end; always open. Modelled as one hole of the combined area (9.5 mm)."
+    }
+  ]
 }

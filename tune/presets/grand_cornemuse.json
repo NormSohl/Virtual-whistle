@@ -1,5 +1,15 @@
 {
-  "_note": "Holes = Norm's copy (2026-12-02). Reed volume 0.7 cm3 chosen with the reed playing (render/cornemuse.py, breath 0.45-0.55: every note within 20 c), not by tune/grand_cornemuse.py --fit, whose first-peak fit does not match the reed's pitch (results 2026-12-02 step 2).",
-  "hole_dia": [3.0, 5.0, 5.0, 6.7, 6.0, 6.8, 5.0, 5.0],
-  "reed_volume_cm3": 0.7
+  "_note": "Holes = Norm's copy, plus the two bell vents (geometry.json 'vents'). Reed volume 0.65 cm3 and playing breath 0.44 of the closing pressure chosen with the reed playing (render/cornemuse.py): no register jumps at 0.40-0.48; above ~0.65 cm3 the low C overblows. tune/grand_cornemuse.py --fit (first-peak fit) does not predict the reed's pitch and would overwrite this file.",
+  "hole_dia": [
+    3.0,
+    5.0,
+    5.0,
+    6.7,
+    6.0,
+    6.8,
+    5.0,
+    5.0
+  ],
+  "reed_volume_cm3": 0.65,
+  "playing_breath": 0.44
 }
