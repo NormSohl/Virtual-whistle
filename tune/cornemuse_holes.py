@@ -121,11 +121,13 @@ def main() -> None:
     pre = json.loads(START.read_text())
     pre.setdefault("vent_dia", [v["diameter"] for v in g.get("vents", [])])
     pre.setdefault("hole_pos", [h["position"] for h in g["holes"]])
-    order = [r for r in g["chart"] if r["note"] != g["tonic"]]
+    order = [r for r in g["chart"] if r["note"] != g["tonic"] and not r.get("fork")]   # forks are reported, not tuned
     for p in (1, 2):
         print(f"pass {p}")
         for row in order:
             print(tune_note(g, pre, row), flush=True)
+    for row in (r for r in g["chart"] if r.get("fork")):
+        print(f"  {row['note']:3s} fork {row['pattern']}  {note_error(g, pre, row):+5.1f} c (not tuned)")
     pre["_note"] = (f"Tuned by tune/cornemuse_holes.py from {START.name} with the reed playing at playing_breath, "
                     f"to just intervals from {g['tonic']}: diameter first, position if needed.")
     OUT.write_text(json.dumps(pre, indent=2) + "\n")
