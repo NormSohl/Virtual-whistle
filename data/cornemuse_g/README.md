@@ -1,16 +1,10 @@
-# Cornemuse in G (speculative)
+# Cornemuse in modern G
 
-Norm's grand cornemuse chanter (`data/grand_cornemuse/`, in C) scaled a fifth up: every length and
-diameter × 2/3, so the chanter is 423 mm. That is close to the Met's pewter-inlaid cornemuse 89.4.859,
-whose chanter is 420 mm, so pipes of this size existed alongside the big ones.
+The modern-C cornemuse (`data/cornemuse_c/`) scaled a fifth up (every length and diameter × 2/3, the reed
+too), then refitted the same way (`tune/cornemuse_g_design.py`): the stretch below the socket sets the tonic
+(hole 7 open) to G4 at A440, the vents' height the F sub-tonic, then the holes to just intervals from G, the
+three-finger fork `xoxxoooo` (F′) to 16:9 via hole 1's size, and hole 7 for the exact tonic. The thumb hole
+sits 8 mm above hole 1 (the model needs ~7.3 mm between holes at 96 kHz).
 
-- **Bore, holes, vents:** the C chanter's (reamer bore, 2005 hole positions, copy hole sizes) × 2/3.
-- **Chart:** the C chart a fifth up. All closed = F sub-tonic, G = hole 7 open (plein-jeu against G
-  drones), one hole at a time, thumb = G′. Targets: just intervals from G.
-- **Reed:** the C chanter's reed scaled with it (tip width and opening × 2/3, resonance × 3/2),
-  reed volume 0.8 × (2/3)³ = 0.237 cm³. With the C chanter's reed unchanged, E jumps down an octave
-  and the top notes play about 200 c flat.
-- **Tools:** the same as the C chanter, with `CORNEMUSE=cornemuse_g` set, e.g.
-  `CORNEMUSE=cornemuse_g PYTHONPATH=. .venv/bin/python tune/cornemuse_holes.py`.
-
-Results: `docs/results/2026-12-02-cornemuse-g.md`.
+It replaces the first G pipe (the reconstruction × 2/3), whose results are in
+`docs/results/2026-12-02-cornemuse-g.md`. Results: `docs/results/2026-12-02-cornemuse-c.md`, "G pipe".

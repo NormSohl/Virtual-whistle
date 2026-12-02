@@ -1,34 +1,38 @@
 {
-  "_note": "Tuned by tune/cornemuse_holes.py from cornemuse_g_copy.json with the reed playing at playing_breath, to just intervals from G: diameter first, position if needed.",
   "hole_dia": [
-    2.802,
-    3.209,
-    3.627,
-    2.547,
-    5.341,
-    5.848,
-    5.376,
-    3.3
+    1.897,
+    2.388,
+    3.587,
+    4.111,
+    4.992,
+    4.569,
+    5.105,
+    3.952
+  ],
+  "hole_pos": [
+    88.2,
+    99.0,
+    122.7,
+    148.9,
+    198.76,
+    215.87,
+    248.89,
+    281.89
+  ],
+  "vent_dia": [
+    3.947
   ],
   "reed_volume_cm3": 0.237,
   "playing_breath": 0.47,
-  "reed": {
-    "reed_width_mm": 3.33,
-    "reed_opening_mm": 0.2,
-    "reed_freq_hz": 6750,
-    "_note": "The C chanter's reed (Carral's Border-chanter values) scaled with the chanter: tip width and opening x 2/3, resonance x 3/2. Without it E jumps an octave and the top notes go 200 c flat."
-  },
-  "vent_dia": [
-    6.0
+  "fixed_dia": [
+    1
   ],
-  "hole_pos": [
-    89.5,
-    100.8,
-    122.8,
-    154.7,
-    198.7,
-    215.9,
-    247.7,
-    270.0
-  ]
+  "reed": {
+    "reed_width_mm": 3.333,
+    "reed_opening_mm": 0.2,
+    "reed_freq_hz": 6750.0,
+    "staple_area_mm2": 5.585,
+    "_note": "The C pipe's reed x 2/3 (width, opening), resonance x 3/2; staple opening = throat."
+  },
+  "_note": "Cornemuse in modern G, fitted: tonic G4 at A440 (hole 7), just intervals from G, fork xoxxoooo at 16:9 via hole 1's size (fixed_dia)."
 }

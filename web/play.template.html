@@ -203,7 +203,7 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
         <div class="hint">Press and hold to blow.<br>Higher on the pad is harder.</div>
         <div class="level" id="level"></div>
       </div>
-      <p class="note reed-only"><span>Green band: where the reed sounds (it starts at about a third of its closing pressure). Brass band: where the pitch is steadiest; softer goes sharp on the low notes, harder goes sharp on the high ones, as on a real duduk without lip correction. Thumb: half off opens the back hole, all the way off also opens the top front hole. Bell: covered closes the lower back hole. <b>Duduk (A), extended</b> has no bell hole: 7 fingers and the thumb, with forked fingerings for A#3, C4, D#4, F4 and G4 (see the note keys); below G#3, half-hole R4 (F3 a crack, F#3 a little, G3 about a third) or bend down with the lip.</span></p>
+      <p class="note reed-only"><span>Green band: where the reed sounds (it starts at about a third of its closing pressure). Brass band: where the pitch is steadiest; softer goes sharp on the low notes, harder goes sharp on the high ones, as on a real duduk without lip correction. Thumb: half off opens the back hole, all the way off also opens the top front hole. Bell: covered closes the lower back hole. <b>Duduk (A), extended</b> has no bell hole: 7 fingers and the thumb, with forked fingerings for A#3, C4, D#4, F4 and G4 (see the note keys); below G#3, half-hole R4 (F3 a crack, F#3 a little, G3 about a third) or bend down with the lip. <b>Cornemuse (C)</b>: a bagpipe chanter (no lip; the pad is bag pressure, steadiest in the brass band). All 7 fingers down = B♭3, lift R4 for the tonic C4, then one finger at a time up to B4; thumb off = C5. B♭4 is the fork thumb + L2 + L3. <b>Cornemuse (G)</b> is the same chanter a fifth up: F4, tonic G4 … G5, fork F5.</span></p>
       <p class="note whistle-only">Green band: this fingering's first register. Brass band: its second register. Bands come from the model's own register map, so blowing into the brass band overblows the octave, as on the real whistle.</p>
     </section>
   </div>
@@ -384,19 +384,25 @@ function pattern() {
 // open finger hole barely moves the pitch, so it shares the six-hole entry.
 function chartKey(p) { return p === 'xxxxxxx' ? p : p.slice(0, 6); }
 
+// A reed instrument's breath map: page breath <-> pressure as a fraction of the reed's closing pressure, the
+// closing pressure (kPa) and the pad's bands. The duduk's is the default; an instrument may bring its own.
+const DUDUK_BREATH = { model: vwDudukBreath, page: vwDudukPageBreath, kPa: 4.5,
+  // Mouth pressure as a fraction of the reed's closing pressure (4500 Pa): sounds from 0.31, steadiest
+  // pitch 0.44-0.60 (docs/results/2026-12-01-duduk-holes.md).
+  bands: [[0.31, 1.0, 'sounds'], [0.44, 0.60, 'steadiest pitch']] };
+const reedBreath = () => VW_INSTRUMENTS[inst].breathMap || DUDUK_BREATH;
 function drawBands() {
   pad.querySelectorAll('.band, .lbl').forEach((e) => e.remove());
   if (isReed()) {
-    // Mouth pressure as a fraction of the reed's closing pressure (4500 Pa): sounds from 0.31, steadiest
-    // pitch 0.44-0.60 (docs/results/2026-12-01-duduk-holes.md). Labels in the model's mouth pressure.
-    [[0.31, 1.0, 'sounds'], [0.44, 0.60, 'steadiest pitch']].forEach(([lo, hi, txt], k) => {
-      const top = (1 - Math.min(vwDudukPageBreath(hi), MAX_BREATH) / MAX_BREATH) * 100, bottom = (1 - vwDudukPageBreath(lo) / MAX_BREATH) * 100;
+    const bm = reedBreath();   // labels in the model's mouth/bag pressure
+    bm.bands.forEach(([lo, hi, txt], k) => {
+      const top = (1 - Math.min(bm.page(hi), MAX_BREATH) / MAX_BREATH) * 100, bottom = (1 - bm.page(lo) / MAX_BREATH) * 100;
       const d = document.createElement('div');
       d.className = 'band r' + (k + 1); d.style.top = top + '%'; d.style.height = (bottom - top) + '%';
       pad.insertBefore(d, pad.firstChild);
       const l = document.createElement('div');
       l.className = 'lbl'; l.style.top = 'calc(' + top + '% + 4px)';
-      l.textContent = txt + '  ' + (lo * 4.5).toFixed(1) + '-' + (hi * 4.5).toFixed(1) + ' kPa in the reed';
+      l.textContent = txt + '  ' + (lo * bm.kPa).toFixed(1) + '-' + (hi * bm.kPa).toFixed(1) + ' kPa in the reed';
       pad.insertBefore(l, pad.firstChild);
     });
     return;
@@ -447,7 +453,7 @@ function update() {
 
 function showBreath() {
   document.getElementById('breathOut').textContent = Math.round(breath * 1500) + ' Pa' +
-    (isReed() ? ' (reed ' + (vwDudukBreath(breath) * 4.5).toFixed(2) + ' kPa)' : '');
+    (isReed() ? ' (reed ' + (reedBreath().model(breath) * reedBreath().kPa).toFixed(2) + ' kPa)' : '');
 }
 function setBreath(b) {
   breath = Math.max(0, Math.min(MAX_BREATH, b));

@@ -48,3 +48,26 @@ C = 261.5 Hz (−0.8 c from C4 at A440). Cents from just (B♭′ = the fork, fr
 Every note within 3 c of just at the playing breath, the fork included. Over 0.44–0.50 the top notes move
 most (A 17 c, B 19 c, fork 14 c). The B♭ sub-tonic jumps an octave at 0.40 (bag pressure too low); fine
 from 0.44 up.
+
+## G pipe (modern G, `tune/cornemuse_g_design.py`)
+
+The modern-C pipe × 2/3 (reed scaled too), then refitted: stretch 0.9945 (length 442.6 mm), vents at
+336.3 mm, hole 1 2.39 mm (fork), hole 7 3.95 mm. G = 391.6 Hz (−1.6 c from G4). Cents from just (F′ = fork,
+from 16:9):
+
+| breath | F | G | A | B | C | D | E | F′ | F♯ | G′ |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 0.40 | +1 | 0 | −5 | −2 | −48 | +5 | +20 | +24 | +5 | +15 |
+| 0.44 | +1 | 0 | −4 | −1 | +5 | +3 | +10 | +10 | +2 | +7 |
+| 0.47 | +2 | 0 | −2 | 0 | +1 | −2 | −2 | −3 | 0 | −2 |
+| 0.50 | +2 | 0 | −1 | 0 | −6 | −7 | −11 | −2 | +1 | −4 |
+| 0.55 | +3 | 0 | −1 | −2 | −23 | −13 | −16 | +12 | +3 | +4 |
+
+Every note within 3 c at the playing breath; C moves most at the edges of the pressure range.
+
+## On the play page
+
+`web/chanter-model.js` ports `dsp/chanter.hpp` to JavaScript; `tests/test_cornemuse_js.py` checks it plays
+the C pipe's chart within 2 c of the C++ engine. The page's pad is bag pressure: the first 4 % ramps to 0.42
+of the closing pressure, the rest spreads 0.42–0.56 (from silence it starts and plays C4 within 1.2 c at soft,
+middle and hard settings). Thumb half off opens the thumb hole; the bell isn't played; no lip.

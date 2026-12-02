@@ -1,21 +1,37 @@
 {
-  "_note": "Starting point: the C chanter's copy-as-measured preset x 2/3 (holes); reed volume 0.8 x (2/3)^3 cm3; same playing breath.",
   "hole_dia": [
-    2.0,
-    3.3,
-    3.3,
-    4.5,
-    4.0,
-    4.5,
-    3.3,
-    3.3
+    1.72,
+    2.012,
+    2.899,
+    3.122,
+    3.103,
+    3.615,
+    4.124,
+    3.329
+  ],
+  "hole_pos": [
+    87.2,
+    95.2,
+    123.8,
+    151.467,
+    199.733,
+    216.933,
+    250.133,
+    283.32
+  ],
+  "vent_dia": [
+    2.913
   ],
   "reed_volume_cm3": 0.237,
   "playing_breath": 0.47,
+  "fixed_dia": [
+    1
+  ],
   "reed": {
-    "reed_width_mm": 3.33,
+    "reed_width_mm": 3.333,
     "reed_opening_mm": 0.2,
-    "reed_freq_hz": 6750,
-    "_note": "The C chanter's reed (Carral's Border-chanter values) scaled with the chanter: tip width and opening x 2/3, resonance x 3/2. Without it E jumps an octave and the top notes go 200 c flat."
+    "reed_freq_hz": 6750.0,
+    "staple_area_mm2": 5.585,
+    "_note": "The C pipe's reed x 2/3 (width, opening), resonance x 3/2; staple opening = throat."
   }
 }

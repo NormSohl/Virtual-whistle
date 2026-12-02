@@ -1,95 +1,98 @@
 {
-  "_note": "Cornemuse in G: Norm's grand cornemuse chanter (data/grand_cornemuse, in C) scaled a fifth up, every length and diameter x 2/3 (2026-12-02, Norm's choice). Close to the Met's pewter-inlaid cornemuse 89.4.859, whose chanter is 420 mm (this one 423). Speculative, like the C chanter.",
-  "length": 423.3,
-  "throat_top": 23.3,
-  "body_od": 18.7,
+  "_note": "Cornemuse in modern G (tune/cornemuse_g_design.py): the modern-C cornemuse (data/cornemuse_c) x 2/3, then stretched below the socket so hole 7 open plays G4 at A440, and refitted. Stretch x0.9945.",
+  "length": 442.61,
+  "body_od": 18.667,
   "bore": {
-    "throat_diameter": 2.7,
+    "throat_diameter": 2.667,
     "points": [
       [
-        23.3,
-        2.7
+        23.33,
+        2.667
       ],
       [
-        55.3,
-        2.7
-      ],
-      [
-        68.7,
+        70.85,
         3.0
       ],
       [
-        168.7,
-        5.5
+        175.67,
+        5.467
       ],
       [
-        220.0,
+        229.48,
         7.0
       ],
       [
-        383.3,
+        400.69,
         10.0
       ],
       [
-        423.3,
-        18.7
+        442.61,
+        18.667
       ]
-    ],
-    "_points_note": "The C chanter's reamer bore, every point x 2/3."
+    ]
   },
   "holes": [
     {
       "name": "Th",
-      "position": 92.7,
+      "position": 96.413,
+      "traced_diameter": 3.333,
+      "back": true,
       "copy_diameter": 2.0,
-      "back": true
+      "_copy_note": "Norm's copy, measured 2026-12-02"
     },
     {
       "name": "1",
-      "position": 113.3,
-      "copy_diameter": 3.3
+      "position": 118.193,
+      "traced_diameter": 4.0,
+      "copy_diameter": 3.333,
+      "_copy_note": "Norm's copy, measured 2026-12-02"
     },
     {
       "name": "2",
-      "position": 134.7,
-      "copy_diameter": 3.3
+      "position": 140.68,
+      "traced_diameter": 4.667,
+      "copy_diameter": 3.333,
+      "_copy_note": "Norm's copy, measured 2026-12-02"
     },
     {
       "name": "3",
-      "position": 154.7,
-      "copy_diameter": 4.5
+      "position": 161.76,
+      "traced_diameter": 5.667,
+      "copy_diameter": 4.467,
+      "_copy_note": "Norm's copy, measured 2026-12-02 (6.7 confirmed; earlier answers 5 and 6.8)"
     },
     {
       "name": "4",
-      "position": 200.7,
-      "copy_diameter": 4.0
+      "position": 210.24,
+      "traced_diameter": 6.0,
+      "copy_diameter": 4.0,
+      "_copy_note": "Norm's copy, measured 2026-12-02"
     },
     {
       "name": "5",
-      "position": 223.3,
-      "copy_diameter": 4.5
+      "position": 234.133,
+      "traced_diameter": 6.933,
+      "_note": "oval 9 x 12, equal-area circle",
+      "copy_diameter": 4.533,
+      "_copy_note": "Norm's copy, measured 2026-12-02"
     },
     {
       "name": "6",
-      "position": 248.7,
-      "copy_diameter": 3.3
+      "position": 260.833,
+      "traced_diameter": 5.667,
+      "copy_diameter": 3.333,
+      "_copy_note": "Norm's copy, measured 2026-12-02"
     },
     {
       "name": "7",
-      "position": 270.0,
-      "copy_diameter": 3.3
+      "position": 283.32,
+      "traced_diameter": 4.333,
+      "_note": "doubled, one plugged with wax: one hole modelled",
+      "copy_diameter": 3.333,
+      "_copy_note": "Norm's copy, measured 2026-12-02"
     }
   ],
-  "_holes_note": "Positions and copy_diameter: Norm's copy of the C chanter (2005 positions, copy hole sizes) x 2/3.",
-  "vents": [
-    {
-      "position": 350.0,
-      "diameter": 4.5,
-      "count": 2,
-      "_note": "The C chanter's two bell vents x 2/3, always open."
-    }
-  ],
-  "reed_volume_start": 0.237,
+  "reed_volume_start": 0.7,
   "tonic": "G",
   "chart": [
     {
@@ -136,11 +139,11 @@
     },
     {
       "note": "F'",
-      "pattern": "xoxxxxox",
+      "pattern": "xoxxoooo",
       "semitones": 10,
-      "just_cents": 1018,
+      "just_cents": 996,
       "fork": true,
-      "_note": "Forked F natural above C (minor seventh, 9:5 from the tonic), Norm 2026-12-02. Not tuned: tune/cornemuse_holes.py skips fork rows and only reports them. Fork survey: docs/results/2026-12-02-cornemuse-g.md."
+      "_note": "Forked F above C (thumb, holes 2 and 3 down), 16:9 from G: as the C pipe's B-flat fork."
     },
     {
       "note": "F#",
@@ -155,13 +158,22 @@
       "just_cents": 1200
     }
   ],
-  "_chart_note": "The C chanter's chart a fifth up: F sub-tonic all closed, G = hole 7 open (plein-jeu, G drones), one hole at a time, thumb = G'. Targets: just intervals from G (just_cents).",
+  "_chart_note": "The C pipe's chart a fifth up: F sub-tonic all closed, G = hole 7 open (tonic G4 at A440), one hole at a time, thumb = G'; fork xoxxoooo = F'. Targets just from G.",
+  "vents": [
+    {
+      "position": 336.29,
+      "diameter": 4.467,
+      "count": 2,
+      "_note": "Norm 2026-12-02: two vent holes on opposite sides, 6.7 mm, centreline 110 mm from the bell end; always open. Modelled as one hole of the combined area (9.5 mm)."
+    }
+  ],
   "tuning_limits": {
-    "dmin": 2.0,
+    "dmin": 1.7,
     "dcap": 6.0,
-    "gap": 7.0,
-    "first_hole_min": 50.0,
-    "last_hole_max": 400.0,
-    "_note": "tune/cornemuse_holes.py limits, the C chanter's x 2/3 (dcap 9 -> 6, gap 10 -> 7)."
-  }
+    "gap": 8.0,
+    "first_hole_min": 50.3,
+    "last_hole_max": 323.3,
+    "_note": "tune/cornemuse_holes.py limits, the C pipe's x 2/3."
+  },
+  "throat_top": 23.333
 }
