@@ -1,6 +1,6 @@
 # virtual-whistle
 
-Phase 1 of the "Virtual Renaissance recorder (WARBL physical model)" project, tracked in Norm's Claude Hub (Notion).
+Phase 1 of the "Virtual Woodwinds" project (Hub row renamed 2026-12-02 from "Virtual Renaissance recorder (WARBL physical model)"), tracked in Norm's Claude Hub (Notion).
 This file is the source of truth for project context; the hub row tracks status only.
 
 ## Goal
