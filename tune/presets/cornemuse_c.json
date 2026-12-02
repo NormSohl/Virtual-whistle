@@ -1,0 +1,35 @@
+{
+  "hole_dia": [
+    2.58,
+    3.018,
+    4.349,
+    4.683,
+    4.654,
+    5.422,
+    6.186,
+    4.994
+  ],
+  "reed_volume_cm3": 0.8,
+  "playing_breath": 0.47,
+  "vent_dia": [
+    4.369
+  ],
+  "reed": {
+    "staple_area_mm2": 12.566,
+    "_note": "staple opening = the throat at the socket (Norm)"
+  },
+  "_note": "Cornemuse in modern C, fitted (Norm 2026-12-02): tonic C4 at A440 (hole 7), just intervals from C, B-flat fork xoxxoooo at 16:9 via a small hole 1 (size held, fixed_dia) with the thumb hole moved up to 125 mm.",
+  "hole_pos": [
+    132.8,
+    142.8,
+    185.7,
+    227.2,
+    299.6,
+    325.4,
+    375.2,
+    424.98
+  ],
+  "fixed_dia": [
+    1
+  ]
+}

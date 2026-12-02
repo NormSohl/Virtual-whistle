@@ -90,13 +90,14 @@ def tune_note(g, pre, row) -> str:
 
     e0 = note_error(g, pre, row)
     x0 = math.log(min(arr[i], hi))
-    if abs(e0) >= TOL:
+    fixed = kind == "hole" and i in pre.get("fixed_dia", [])   # size held (e.g. for a fork); position only
+    if abs(e0) >= TOL and not fixed:
         x1 = x0 + (0.06 if e0 < 0 else -0.06)
         x, e = secant(by_d, x0, e0, x1, math.log(DMIN), math.log(hi), 0.25)
         arr[i] = round(math.exp(x), 3)
         e0 = e
     moved = ""
-    stuck = (e0 < -TOL and arr[i] >= hi - 0.01) or (e0 > TOL and arr[i] <= DMIN + 0.01)
+    stuck = (e0 < -TOL and arr[i] >= hi - 0.01) or (e0 > TOL and arr[i] <= DMIN + 0.01) or (fixed and abs(e0) >= TOL)
     if kind == "hole" and stuck:
         pos = pre["hole_pos"]
         lo_p = (pos[i - 1] + GAP) if i > 0 else _LIM.get("first_hole_min", gc.TOP + 40)
