@@ -71,3 +71,24 @@ Every note within 3 c at the playing breath; C moves most at the edges of the pr
 the C pipe's chart within 2 c of the C++ engine. The page's pad is bag pressure: the first 4 % ramps to 0.42
 of the closing pressure, the rest spreads 0.42–0.56 (from silence it starts and plays C4 within 1.2 c at soft,
 middle and hard settings). Thumb half off opens the thumb hole; the bell isn't played; no lip.
+
+## Equal-tempered versions (`tune/cornemuse_fit.py`)
+
+Each pipe also comes in equal temperament, for playing with fixed-pitch instruments (in the spirit of
+Blanc's 1970s bore). Same body, throat, reed and fingering; only the hole sizes and positions differ.
+Fitted with `CORNEMUSE_TEMPERAMENT=equal` (targets 100 c per semitone instead of the chart's just
+intervals): hole tuner, then hole 1 for the fork and hole 7 for the tonic, three rounds. Presets:
+`tune/presets/cornemuse_c_equal.json`, `cornemuse_g_equal.json`.
+
+Error in cents against each pipe's own target (A440 tonic), breath 0.47, C++ model:
+
+| Pipe | low | tonic | 2 | 3 | 4 | 5 | 6 | fork | 7 | octave |
+|---|---|---|---|---|---|---|---|---|---|---|
+| C, just | B♭ 0 | C −1 | D −3 | E −2 | F −3 | G +2 | A −2 | B♭′ −2 | B 0 | C′ −3 |
+| C, equal | B♭ −1 | C 0 | D 0 | E −3 | F +1 | G +1 | A +1 | B♭′ 0 | B −8 | C′ +1 |
+| G, just | F 0 | G −2 | A −4 | B −2 | C 0 | D −4 | E −3 | F′ −5 | F♯ −1 | G′ −3 |
+| G, equal | F −2 | G 0 | A +2 | B −2 | C 0 | D −1 | E −2 | F′ 0 | F♯ 0 | G′ 0 |
+
+The C equal pipe's B is 8 c flat: hole 1 can't grow or move up further without coming within 8 mm of the
+thumb hole, the closest the model allows at 96 kHz. All four are on the play page and match the C++
+model within 2 c (`tests/test_cornemuse_js.py`).

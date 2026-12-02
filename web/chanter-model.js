@@ -170,8 +170,12 @@ const VW_DOUBLE_REED_DEFAULT = { opening: 0.0003, stiffness: 55.0e6, freqHz: 450
 // ---------------------------------------------------------------- instrument data (tune/export_cornemuse_js.py)
 // VW_CORNEMUSE_C: data/cornemuse_c/ + tune/presets/cornemuse_c.json
 const VW_CORNEMUSE_C = {"profX": [0.0, 71.67, 229.77, 310.93, 569.16, 632.4], "profD": [4.0, 4.5, 8.2, 10.5, 15.0, 28.0], "reedVolume": 0.8, "maxStep": 15, "tempC": 20.0, "holePos": [97.8, 107.8, 150.7, 192.2, 264.6, 290.4, 340.2, 389.98, 474.72], "holeDia": [2.58, 3.018, 4.349, 4.683, 4.654, 5.422, 6.186, 4.994, 6.178699], "holeWall": [11.444241, 11.327226, 10.825234, 10.339624, 9.406475, 9.040901, 8.494966, 8.061224, 7.322871], "fingerHoles": 8, "reed": {"opening": 0.0003, "width": 0.005, "stapleArea": 1.2566e-05}, "chart": [["Bb3", "x1111111"], ["C4", "x1111110"], ["D4", "x1111100"], ["E4", "x1111000"], ["F4", "x1110000"], ["G4", "x1100000"], ["A4", "x1000000"], ["Bb4", "x0110000"], ["B4", "x0000000"], ["C5", "o0000000"]], "rawPeak": 3434.692383};
+// VW_CORNEMUSE_C_EQUAL: data/cornemuse_c/ + tune/presets/cornemuse_c_equal.json
+const VW_CORNEMUSE_C_EQUAL = {"profX": [0.0, 71.67, 229.77, 310.93, 569.16, 632.4], "profD": [4.0, 4.5, 8.2, 10.5, 15.0, 28.0], "reedVolume": 0.8, "maxStep": 15, "tempC": 20.0, "holePos": [99.1, 109.1, 150.7, 192.2, 264.6, 290.4, 340.2, 389.98, 474.72], "holeDia": [2.5, 3.057, 5.106, 4.536, 4.942, 6.225, 6.377, 5.009, 6.560537], "holeWall": [11.429029, 11.312015, 10.825234, 10.339624, 9.406475, 9.040901, 8.494966, 8.061224, 7.322871], "fingerHoles": 8, "reed": {"opening": 0.0003, "width": 0.005, "stapleArea": 1.2566e-05}, "chart": [["Bb3", "x1111111"], ["C4", "x1111110"], ["D4", "x1111100"], ["E4", "x1111000"], ["F4", "x1110000"], ["G4", "x1100000"], ["A4", "x1000000"], ["Bb4", "x0110000"], ["B4", "x0000000"], ["C5", "o0000000"]], "rawPeak": 3529.147949};
 // VW_CORNEMUSE_G: data/cornemuse_g/ + tune/presets/cornemuse_g.json
 const VW_CORNEMUSE_G = {"profX": [47.517, 152.337, 206.147, 377.357, 419.277], "profD": [3.0, 5.467, 7.0, 10.0, 18.667], "reedVolume": 0.237, "maxStep": 15, "tempC": 20.0, "holePos": [64.867, 75.667, 99.367, 125.567, 175.427, 192.537, 225.557, 258.557, 312.957], "holeDia": [1.897, 2.388, 3.587, 4.111, 4.992, 4.569, 5.105, 3.952, 5.581901], "holeWall": [7.629329, 7.502237, 7.22334, 6.915024, 6.271093, 6.027369, 5.663446, 5.374327, 4.897719], "fingerHoles": 8, "reed": {"opening": 0.0002, "width": 0.0033330000000000005, "stapleArea": 5.585e-06, "freqHz": 6750.0}, "chart": [["F4", "x1111111"], ["G4", "x1111110"], ["A4", "x1111100"], ["B4", "x1111000"], ["C5", "x1110000"], ["D5", "x1100000"], ["E5", "x1000000"], ["F5", "x0110000"], ["F#5", "x0000000"], ["G5", "o0000000"]], "rawPeak": 1546.117188};
+// VW_CORNEMUSE_G_EQUAL: data/cornemuse_g/ + tune/presets/cornemuse_g_equal.json
+const VW_CORNEMUSE_G_EQUAL = {"profX": [47.517, 152.337, 206.147, 377.357, 419.277], "profD": [3.0, 5.467, 7.0, 10.0, 18.667], "reedVolume": 0.237, "maxStep": 15, "tempC": 20.0, "holePos": [64.867, 74.967, 96.867, 125.567, 174.267, 192.537, 225.557, 258.557, 312.957], "holeDia": [1.844, 2.401, 3.467, 4.111, 5.11, 5.146, 5.27, 4.103, 5.926969], "holeWall": [7.629329, 7.510474, 7.252759, 6.915024, 6.287617, 6.027369, 5.663446, 5.374327, 4.897719], "fingerHoles": 8, "reed": {"opening": 0.0002, "width": 0.0033330000000000005, "stapleArea": 5.585e-06, "freqHz": 6750.0}, "chart": [["F4", "x1111111"], ["G4", "x1111110"], ["A4", "x1111100"], ["B4", "x1111000"], ["C5", "x1110000"], ["D5", "x1100000"], ["E5", "x1000000"], ["F5", "x0110000"], ["F#5", "x0000000"], ["G5", "o0000000"]], "rawPeak": 1436.093384};
 // ---------------------------------------------------------------- end of generated data
 
 // The cornemuse as the play page drives it: the page's reed-instrument interface (10 duduk-shaped holes:
@@ -214,20 +218,21 @@ class VwCornemuse {
   process() { return this.m.process(); }
 }
 
-if (typeof VW_INSTRUMENTS !== 'undefined' && typeof VW_CORNEMUSE_C !== 'undefined') {
-  VW_INSTRUMENTS.cornemuseC = {
-    name: 'Cornemuse (C)', holes: 7, reed: true, bell: false, midiNote: 60, chart: VW_CORNEMUSE_C.chart, breathMap: VW_CORNEMUSE_BREATH,
-    make: (sampleRate) => ({ w: new VwCornemuse(sampleRate, VW_CORNEMUSE_C), rawGain: 1100 / VW_CORNEMUSE_C.rawPeak }),
-    tracker: { fmin: 200, fmax: 1200, window: 0.008 },
-  };
-}
-
-if (typeof VW_INSTRUMENTS !== 'undefined' && typeof VW_CORNEMUSE_G !== 'undefined') {
-  VW_INSTRUMENTS.cornemuseG = {
-    name: 'Cornemuse (G)', holes: 7, reed: true, bell: false, midiNote: 67, chart: VW_CORNEMUSE_G.chart, breathMap: VW_CORNEMUSE_BREATH,
-    make: (sampleRate) => ({ w: new VwCornemuse(sampleRate, VW_CORNEMUSE_G), rawGain: 1100 / VW_CORNEMUSE_G.rawPeak }),
-    tracker: { fmin: 300, fmax: 1800, window: 0.006 },
-  };
+// The pipes on the page: each in just intonation against its drones (the default) and equal temperament.
+if (typeof VW_INSTRUMENTS !== 'undefined') {
+  const pipes = [
+    ['cornemuseC', 'Cornemuse (C)', 60, typeof VW_CORNEMUSE_C !== 'undefined' ? VW_CORNEMUSE_C : null, { fmin: 200, fmax: 1200, window: 0.008 }],
+    ['cornemuseCEqual', 'Cornemuse (C), equal tempered', 60, typeof VW_CORNEMUSE_C_EQUAL !== 'undefined' ? VW_CORNEMUSE_C_EQUAL : null, { fmin: 200, fmax: 1200, window: 0.008 }],
+    ['cornemuseG', 'Cornemuse (G)', 67, typeof VW_CORNEMUSE_G !== 'undefined' ? VW_CORNEMUSE_G : null, { fmin: 300, fmax: 1800, window: 0.006 }],
+    ['cornemuseGEqual', 'Cornemuse (G), equal tempered', 67, typeof VW_CORNEMUSE_G_EQUAL !== 'undefined' ? VW_CORNEMUSE_G_EQUAL : null, { fmin: 300, fmax: 1800, window: 0.006 }],
+  ];
+  for (const [key, name, midiNote, d, tracker] of pipes) {
+    if (!d) continue;
+    VW_INSTRUMENTS[key] = {
+      name, holes: 7, reed: true, bell: false, midiNote, chart: d.chart, breathMap: VW_CORNEMUSE_BREATH,
+      make: (sampleRate) => ({ w: new VwCornemuse(sampleRate, d), rawGain: 1100 / d.rawPeak }), tracker,
+    };
+  }
 }
 
 if (typeof module !== 'undefined') module.exports = { VwDoubleReed, VwChanter, VwCornemuse, vwCornemuseBreath, VW_DOUBLE_REED_DEFAULT, VW_CORNEMUSE_C: (typeof VW_CORNEMUSE_C !== 'undefined') ? VW_CORNEMUSE_C : null };

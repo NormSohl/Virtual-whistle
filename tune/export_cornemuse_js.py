@@ -2,6 +2,7 @@
 preset (the same config the C++ renderer gets), then rebuild web/play.html.
 
     CORNEMUSE=cornemuse_c PYTHONPATH=. .venv/bin/python tune/export_cornemuse_js.py
+    CORNEMUSE=cornemuse_c CORNEMUSE_TEMPERAMENT=equal PYTHONPATH=. .venv/bin/python tune/export_cornemuse_js.py
 """
 from __future__ import annotations
 
@@ -56,7 +57,7 @@ def data(g: dict, pre: dict) -> dict:
 
 
 def main() -> None:
-    name = JS_NAME[gc.INSTRUMENT]
+    name = JS_NAME[gc.INSTRUMENT] + ("" if gc.TEMPERAMENT == "just" else "_" + gc.TEMPERAMENT.upper())
     d = data(gc.load_geometry(), cm.load_preset())
     src = JS.read_text()
     head = "// ---------------------------------------------------------------- instrument data (tune/export_cornemuse_js.py)\n"
@@ -65,8 +66,10 @@ def main() -> None:
     block = src[i:j]
     entries = dict(re.findall(r"^const (VW_CORNEMUSE_\w+) = (.*);$", block, re.M))
     entries[name] = json.dumps(d)
-    block = "".join(f"// {k}: data/{k[3:].lower()}/ + tune/presets/{k[3:].lower()}.json\nconst {k} = {v};\n"
-                    for k, v in sorted(entries.items()))
+    def src_note(k):
+        inst = "_".join(k[3:].lower().split("_")[:2])
+        return f"data/{inst}/ + tune/presets/{k[3:].lower()}.json"
+    block = "".join(f"// {k}: {src_note(k)}\nconst {k} = {v};\n" for k, v in sorted(entries.items()))
     JS.write_text(src[:i] + block + src[j:])
     print(f"wrote {name} into {JS.relative_to(ROOT)} (raw peak {d['rawPeak']:.3g})")
     subprocess.run([sys.executable, str(ROOT / "web/build.py")], check=True)

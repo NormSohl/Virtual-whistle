@@ -35,8 +35,9 @@ def run_js(body: str) -> str:
         return subprocess.run(js_runner() + [str(f)], check=True, capture_output=True, text=True).stdout
 
 
-def cornemuse(name):
+def cornemuse(name, temperament="just"):
     os.environ["CORNEMUSE"] = name
+    os.environ["CORNEMUSE_TEMPERAMENT"] = temperament
     import importlib
     from tune import grand_cornemuse as gc
     from render import cornemuse as cm
@@ -45,32 +46,44 @@ def cornemuse(name):
     return gc, cm
 
 
-@pytest.fixture(scope="module")
+PIPES = [("cornemuse_c", "just", "VW_CORNEMUSE_C"), ("cornemuse_c", "equal", "VW_CORNEMUSE_C_EQUAL"),
+         ("cornemuse_g", "just", "VW_CORNEMUSE_G"), ("cornemuse_g", "equal", "VW_CORNEMUSE_G_EQUAL")]
+
+
+@pytest.fixture(params=PIPES, ids=[p[2] for p in PIPES])
+def pipe(request):
+    inst, temp, js = request.param
+    gc, cm = cornemuse(inst, temp)
+    yield gc, cm, js
+    cornemuse("grand_cornemuse")
+
+
+@pytest.fixture
 def c_pipe():
     gc, cm = cornemuse("cornemuse_c")
     yield gc, cm
     cornemuse("grand_cornemuse")
 
 
-def test_data_matches_preset(c_pipe):
-    gc, cm = c_pipe
+def test_data_matches_preset(pipe):
+    gc, cm, js = pipe
     from tune.export_cornemuse_js import data
     want = data(gc.load_geometry(), cm.load_preset())
-    got = json.loads(run_js("out(JSON.stringify(VW_CORNEMUSE_C));"))
+    got = json.loads(run_js(f"out(JSON.stringify({js}));"))
     for k in ("profX", "profD", "holePos", "holeDia", "holeWall"):
         assert np.allclose(got[k], want[k], atol=1e-4), k
     assert got["chart"] == want["chart"]
     assert got["reedVolume"] == pytest.approx(want["reedVolume"])
 
 
-def test_js_matches_cpp_pitch(c_pipe):
+def test_js_matches_cpp_pitch(pipe):
     """Same chart rows through both engines: every note within 2 cents."""
-    gc, cm = c_pipe
+    gc, cm, js = pipe
     g, pre = gc.load_geometry(), cm.load_preset()
     rows = cm.chart_rows(g, 0.47)
     x, sr = cm.render(cm.config(g, pre), rows, cm.n_holes(g))
     body = f"""
-const d = VW_CORNEMUSE_C, rows = {json.dumps(rows)};
+const d = {js}, rows = {json.dumps(rows)};
 const m = new VwChanter(d, Object.assign({{}}, VW_DOUBLE_REED_DEFAULT, d.reed), {{ sampleRate: {sr}, tempC: d.tempC }});
 const sr = {sr}, n = Math.floor(rows[rows.length - 1][0] * sr), y = [], nh = m.nh;
 let r = 0;

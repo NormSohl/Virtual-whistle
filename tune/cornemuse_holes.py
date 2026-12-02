@@ -45,7 +45,7 @@ def note_error(g: dict, pre: dict, row: dict) -> float:
         c, f = cm.pitches(sub, pre, pre["playing_breath"])
     except RuntimeError:          # the renderer refuses the geometry (e.g. holes too close): treat as silent
         return float("nan")
-    return cents(f, c) - row["just_cents"] if np.isfinite(c) and np.isfinite(f) else float("nan")
+    return cents(f, c) - gc.target_cents(row) if np.isfinite(c) and np.isfinite(f) else float("nan")
 
 
 def control(row: dict) -> tuple[str, int]:
