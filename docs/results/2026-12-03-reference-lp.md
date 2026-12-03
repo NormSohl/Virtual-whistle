@@ -252,3 +252,7 @@ Staple 1.8 -> 2.2 mm, throat 2.2 mm, straight to the reamer's 3.0 mm point (kept
 - But F# and G' come out 93 c flat: hole 1 would have to sit above the thumb hole limit (its size is held for
   the F' fork). F# -13 dB. F jumps an octave at bag 0.56, E -177 c there. Holes 2-3 moved ~30 mm.
 - The staple model with the cylindrical top stays as it was (renders byte-identical).
+- Rerun with the thumb hole free (Norm: "yes", it may sit closer to the reed; FIRST_HOLE_MIN=32): thumb at 36.4 mm,
+  hole 1 at 63.2 (pipe coords). All notes within 4 c at bag 0.47 and legato. Levels vs G: F +2 A -3 B -6 C -4 D -6
+  E -10 F' -9 F# -9 G' -3 (cylindrical top: D -12, F' -2, E -7). But F jumps an octave at bag 0.56, and at 0.42 E is
+  69 c sharp and G' 97 c sharp (reed not closing). Files build/cone_top2/; scale clip sent to Norm. Not adopted yet.

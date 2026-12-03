@@ -114,6 +114,8 @@ def main() -> None:
     pre["hole_pos"] = [round(x, 2) for x in pre["hole_pos"]]
     # F# (plain, hole 1) is tuned by hole 1's place (its size is held for the F' fork); the thumb starts as high
     # as allowed so hole 1 has room to move up.
+    if os.environ.get("FIRST_HOLE_MIN"):   # Norm 2026-12-03: the thumb hole / hole 1 may sit closer to the reed
+        g["tuning_limits"]["first_hole_min"] = float(os.environ["FIRST_HOLE_MIN"])
     pre["hole_pos"][0] = g["tuning_limits"]["first_hole_min"]
     g["tuning_limits"]["last_hole_max"] = round(vp - 13, 1)
     g["_note"] += f" Staple design: stretch x{s:.4f} below the throat, vents at {vp:.1f} mm."
