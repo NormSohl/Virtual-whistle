@@ -165,6 +165,9 @@ int main(int argc, char** argv) {
     rp.stapleArea = float(get("staple_area_mm2", 8.0) * 1e-6);
     rp.recovery = float(get("recovery", rp.recovery));
     rp.stiffening = float(get("reed_stiffening", rp.stiffening));
+    rp.stiffeningOnset = float(get("reed_stiffening_onset", rp.stiffeningOnset));
+    rp.curlFreqRise = float(get("reed_curl_freq_rise", rp.curlFreqRise));
+    rp.leak = float(get("reed_leak", rp.leak));
 
     vw::ChanterSettings s;
     s.sampleRate = float(get("sample_rate", 96000));

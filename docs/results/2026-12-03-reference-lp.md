@@ -173,3 +173,27 @@ Stiffening with the bag raised until the reed claps shut again (Norm: try it), s
 
 At 0.05 and bag 0.52 every note closes 16-27 % (more even than now), but once blown hard enough to close, the
 stiffened reed drifts as much as the uniform one and the low F becomes unsteady at the top of the range. Not adopted.
+
+### Reed models from the literature (Norm: look at research; tune/reed_research_test.py)
+Read: Almeida, Vergez & Caussé, "Quasi-static non-linear characteristics of double-reed instruments"
+(arXiv physics/0607011; measured cane oboe reeds): the elementary model (linear spring + Bernoulli) fits once
+pressure recovery in the conical staple is added (Cp 0.8, as here); a real double reed never seals (residual flow
+~10 % of the peak, through channels at the blade edges); hysteresis between rising and falling pressure.
+Avanzini & van Walstijn, Acta Acustica 90 (2004) 537-547 (clarinet reed as a bar of varying thickness curling onto
+the lay): stiffness ~constant until late, then rising steeply (~3x) near closure; the tip stops gradually and
+complete closure is not obtained; the free part shortens, so it resonates higher.
+New optional DoubleReed settings (off = byte-identical renders, checked): `stiffeningOnset`, `curlFreqRise`,
+`leak` (render keys reed_stiffening_onset, reed_curl_freq_rise, reed_leak). On cornemuse_g_staple, bag 0.47:
+
+| variant | worst drift 0.42-0.56 | levels vs G | reed closed low / high notes | tone gap |
+|---|---|---|---|---|
+| as designed | D 75, G′ 30 c | −6..+2 | 24 / 16 % | +1.6 dB |
+| leak 0.05 | F 119, D 72 c | −6..+1 | 23 / 15 | +3.9 |
+| leak 0.10 | F octave, D 56 c | −7..0 | 19 / 11 | +3.2 |
+| stiffen 1 from 70 % closed | D 23, C 20 c (F an octave up) | −9..0 | 0 / 0 | +11.1 |
+| stiffen 2 from 70 % | C 25, D 22 c (F octave) | −10..0 | 0 / 0 | +10.8 |
+| stiffen 1 + resonance ×2 | D 38, C 36 c (F octave) | −11..+1 | 1 / 0 | +11.7 |
+| leak 0.1 + stiffen 1 + res ×2 | D 69, C 68 c (F octave) | −10..+1 | 1 / 0 | +12.1 |
+
+Same pattern as before: anything that keeps the reed from slamming shut steadies the pitch but dulls the tone and
+makes the low F leave its register; the leak alone loosens the low F. None adopted; the settings stay, off.

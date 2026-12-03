@@ -44,6 +44,14 @@ struct DoubleReedParams {
     float stiffening = 0.f;       // reed scraped thin at the tip, thick at the root (Norm 2026-12-03): it closes from the tip
                                   // and stiffens as it closes. Extra restoring pressure stiffening * k H * u^3, u = closed
                                   // fraction of the rest opening. 0 = uniform reed (the published models).
+    float stiffeningOnset = 0.f;  // closed fraction where the stiffening starts; u is then measured from here
+                                  // (Avanzini & van Walstijn 2004: a tapered reed is ~linear until late, then stiffens
+                                  // steeply as it curls). 0 = from the start (as the plain `stiffening`).
+    float curlFreqRise = 0.f;     // reed resonance x (1 + curlFreqRise * c^1) as it curls (c = 0..1 past the onset):
+                                  // a shorter, lighter part is left free (same source). 0 = fixed resonance.
+    float leak = 0.f;             // opening (fraction of rest) the flow still sees when the blades meet: a double reed
+                                  // never seals; its edges keep leaking (Almeida, Vergez & Causse 2007: ~10 % of the
+                                  // peak flow). 0 = seals (the published models).
 };
 
 class DoubleReed {
@@ -55,12 +63,8 @@ public:
         fs_ = fs;
         sqrt2rho_ = std::sqrt(2.f / rho);
         // Bilinear-style coefficients of the oscillator, driven by last sample's dp.
-        const double w = 2.0 * 3.141592653589793 * double(p.freqHz);
-        const double A = double(fs) * fs / (w * w), B = double(fs) / (2.0 * p.q * w);
-        const double c0 = A + B;
-        k1_ = float((2.0 * A - 1.0) / c0);
-        k2_ = float((B - A) / c0);
-        kp_ = float(-1.0 / (double(p.stiffness) * c0));
+        w_ = 2.0 * 3.141592653589793 * double(p.freqHz);
+        coeffs(w_, k1_, k2_, kp_);
         invSc2_ = p.stapleArea > 0.f ? p.recovery / (p.stapleArea * p.stapleArea) : 0.f;
         setCavity(0.f);
         y1_ = y2_ = dp1_ = u_ = 0.f;
@@ -75,17 +79,29 @@ public:
 
     float closingPressure() const { return p_.stiffness * p_.opening; }
 
+    void coeffs(double w, float& k1, float& k2, float& kp) const {
+        const double A = double(fs_) * fs_ / (w * w), B = double(fs_) / (2.0 * p_.q * w);
+        const double c0 = A + B;
+        k1 = float((2.0 * A - 1.0) / c0);
+        k2 = float((B - A) / c0);
+        kp = float(-1.0 / (double(p_.stiffness) * c0));
+    }
+
     float process(float pm, float a) {
         float drive = dp1_;
-        if (p_.stiffening > 0.f && y1_ < 0.f) {
+        float k1 = k1_, k2 = k2_, kp = kp_;
+        if ((p_.stiffening > 0.f || p_.curlFreqRise > 0.f) && y1_ < 0.f) {
             const float u = -y1_ / p_.opening;
-            drive -= p_.stiffening * p_.stiffness * p_.opening * u * u * u;
+            const float c = u > p_.stiffeningOnset ? (u - p_.stiffeningOnset) / (1.f - p_.stiffeningOnset) : 0.f;
+            drive -= p_.stiffening * p_.stiffness * p_.opening * c * c * c;
+            if (p_.curlFreqRise > 0.f && c > 0.f) coeffs(w_ * (1.0 + double(p_.curlFreqRise) * c), k1, k2, kp);
         }
-        float y = k1_ * y1_ + k2_ * y2_ + kp_ * drive;
+        float y = k1 * y1_ + k2 * y2_ + kp * drive;
         if (y < -p_.opening) y = -p_.opening;
         y2_ = y1_;
         y1_ = y;
-        const float h = p_.opening + y;
+        float h = p_.opening + y;
+        if (p_.leak > 0.f && h < p_.leak * p_.opening) h = p_.leak * p_.opening;
         const float base = alpha_ * (2.f * a + zc_ * (2.f * fs_ * pc1_ + dc1_));
         const float zEff = alpha_ * z0_;
         const float q = pm - base;
@@ -122,6 +138,7 @@ private:
     DoubleReedParams p_;
     float z0_ = 1.f, rho_ = 1.2f, fs_ = 96000.f, sqrt2rho_ = 1.f, invSc2_ = 0.f;
     float k1_ = 0, k2_ = 0, kp_ = 0;
+    double w_ = 1.0;
     float y1_ = 0, y2_ = 0, dp1_ = 0, u_ = 0, pmp_ = 0;
     float zc_ = 0, alpha_ = 1, pc1_ = 0, dc1_ = 0;
 };
