@@ -44,14 +44,24 @@ def load(instrument: str, temperament: str):
     return gc, cm
 
 
-def staple_config(gc, cm, g: dict, preset: dict, s: float) -> dict:
-    """The renderer's config with the staple in front of the bore (lengths scaled by s)."""
+def reed(length: float = 30.0, d: float = 3.2, socket: float = 13.0, blades_cm3: float = 0.17,
+         gap: float = 1.2, flat_len: float = 8.0) -> dict:
+    """A staple of inside diameter d, `length` mm long with its bottom `socket` mm into the chanter, flattened
+    at the reed end to `gap` mm inside (perimeter kept: about pi d / 2 wide), round again after flat_len mm."""
+    w = np.pi * d / 2.0
+    return {"top": socket - length, "flat_area": np.pi / 4.0 * w * gap, "round_d": d,
+            "round_from": socket - length + flat_len, "socket": socket, "blades_cm3": blades_cm3}
+
+
+def staple_config(gc, cm, g: dict, preset: dict, s: float, r: dict | None = None) -> dict:
+    """The renderer's config with the staple r (default STAPLE) in front of the bore (lengths scaled by s)."""
+    r = r or STAPLE
     cfg = cm.config(g, preset)
-    top, sock = STAPLE["top"] * s, STAPLE["socket"] * s
-    d_flat = 2.0 * np.sqrt(STAPLE["flat_area"] * s * s / np.pi)
-    d_round = STAPLE["round_d"] * s
+    top, sock = r["top"] * s, r["socket"] * s
+    d_flat = 2.0 * np.sqrt(r["flat_area"] * s * s / np.pi)
+    d_round = r["round_d"] * s
     throat = g["bore"]["throat_diameter"]
-    prof = [(top, d_flat), (STAPLE["round_from"] * s, d_round), (sock, d_round), (sock + 4.0 * s, throat)]
+    prof = [(top, d_flat), (r["round_from"] * s, d_round), (sock, d_round), (sock + 4.0 * s, throat)]
     if gc.TOP > sock + 4.0 * s:
         prof.append((gc.TOP, throat))
     prof += [(t, gc.bore_diameter(t, g)) for t, _ in g["bore"]["points"] if t > gc.TOP]
@@ -63,8 +73,8 @@ def staple_config(gc, cm, g: dict, preset: dict, s: float) -> dict:
         cfg[f"prof{i}_x"], cfg[f"prof{i}_d"] = x, d
     for i in range(1, cm.n_holes(g) + 1):
         cfg[f"hole{i}_pos"] += gc.TOP - top          # was measured from the bore start (TOP)
-    cfg["reed_volume_cm3"] = STAPLE["blades_cm3"] * s ** 3
-    cfg["staple_area_mm2"] = STAPLE["flat_area"] * s * s
+    cfg["reed_volume_cm3"] = r["blades_cm3"] * s ** 3
+    cfg["staple_area_mm2"] = r["flat_area"] * s * s
     return cfg
 
 
