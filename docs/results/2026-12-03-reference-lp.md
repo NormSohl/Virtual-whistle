@@ -128,3 +128,12 @@ the reed's opening or resonance, the staple's width or blade volume, or the tape
 makes the staple a taper; longer taper shifts the top notes up to +117 c and loosens F, D unchanged).
 Blades modelled as a tube (continuing the taper to the tip, small lumped volume left) do even the levels (D −4..0
 dB vs G) but, unretuned, notes move 100-1800 c and several jump register at 0.42/0.56. Promising, needs a redesign.
+
+### Forked D in (eaa3192) and other forks tried
+Norm: D on a real 16-pouce is most likely x xxo xxoo (here `xxxoxxoo`). In the chart and redesigned: D +2 dB vs G
+(plain fingering −12), reed closed 24 % (8), within 1 c at 0.47 and steady to bag 0.50; falls −13 c at 0.53 and
+−76 at 0.56. Probed on the redesigned pipe, nothing retuned (cents vs just at bag 0.42 / 0.47 / 0.56; level vs G):
+- E: plain `xxoooooo` +32/+1/−15, −9 dB; `xxoxxooo` −6/−29/−23, −3 dB, reed closed 21 %: louder and steadier, flat.
+- F♯: plain `xooooooo` −19/−44/−46 (hole 1's size is held for the F′ fork); `xooxoooo` −11/−15/−12.
+- G′: plain `oooooooo` +15/−1/+50, −11 dB; `oxxooooo` −29/−40/−9, −5 dB; others −12 to −7 dB.
+Which of these a piper really uses is Norm's call (the chart is also what the WARBL fingers).
