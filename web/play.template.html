@@ -91,6 +91,8 @@ h1 { font-size: 1.75rem; font-weight: 700; letter-spacing: 0.01em; margin: 0; te
 .sensor.played { pointer-events: auto; cursor: pointer; border-style: solid; width: 24px; height: 24px; }
 .sensor.played:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 .reed-only { display: none; }
+.drone-only { display: none; }
+body.drones .drone-only { display: flex; flex-direction: column; gap: 4px; }
 body.reed .reed-only { display: flex; }
 body.reed .whistle-only { display: none; }
 .lip { display: flex; align-items: center; gap: 8px; }
@@ -172,6 +174,10 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
     <section class="panel">
       <h2>Fingering</h2>
       <label class="field">Instrument<select id="instSel"></select></label>
+      <div class="field drone-only" id="droneBox">Drones
+        <label class="field"><select id="droneSel" aria-label="Drone"></select></label>
+        <span class="lip"><input type="range" id="droneLevel" min="0" max="1" step="0.01" value="0.6" aria-label="Drone loudness"><output id="droneLevelOut">0.60</output></span>
+      </div>
       <div class="field reed-only">Lip (bend: down flattens up to 2 semitones, up tightens a little sharp)
         <span class="lip"><input type="range" id="lipIn" min="-1" max="1" step="0.01" value="0" aria-label="Lip: drag down to bend the note down, springs back to the middle"><output id="lipOut">0</output></span>
         <label class="field">Lip from the WARBL<select id="lipSrc">
@@ -210,7 +216,7 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
         <div class="hint">Press and hold to blow.<br>Higher on the pad is harder.</div>
         <div class="level" id="level"></div>
       </div>
-      <p class="note reed-only"><span>Green band: where the reed sounds (it starts at about a third of its closing pressure). Brass band: where the pitch is steadiest; softer goes sharp on the low notes, harder goes sharp on the high ones, as on a real duduk without lip correction. Thumb: half off opens the back hole, all the way off also opens the top front hole. Bell: covered closes the lower back hole. <b>Duduk (A), extended</b> has no bell hole: 7 fingers and the thumb, with forked fingerings for A#3, C4, D#4, F4 and G4 (see the note keys); below G#3, half-hole R4 (F3 a crack, F#3 a little, G3 about a third) or bend down with the lip. <b>Grande cornemuse bourbonnaise, 23 pouces (C)</b>: a bagpipe chanter (no lip; the pad is bag pressure, steadiest in the brass band). All 7 fingers down = B♭3, lift R4 for the tonic C4, then one finger at a time up to B4; thumb off = C5. B♭4 is the fork thumb + L2 + L3. <b>Cornemuse bourbonnaise, 16 pouces (G)</b> is the same chanter a fifth up: F4, tonic G4 … G5, fork F5. Each comes in its traditional tuning (just intervals against the drones) and <b>equal tempered</b>, to play with fixed-pitch instruments; same fingering. <b>Overblown</b>: the 23 pouces redesigned to overblow, as the old pipes did. C5 = thumb off with the C4 fingering; D5 = the D4 fingering with the thumb pinched (lifted just a little); E5 and F5 = the E4 and F4 fingerings, squeezed into the top band of the pad. B♭4 is the fork thumb + L2. The lowest note jumps up at most pressures.</span></p>
+      <p class="note reed-only"><span>Green band: where the reed sounds (it starts at about a third of its closing pressure). Brass band: where the pitch is steadiest; softer goes sharp on the low notes, harder goes sharp on the high ones, as on a real duduk without lip correction. Thumb: half off opens the back hole, all the way off also opens the top front hole. Bell: covered closes the lower back hole. <b>Duduk (A), extended</b> has no bell hole: 7 fingers and the thumb, with forked fingerings for A#3, C4, D#4, F4 and G4 (see the note keys); below G#3, half-hole R4 (F3 a crack, F#3 a little, G3 about a third) or bend down with the lip. <b>Grande cornemuse bourbonnaise, 23 pouces (C)</b>: a bagpipe chanter (no lip; the pad is bag pressure, steadiest in the brass band). All 7 fingers down = B♭3, lift R4 for the tonic C4, then one finger at a time up to B4; thumb off = C5. B♭4 is the fork thumb + L2 + L3. <b>Cornemuse bourbonnaise, 16 pouces (G)</b> is the same chanter a fifth up: F4, tonic G4 … G5, fork F5. Each comes in its traditional tuning (just intervals against the drones) and <b>equal tempered</b>, to play with fixed-pitch instruments; same fingering. <b>Overblown</b>: the 23 pouces redesigned to overblow, as the old pipes did. C5 = thumb off with the C4 fingering; D5 = the D4 fingering with the thumb pinched (lifted just a little); E5 and F5 = the E4 and F4 fingerings, squeezed into the top band of the pad. B♭4 is the fork thumb + L2. The lowest note jumps up at most pressures. <b>Drones</b>: the cornemuses' grand bourdon (C2, or G2 on the 16 pouces) is a single reed on the measured bass drone and takes the same bag pressure as the chanter, so it starts and stops with your squeeze. The duduks' <b>dam</b> is a second duduk held on one note by its own player, steady whatever you do; the tonic (A3) is the tradition. The slider sets their loudness in the mix; MIDI out follows the chanter only.</span></p>
       <p class="note whistle-only">Green band: this fingering's first register. Brass band: its second register. Bands come from the model's own register map, so blowing into the brass band overblows the octave, as on the real whistle.</p>
     </section>
   </div>
@@ -519,10 +525,12 @@ class WhistleProc extends AudioWorkletProcessor {
         const v = vwMakeVariant(e.data.wall, sampleRate * this.factor, e.data.inst);
         for (let i = 0; i < v.w.nh; i++) v.w.setOpenness(i, this.cHoles[i], true);
         this.w = v.w; this.gain = 0.0006 * v.rawGain;
+        if (this.w.setDrone) this.w.setDrone(this.droneCfg || null);
         this.tr = new VwPitchTracker(sampleRate, VW_INSTRUMENTS[e.data.inst].tracker || {});
         return;
       }
       this.tHoles = e.data.holes; this.tBreath = e.data.breath; this.lip = e.data.lip || 0;
+      this.droneCfg = e.data.drone || null; if (this.w.setDrone) this.w.setDrone(this.droneCfg);
     };
   }
   process(inputs, outputs) {
@@ -541,16 +549,17 @@ class WhistleProc extends AudioWorkletProcessor {
     this.w.setBreath(this.cBreath);
     if (this.w.setLip) this.w.setLip(this.lip);
     for (let k = 0; k < n; k++) {
-      let acc = 0;
+      let acc = 0, dry = 0;
       for (let j = 0; j < this.factor; j++) {
         for (let i = 0; i < this.w.nh; i++) {
           const d = this.tHoles[i] - this.cHoles[i];
           if (d !== 0) { this.cHoles[i] = vwFingerStep(this.cHoles[i], this.tHoles[i], fSteps); this.w.setOpenness(i, this.cHoles[i]); }
         }
-        acc += this.w.process();
+        const v = this.w.process();
+        acc += v; dry += this.w.dry === undefined ? v : this.w.dry;   // drones: the tracker hears the chanter only
       }
-      this.lin[k] = this.gain * acc / this.factor;
-      this.y[k] = Math.tanh(this.lin[k]);   // soft limit
+      this.lin[k] = this.gain * dry / this.factor;
+      this.y[k] = Math.tanh(this.gain * acc / this.factor);   // soft limit
       out[k] = this.mute ? 0 : this.y[k];
     }
     if (this.track) {
@@ -570,7 +579,7 @@ registerProcessor('whistle', WhistleProc);
 `;
 
 // The model wants openness (1 - cover), in its own hole order.
-function message() { return { holes: isReed() ? dudukOpen() : holes.map((h) => 1 - h), breath, lip }; }
+function message() { return { holes: isReed() ? dudukOpen() : holes.map((h) => 1 - h), breath, lip, drone: droneCfg() }; }
 function send() { if (node) node.port.postMessage(message()); if (sp) sp.target = message(); }
 
 // ---------------------------------------------------------------- Statistics
@@ -630,14 +639,15 @@ async function start() {
         const f = vwFingerSteps(ctx.sampleRate * factor), d0 = sp.target.breath - cur.breath, s = 32 / (0.008 * ctx.sampleRate) * Math.max(0.3, d0 > 0 ? sp.target.breath : cur.breath);
         const d = sp.target.breath - cur.breath; cur.breath += Math.abs(d) <= s ? d : Math.sign(d) * s; w.setBreath(cur.breath);
         if (w.setLip) w.setLip(sp.target.lip);
+        if (w.setDrone) w.setDrone(sp.target.drone || null);
         for (let k = b; k < b + 32; k++) {
-          let a = 0;
+          let a = 0, dry = 0;
           for (let j = 0; j < factor; j++) {
             for (let i = 0; i < w.nh; i++) { const dh = sp.target.holes[i] - cur.holes[i]; if (dh !== 0) { cur.holes[i] = vwFingerStep(cur.holes[i], sp.target.holes[i], f); w.setOpenness(i, cur.holes[i]); } }
-            a += w.process();
+            const v = w.process(); a += v; dry += w.dry === undefined ? v : w.dry;
           }
-          sp.lin[k] = gain * a / factor;
-          const y = Math.tanh(sp.lin[k]); sp.y[k] = y;
+          sp.lin[k] = gain * dry / factor;
+          const y = Math.tanh(gain * a / factor); sp.y[k] = y;
           L[k] = R[k] = muted ? 0 : y;
         }
       }
@@ -735,6 +745,7 @@ function applyInstrument() {
     midiAllOff();
     buildKeys(); builtFor = inst;
   }
+  buildDrones();
   showBreath();
   tube.classList.toggle('seven', nHoles() === 7);
   notesEl.classList.toggle('seven', nHoles() === 7);
@@ -742,6 +753,39 @@ function applyInstrument() {
   if (ctx) sendWall();
   update();
 }
+// Drones: shown for instruments that have them (VW_INSTRUMENTS[inst].drones: [[value, label], ...]); the choice
+// and loudness are kept per instrument in this browser. The loudness slider sets the drone's level in the
+// mix only; the drone's reed takes the bag pressure (cornemuse) or its own player's steady breath (duduk dam).
+const droneSel = document.getElementById('droneSel'), droneLevel = document.getElementById('droneLevel');
+const DRONE_KEY = 'vw.drone.';
+let droneState = { sel: 'off', level: 0.6 };
+function droneCfg() {
+  const d = VW_INSTRUMENTS[inst].drones;
+  if (!d || droneState.sel === 'off') return null;
+  return { on: true, level: droneState.level, note: droneState.sel };
+}
+function buildDrones() {
+  const d = VW_INSTRUMENTS[inst].drones;
+  document.body.classList.toggle('drones', !!d);
+  if (!d) return;
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(DRONE_KEY + inst)); } catch (e) {}
+  droneState = { sel: VW_INSTRUMENTS[inst].droneDefault || 'off', level: 0.6 };
+  if (saved && d.some(([v]) => v === saved.sel)) droneState.sel = saved.sel;
+  if (saved && saved.level >= 0 && saved.level <= 1) droneState.level = saved.level;
+  droneSel.innerHTML = '';
+  for (const [v, label] of d) { const o = document.createElement('option'); o.value = v; o.textContent = label; droneSel.appendChild(o); }
+  droneSel.value = droneState.sel;
+  droneLevel.value = String(droneState.level);
+  document.getElementById('droneLevelOut').textContent = droneState.level.toFixed(2);
+}
+function saveDrones() { try { localStorage.setItem(DRONE_KEY + inst, JSON.stringify(droneState)); } catch (e) {} send(); }
+droneSel.addEventListener('change', () => { droneState.sel = droneSel.value; saveDrones(); stat('drone', { instrument: inst, drone: droneState.sel }); });
+droneLevel.addEventListener('input', () => {
+  droneState.level = Number(droneLevel.value);
+  document.getElementById('droneLevelOut').textContent = droneState.level.toFixed(2);
+  saveDrones();
+});
 instSel.addEventListener('change', () => {
   if (rec) toggleRecord();   // a take keeps one instrument (and one CSV column count)
   inst = instSel.value;

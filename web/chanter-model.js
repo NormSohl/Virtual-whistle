@@ -225,14 +225,68 @@ class VwCornemuse {
     for (let i = this.nFinger; i < this.m.nh; i++) this.m.setOpenness(i, 1, true);   // vents: always open
     this.nh = 10;
     this.modelBreath = 0; this.openScale = 1; this.freqScale = 1;
+    this.sampleRate = sampleRate; this.drone = null; this.droneAmp = 0; this.dry = 0;
   }
   setOpenness(i, o, force) {
     if (i === 1) this.m.setOpenness(0, o, force);                                   // thumb
     else if (i >= 2 && i <= 8) this.m.setOpenness(i - 1, o, force);                  // L1..R4
   }
-  setBreath(b) { this.modelBreath = (this.d.breathFn || vwCornemuseBreath)(b); this.m.setBreath(this.modelBreath); }
+  setBreath(b) {
+    this.modelBreath = (this.d.breathFn || vwCornemuseBreath)(b); this.m.setBreath(this.modelBreath);
+    if (this.drone) this.drone.setBag(this.modelBreath * this.m.closingPressure());
+  }
   setWallLoss() {}
-  process() { return this.m.process(); }
+  // Drone: { on, level } (the page's Drones box). The drone takes the same bag pressure as the chanter.
+  setDrone(cfg) {
+    const on = !!(cfg && cfg.on && this.d.drone && cfg.level > 0);
+    if (on && !this.drone) {
+      this.drone = new VwDrone(this.sampleRate, this.d.drone);
+      this.drone.setBag(this.modelBreath * this.m.closingPressure());
+    }
+    if (!on) this.drone = null;
+    this.droneAmp = on ? vwDroneGain(cfg.level, this.d.rawPeak, this.d.drone.rawPeak) : 0;
+  }
+  process() {
+    const y = this.m.process();
+    this.dry = y;                                      // the chanter alone, for the pitch tracker
+    return this.drone ? y + this.droneAmp * this.drone.process() : y;
+  }
+}
+
+// ---------------------------------------------------------------- drones (render/drone.py)
+// Grand bourdon: a single beating reed (an idioglot cane drone reed, estimated) on Norm's measured bass drone
+// (2005: joints with 7.5, 9.1, 9.4 mm bores, reed end first), the sounding length tuned to C2 at A440 (two
+// octaves below the 23 pouces' C4) with the real-time model; the 16 pouces' drone is the same x 2/3, on G2.
+// It is the chanter model with no holes and no staple recovery. It takes the bag pressure: within 5 c (C) /
+// 7 c (G) over the chanters' whole bag range (results 2026-12-02). No petit bourdon (the original has none).
+const VW_DRONE_REED = { opening: 0.0004, stiffness: 47.5e6, freqHz: 1200, q: 5, width: 0.004, stapleArea: 0, recovery: 0 };
+const VW_DRONE_C = { note: 'C2', scale: 1, profX: [0.0, 45.0, 49.0, 507.75, 511.75, 970.5, 974.5, 1444.77],
+  profD: [6.0, 6.0, 7.5, 7.5, 9.1, 9.1, 9.4, 9.4], reedVolume: 0, maxStep: 60, tempC: 20.0,
+  holePos: [], holeDia: [], holeWall: [], rawPeak: 50.83 };   // raw peak at bag 0.47 (JS, 96 kHz)
+const VW_DRONE_G = { note: 'G2', scale: 2 / 3, profX: [0.0, 30.0, 32.67, 338.42, 341.09, 646.85, 649.52, 962.95],
+  profD: [4.0, 4.0, 5.0, 5.0, 6.067, 6.067, 6.267, 6.267], reedVolume: 0, maxStep: 60, tempC: 20.0,
+  holePos: [], holeDia: [], holeWall: [], rawPeak: 55.55 };
+class VwDrone {
+  constructor(sampleRate, d) {
+    const s = d.scale, r = VW_DRONE_REED;
+    const rp = Object.assign({}, r, { opening: r.opening * s, width: r.width * s, freqHz: r.freqHz / s });
+    this.m = new VwChanter(d, rp, { sampleRate, tempC: d.tempC });
+    // The bag reaches the drone reed through the stock: pressure smoothed per sample (15 ms), so the page's
+    // block-sized pressure steps don't kick the reed (an instant step starts it with a click ~25x its level).
+    this.k = 1 - Math.exp(-1 / (0.015 * sampleRate)); this.target = 0; this.pa = 0;
+    this.invKH = 1 / this.m.closingPressure();
+  }
+  // Bag pressure in Pa (the chanter's model breath x its closing pressure).
+  setBag(pa) { this.target = pa; }
+  process() {
+    this.pa += (this.target - this.pa) * this.k;
+    this.m.setBreath(this.pa * this.invKH);
+    return this.m.process();
+  }
+}
+// Level slider (0..1) -> drone gain against the chanter: 1 puts the drone's raw peak at the chanter's.
+function vwDroneGain(level, chanterPeak, dronePeak) {
+  return level > 0 && dronePeak > 0 ? level * level * chanterPeak / dronePeak : 0;
 }
 
 // The pipes on the page: each in just intonation against its drones (the default) and equal temperament.
@@ -248,13 +302,15 @@ if (typeof VW_INSTRUMENTS !== 'undefined') {
   ];
   for (const [key, name, midiNote, d, tracker, opt = {}] of pipes) {
     if (!d) continue;
-    const dd = opt.breathFn ? Object.assign({}, d, { breathFn: opt.breathFn }) : d;
+    const droneData = midiNote === 67 ? VW_DRONE_G : VW_DRONE_C;
+    const dd = Object.assign({}, d, { drone: droneData }, opt.breathFn ? { breathFn: opt.breathFn } : {});
     VW_INSTRUMENTS[key] = {
       name, holes: 7, reed: true, bell: false, midiNote, chart: d.chart, breathMap: opt.breathMap || VW_CORNEMUSE_BREATH,
       thumbLinear: !!opt.thumbLinear, thumbHalf: opt.thumbHalf,
+      drones: [['off', 'Off'], ['bourdon', 'Grand bourdon (' + droneData.note + ')']], droneDefault: 'bourdon',
       make: (sampleRate) => ({ w: new VwCornemuse(sampleRate, dd), rawGain: 1100 / d.rawPeak }), tracker,
     };
   }
 }
 
-if (typeof module !== 'undefined') module.exports = { VwDoubleReed, VwChanter, VwCornemuse, vwCornemuseBreath, vwCornemuseOctBreath, VW_DOUBLE_REED_DEFAULT, VW_CORNEMUSE_C: (typeof VW_CORNEMUSE_C !== 'undefined') ? VW_CORNEMUSE_C : null };
+if (typeof module !== 'undefined') module.exports = { VwDoubleReed, VwChanter, VwCornemuse, VwDrone, VW_DRONE_C, VW_DRONE_G, VW_DRONE_REED, vwDroneGain, vwCornemuseBreath, vwCornemuseOctBreath, VW_DOUBLE_REED_DEFAULT, VW_CORNEMUSE_C: (typeof VW_CORNEMUSE_C !== 'undefined') ? VW_CORNEMUSE_C : null };
