@@ -1,0 +1,22 @@
+{
+  "hole_dia": [
+    4.62,
+    5.54,
+    6.46,
+    7.85,
+    8.31,
+    9.6,
+    7.85,
+    6.0
+  ],
+  "reed_volume_cm3": 0.48,
+  "playing_breath": 0.47,
+  "vent_dia": [
+    6.7
+  ],
+  "reed": {
+    "staple_area_mm2": 9.079,
+    "_note": "staple opening = the throat at the socket (Norm)"
+  },
+  "_note": "Start: cornemuse_c_copy.json with the octave design's reed volume and staple (= throat)."
+}

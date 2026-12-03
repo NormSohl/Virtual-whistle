@@ -1,0 +1,83 @@
+# Grande cornemuse bourbonnaise 24 pouces with a second register (2026-12-02)
+
+Norm: the originals overblow by several notes, and that matters. Leave the current models alone and start
+a new fit from the same starting point, including a reasonable second octave. New instrument
+`data/cornemuse_c_octave/`, built by `tune/cornemuse_octave_design.py`; `cornemuse_c` and `cornemuse_g` are
+unchanged.
+
+## 1. How far up: fingering charts
+
+| Source | Instrument | Range | How the top is played |
+|---|---|---|---|
+| [Jon Swayne, Fingering chart: Chanter in G](https://www.jonswayne.com/resources) (PDF) | Border/student chanter in G, half-closed fingering, lower-thumb hole | F4 to C6 | G5 = thumb open, fingers down; A5, B♭5, B5, C6 = the A4–C5 fingerings with the thumb closed |
+| [Jon Swayne, Bagpipes](https://www.jonswayne.com/bagpipes) | Border pipes | "one and a half octaves" | "The upper octave is reached by increasing the bag pressure." |
+| Swayne, Pastoral chanter in E♭ chart | Pastoral (bellows) | two octaves, to E♭6 | upper octave by pressure, mixed open/half-closed fingerings |
+| [chrisrobertmusictrad, Béchonnet and Centre musettes](https://chrisrobertmusictrad.wordpress.com/articles/la-musette-bechonnet-et-les-musettes-du-centre-france/) | Blanc–Dubois Centre bore (1970s) | "un ambitus d'une octave et demie avec des notes justes et fiables sur la seconde octave" | not described |
+| [Keltelec, KCentre](https://www.keltelec.com/kcentre.html) (electronic trainer, 16-pouce) | — | "on peut ainsi jouer à l'octave l'étendue de la main inférieure" | an extra thumb hole slightly above the usual one |
+| Bernard Blanc, «La voie des bourbonnaises» (research notes, branch `research/cornemuse-bourbonnaise`) | Grande bourbonnaise | "went up to the octave" | his bores needed much work to overblow |
+
+The Centre France charts on deschosesetdautres.free.fr, cornemuse17.free.fr and cartron.xyz could not be
+fetched (TLS certificate mismatch).
+
+**Target for the C pipe:** the octave and a half these sources agree on. C5 with the thumb (already in the
+chart), then the lower-hand notes overblown, as on Swayne's chanter: **D5, E5, F5** from the D4, E4, F4
+fingerings at higher bag pressure. Top note F5.
+
+## 2. Why the current C pipe doesn't overblow
+
+Bag pressure raised on `cornemuse_c` (fraction of the reed's closing pressure; the page plays 0.42–0.56):
+B♭3 and C4 jump to a flat octave at 0.8–0.95; D4 to C5 never jump, up to 1.1.
+
+Impedance model, first two resonances per fingering (octave = second peak vs twice the first; ratio =
+|Z| of the second peak over the first):
+
+| | B♭ | C | D | E | F |
+|---|---|---|---|---|---|
+| `cornemuse_c` octave | −82 c | −75 c | −9 c | +65 c | +110 c |
+| `cornemuse_c` ratio | 1.13 | 0.90 | 0.72 | 0.60 | 0.53 |
+
+Sensitivity (C/D/E/F): reed volume and the upper cone move both octave and ratio a lot; hole sizes
+(×0.8–×1.4) and the foot hardly at all. A wider upper cone strengthens the second resonance but sends it
+sharp; a smaller reed volume or narrower throat pulls it back.
+
+Bore + reed fit in the impedance model (throat, bore at 107/265/346 mm, reed volume; four starts agree):
+throat ~3.5 mm, 4.9 / 9.2 / 11.9 mm, 0.48 cm³ gives C–F octaves within ~20 c and ratios 0.97–1.36.
+
+But the time-domain model (the one that plays) disagrees: on that bore its second resonance is weaker
+(impulse response: ratio ~0.56 for every note, 70–135 c sharp without the reed volume, which the impulse
+mode leaves out). Reed settings (stiffness 45–70 MPa/m, opening 0.225–0.35 mm, Q 6–20, resonance
+3.5–5.5 kHz, width 3.5–7 mm, recovery) change nothing about which notes overblow. A grid in the
+time-domain model found a bore where C, D, E and F all jump to within 4–15 c of their octaves at 0.85:
+**throat 3.4 mm, 5.5 / 10.0 / 12.5 mm, reed 0.48 cm³** (was 4.0 mm, 4.5 / 8.2 / 10.5 mm, 0.8 cm³).
+
+## 3. First fit (`tune/cornemuse_octave_design.py`, run 1)
+
+Stretch ×1.0841 below the socket for C4 (length 720.6 mm, was 667), vents 9.0 mm pair at 557.8 mm for B♭.
+Holes refitted to just intervals; fork via hole 1; hole 7 for exact C4.
+
+| | Th | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+|---|---|---|---|---|---|---|---|---|
+| position, mm | 192.8 | 217.8 | 225.8 | 260.1 | 339.0 | 377.8 | 421.2 | 457.8 |
+| diameter, mm | 3.86 | 4.80 | 3.25 | 3.33 | 4.26 | 7.20 | 6.70 | 4.51 |
+
+Register map, cents above C4 (targets B♭ −204, C 0 … C′ 1200; overblown D″ 1404, E″ 1586, F″ 1698):
+
+| breath | B♭ | C | D | E | F | G | A | B♭′ | B | C′ |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 0.44 | −206 | 0 | 204 | 386 | 501 | 703 | 884 | 1007 | 1105 | 1200 |
+| 0.47 | −209 | 0 | 205 | 387 | 500 | 703 | 886 | 995 | 1104 | 1200 |
+| 0.50 | −212 | 0 | 206 | 388 | 498 | 704 | 888 | 990 | 1104 | 1200 |
+| 0.56 | −216 | 0 | 207 | 389 | 496 | 706 | 892 | 989 | 1102 | 1199 |
+| 0.62 | **1803** | 0 | 208 | 389 | 493 | 707 | 894 | 993 | 1099 | 1199 |
+| 0.80 | 1805 | −4 | 208 | 390 | **1699** | **1888** | 900 | 1002 | 1070 | 1198 |
+| 0.92 | 1805 | 11 | 210 | 403 | 1698 | 1891 | 904 | 1005 | 1070 | 1198 |
+
+- First register: every note within 7 c of just at 0.44–0.50, B 16 c sharp.
+- Overblown: **F″ at 0.80, +1 c**; G″ at 0.80, −14 c (a bonus). D and E do not jump (they did on the
+  starting holes), and C stays down.
+- Problems: the B♭ sub-tonic jumps (to its twelfth) from 0.62, inside the page's breath range's reach; the
+  holes bunched up (1 and 2 only 8 mm apart, the model's limit) and moved far down; the stretched length,
+  720.6 mm, is about 26 Bourbonnais pouces, no longer a 24-pouce.
+
+Next: put the overblown notes into the fit (hole positions and the upper bore together), keep B♭ in its
+first register to ~0.75, and hold the holes nearer the original layout.
