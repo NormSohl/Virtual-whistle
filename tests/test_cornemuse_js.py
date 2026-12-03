@@ -47,7 +47,8 @@ def cornemuse(name, temperament="just"):
 
 
 PIPES = [("cornemuse_c", "just", "VW_CORNEMUSE_C"), ("cornemuse_c", "equal", "VW_CORNEMUSE_C_EQUAL"),
-         ("cornemuse_g", "just", "VW_CORNEMUSE_G"), ("cornemuse_g", "equal", "VW_CORNEMUSE_G_EQUAL")]
+         ("cornemuse_g", "just", "VW_CORNEMUSE_G"), ("cornemuse_g", "equal", "VW_CORNEMUSE_G_EQUAL"),
+         ("cornemuse_c_octave", "just", "VW_CORNEMUSE_C_OCTAVE")]
 
 
 @pytest.fixture(params=PIPES, ids=[p[2] for p in PIPES])
@@ -118,3 +119,44 @@ out(JSON.stringify([a, Array.from(w.m.open), vwCornemuseBreath(0), vwCornemuseBr
     assert all_open == [1] * 9
     assert thumb_r4 == [1, 0, 0, 0, 0, 0, 0, 1, 1]
     assert b0 == 0 and b1 == pytest.approx(0.56)
+
+
+def test_overblown_pad_reaches_second_register():
+    """The overblown pipe's pad runs to 0.95 of the closing pressure; the other pipes stay at 0.56."""
+    out = run_js("out(JSON.stringify([vwCornemuseOctBreath(0), vwCornemuseOctBreath(1.25), vwCornemuseBreath(1.25)]));")
+    b0, top, other = json.loads(out)
+    assert b0 == 0 and top == pytest.approx(0.95) and other == pytest.approx(0.56)
+
+
+def test_js_overblows_like_cpp():
+    """E4 and F4 fingerings at bag pressure 0.85 on the overblown pipe: both engines jump to E5/F5, within 2 c."""
+    gc, cm = cornemuse("cornemuse_c_octave")
+    try:
+        g, pre = gc.load_geometry(), cm.load_preset()
+        g["chart"] = [r for r in g["chart"] if r["note"] in ("E", "F")]
+        rows = cm.chart_rows(g, 0.85)
+        x, sr = cm.render(cm.config(g, pre), rows, cm.n_holes(g))
+        body = f"""
+const d = VW_CORNEMUSE_C_OCTAVE, rows = {json.dumps(rows)};
+const m = new VwChanter(d, Object.assign({{}}, VW_DOUBLE_REED_DEFAULT, d.reed), {{ sampleRate: {sr}, tempC: d.tempC }});
+const sr = {sr}, n = Math.floor(rows[rows.length - 1][0] * sr), y = [], nh = m.nh;
+let r = 0;
+for (let i = 0; i < n; i++) {{
+  const t = i / sr;
+  while (r + 1 < rows.length - 1 && rows[r + 1][0] <= t) r++;
+  const A = rows[r], B = rows[r + 1], span = B[0] - A[0];
+  let u = span > 0 ? (t - A[0]) / span : 0; u = Math.max(0, Math.min(1, u));
+  for (let h = 0; h < nh; h++) m.setOpenness(h, A[1 + h] + (B[1 + h] - A[1 + h]) * u);
+  if (i % 32 === 0) m.setBreath(A[1 + nh] + (B[1 + nh] - A[1 + nh]) * u);
+  y.push(m.process().toPrecision(7));
+}}
+out(y.join('\\n'));
+"""
+        y = np.array([float(v) for v in run_js(body).split()])
+        fc, fj = cm.measure(x, sr, 2), cm.measure(y, sr, 2)
+        tonic = 261.6256
+        for (name, target), a, b in zip((("E5", 1586), ("F5", 1698)), fc, fj):
+            assert abs(cents(a, tonic) - target) < 20, (name, cents(a, tonic))
+            assert abs(cents(b, a)) < 2, (name, a, b)
+    finally:
+        cornemuse("grand_cornemuse")

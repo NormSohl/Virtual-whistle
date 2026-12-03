@@ -172,6 +172,8 @@ const VW_DOUBLE_REED_DEFAULT = { opening: 0.0003, stiffness: 55.0e6, freqHz: 450
 const VW_CORNEMUSE_C = {"profX": [0.0, 71.67, 229.77, 310.93, 569.16, 632.4], "profD": [4.0, 4.5, 8.2, 10.5, 15.0, 28.0], "reedVolume": 0.8, "maxStep": 15, "tempC": 20.0, "holePos": [97.8, 107.8, 150.7, 192.2, 264.6, 290.4, 340.2, 389.98, 474.72], "holeDia": [2.58, 3.018, 4.349, 4.683, 4.654, 5.422, 6.186, 4.994, 6.178699], "holeWall": [11.444241, 11.327226, 10.825234, 10.339624, 9.406475, 9.040901, 8.494966, 8.061224, 7.322871], "fingerHoles": 8, "reed": {"opening": 0.0003, "width": 0.005, "stapleArea": 1.2566e-05}, "chart": [["Bb3", "x1111111"], ["C4", "x1111110"], ["D4", "x1111100"], ["E4", "x1111000"], ["F4", "x1110000"], ["G4", "x1100000"], ["A4", "x1000000"], ["Bb4", "x0110000"], ["B4", "x0000000"], ["C5", "o0000000"]], "rawPeak": 3434.692383};
 // VW_CORNEMUSE_C_EQUAL: data/cornemuse_c/ + tune/presets/cornemuse_c_equal.json
 const VW_CORNEMUSE_C_EQUAL = {"profX": [0.0, 71.67, 229.77, 310.93, 569.16, 632.4], "profD": [4.0, 4.5, 8.2, 10.5, 15.0, 28.0], "reedVolume": 0.8, "maxStep": 15, "tempC": 20.0, "holePos": [95.0, 106.3, 150.7, 192.2, 264.6, 290.4, 340.2, 389.98, 474.72], "holeDia": [2.196, 2.941, 5.106, 4.536, 4.942, 6.225, 6.377, 5.009, 6.560537], "holeWall": [11.477005, 11.344779, 10.825234, 10.339624, 9.406475, 9.040901, 8.494966, 8.061224, 7.322871], "fingerHoles": 8, "reed": {"opening": 0.0003, "width": 0.005, "stapleArea": 1.2566e-05}, "chart": [["Bb3", "x1111111"], ["C4", "x1111110"], ["D4", "x1111100"], ["E4", "x1111000"], ["F4", "x1110000"], ["G4", "x1100000"], ["A4", "x1000000"], ["Bb4", "x0110000"], ["B4", "x0000000"], ["C5", "o0000000"]], "rawPeak": 4403.612305};
+// VW_CORNEMUSE_C_OCTAVE: data/cornemuse_c_octave/ + tune/presets/cornemuse_c_octave.json
+const VW_CORNEMUSE_C_OCTAVE = {"profX": [0.0, 77.94, 249.86, 338.12, 618.93, 687.7], "profD": [3.4, 5.5, 10.0, 12.5, 15.0, 28.0], "reedVolume": 0.48, "maxStep": 15, "tempC": 20.0, "holePos": [160.96, 171.84, 191.41, 225.8, 304.87, 343.85, 387.4, 424.08, 521.75], "holeDia": [2.303, 4.38, 3.34, 3.294, 4.406, 6.102, 7.099, 4.721, 9.475231], "holeWall": [10.163477, 10.021085, 9.764963, 9.314885, 8.22091, 7.724493, 7.530635, 7.367357, 6.932588], "fingerHoles": 8, "reed": {"opening": 0.0003, "width": 0.005, "stapleArea": 9.079e-06}, "chart": [["Bb3", "x1111111"], ["C4", "x1111110"], ["D4", "x1111100"], ["E4", "x1111000"], ["F4", "x1110000"], ["G4", "x1100000"], ["A4", "x1000000"], ["Bb4", "x0100000"], ["B4", "x0000000"], ["C5", "o1111110"], ["D5", "h1111100"], ["E5", "x1111000"], ["F5", "x1110000"]], "rawPeak": 6284.118164};
 // VW_CORNEMUSE_G: data/cornemuse_g/ + tune/presets/cornemuse_g.json
 const VW_CORNEMUSE_G = {"profX": [47.517, 152.337, 206.147, 377.357, 419.277], "profD": [3.0, 5.467, 7.0, 10.0, 18.667], "reedVolume": 0.237, "maxStep": 15, "tempC": 20.0, "holePos": [64.867, 75.667, 99.367, 125.567, 175.427, 192.537, 225.557, 258.557, 312.957], "holeDia": [1.897, 2.388, 3.587, 4.111, 4.992, 4.569, 5.105, 3.952, 5.581901], "holeWall": [7.629329, 7.502237, 7.22334, 6.915024, 6.271093, 6.027369, 5.663446, 5.374327, 4.897719], "fingerHoles": 8, "reed": {"opening": 0.0002, "width": 0.0033330000000000005, "stapleArea": 5.585e-06, "freqHz": 6750.0}, "chart": [["F4", "x1111111"], ["G4", "x1111110"], ["A4", "x1111100"], ["B4", "x1111000"], ["C5", "x1110000"], ["D5", "x1100000"], ["E5", "x1000000"], ["F5", "x0110000"], ["F#5", "x0000000"], ["G5", "o0000000"]], "rawPeak": 1546.117188};
 // VW_CORNEMUSE_G_EQUAL: data/cornemuse_g/ + tune/presets/cornemuse_g_equal.json
@@ -199,6 +201,21 @@ function vwCornemusePageBreath(b) {   // inverse, for the pad's bands
 // every note holds its register over 0.44-0.55 (docs/results/2026-12-02-cornemuse-c.md).
 const VW_CORNEMUSE_BREATH = { model: vwCornemuseBreath, page: vwCornemusePageBreath, kPa: 16.5,
   bands: [[0.30, 0.56, 'sounds'], [0.44, 0.50, 'steadiest pitch']] };
+// The overblown pipe (cornemuse_c_octave): the same pad, reaching 0.95 so the second register speaks
+// (E5 from ~0.85, F5 from ~0.75; D5 with the thumb pinched; docs/results/2026-12-02-cornemuse-octave.md).
+const VW_CORNEMUSE_OCT_HI = 0.95;
+function vwCornemuseOctBreath(pageBreath) {
+  const u = Math.max(0, pageBreath) / VW_DUDUK_PAD_MAX;
+  return u < VW_CORNEMUSE_ONSET ? VW_CORNEMUSE_LO * u / VW_CORNEMUSE_ONSET
+    : Math.min(VW_CORNEMUSE_OCT_HI, VW_CORNEMUSE_LO + (VW_CORNEMUSE_OCT_HI - VW_CORNEMUSE_LO) * (u - VW_CORNEMUSE_ONSET) / (1 - VW_CORNEMUSE_ONSET));
+}
+function vwCornemuseOctPageBreath(b) {
+  const u = b <= VW_CORNEMUSE_LO ? b / VW_CORNEMUSE_LO * VW_CORNEMUSE_ONSET
+    : VW_CORNEMUSE_ONSET + (b - VW_CORNEMUSE_LO) / (VW_CORNEMUSE_OCT_HI - VW_CORNEMUSE_LO) * (1 - VW_CORNEMUSE_ONSET);
+  return u * VW_DUDUK_PAD_MAX;
+}
+const VW_CORNEMUSE_OCT_BREATH = { model: vwCornemuseOctBreath, page: vwCornemuseOctPageBreath, kPa: 16.5,
+  bands: [[0.30, 0.95, 'sounds'], [0.44, 0.50, 'steadiest pitch'], [0.75, 0.95, 'overblows: E5, F5']] };
 class VwCornemuse {
   constructor(sampleRate, d) {
     this.d = d;
@@ -213,7 +230,7 @@ class VwCornemuse {
     if (i === 1) this.m.setOpenness(0, o, force);                                   // thumb
     else if (i >= 2 && i <= 8) this.m.setOpenness(i - 1, o, force);                  // L1..R4
   }
-  setBreath(b) { this.modelBreath = vwCornemuseBreath(b); this.m.setBreath(this.modelBreath); }
+  setBreath(b) { this.modelBreath = (this.d.breathFn || vwCornemuseBreath)(b); this.m.setBreath(this.modelBreath); }
   setWallLoss() {}
   process() { return this.m.process(); }
 }
@@ -221,18 +238,23 @@ class VwCornemuse {
 // The pipes on the page: each in just intonation against its drones (the default) and equal temperament.
 if (typeof VW_INSTRUMENTS !== 'undefined') {
   const pipes = [
-    ['cornemuseC', 'Cornemuse (C)', 60, typeof VW_CORNEMUSE_C !== 'undefined' ? VW_CORNEMUSE_C : null, { fmin: 200, fmax: 1200, window: 0.008 }],
-    ['cornemuseCEqual', 'Cornemuse (C), equal tempered', 60, typeof VW_CORNEMUSE_C_EQUAL !== 'undefined' ? VW_CORNEMUSE_C_EQUAL : null, { fmin: 200, fmax: 1200, window: 0.008 }],
-    ['cornemuseG', 'Cornemuse (G)', 67, typeof VW_CORNEMUSE_G !== 'undefined' ? VW_CORNEMUSE_G : null, { fmin: 300, fmax: 1800, window: 0.006 }],
-    ['cornemuseGEqual', 'Cornemuse (G), equal tempered', 67, typeof VW_CORNEMUSE_G_EQUAL !== 'undefined' ? VW_CORNEMUSE_G_EQUAL : null, { fmin: 300, fmax: 1800, window: 0.006 }],
+    ['cornemuseC', 'Grande cornemuse bourbonnaise, 23 pouces (C)', 60, typeof VW_CORNEMUSE_C !== 'undefined' ? VW_CORNEMUSE_C : null, { fmin: 200, fmax: 1200, window: 0.008 }],
+    ['cornemuseCEqual', 'Grande cornemuse bourbonnaise, 23 pouces (C), equal tempered', 60, typeof VW_CORNEMUSE_C_EQUAL !== 'undefined' ? VW_CORNEMUSE_C_EQUAL : null, { fmin: 200, fmax: 1200, window: 0.008 }],
+    ['cornemuseCOctave', 'Grande cornemuse bourbonnaise, 23 pouces (C), overblown', 60, typeof VW_CORNEMUSE_C_OCTAVE !== 'undefined' ? VW_CORNEMUSE_C_OCTAVE : null, { fmin: 200, fmax: 1200, window: 0.008 },
+      // thumb: the hole follows the sensor (a slight lift = a pinch, for D5); a 'h' key sets it 20 % open
+      { breathMap: VW_CORNEMUSE_OCT_BREATH, breathFn: vwCornemuseOctBreath, thumbLinear: true, thumbHalf: 0.8 }],
+    ['cornemuseG', 'Cornemuse bourbonnaise, 16 pouces (G)', 67, typeof VW_CORNEMUSE_G !== 'undefined' ? VW_CORNEMUSE_G : null, { fmin: 300, fmax: 1800, window: 0.006 }],
+    ['cornemuseGEqual', 'Cornemuse bourbonnaise, 16 pouces (G), equal tempered', 67, typeof VW_CORNEMUSE_G_EQUAL !== 'undefined' ? VW_CORNEMUSE_G_EQUAL : null, { fmin: 300, fmax: 1800, window: 0.006 }],
   ];
-  for (const [key, name, midiNote, d, tracker] of pipes) {
+  for (const [key, name, midiNote, d, tracker, opt = {}] of pipes) {
     if (!d) continue;
+    const dd = opt.breathFn ? Object.assign({}, d, { breathFn: opt.breathFn }) : d;
     VW_INSTRUMENTS[key] = {
-      name, holes: 7, reed: true, bell: false, midiNote, chart: d.chart, breathMap: VW_CORNEMUSE_BREATH,
-      make: (sampleRate) => ({ w: new VwCornemuse(sampleRate, d), rawGain: 1100 / d.rawPeak }), tracker,
+      name, holes: 7, reed: true, bell: false, midiNote, chart: d.chart, breathMap: opt.breathMap || VW_CORNEMUSE_BREATH,
+      thumbLinear: !!opt.thumbLinear, thumbHalf: opt.thumbHalf,
+      make: (sampleRate) => ({ w: new VwCornemuse(sampleRate, dd), rawGain: 1100 / d.rawPeak }), tracker,
     };
   }
 }
 
-if (typeof module !== 'undefined') module.exports = { VwDoubleReed, VwChanter, VwCornemuse, vwCornemuseBreath, VW_DOUBLE_REED_DEFAULT, VW_CORNEMUSE_C: (typeof VW_CORNEMUSE_C !== 'undefined') ? VW_CORNEMUSE_C : null };
+if (typeof module !== 'undefined') module.exports = { VwDoubleReed, VwChanter, VwCornemuse, vwCornemuseBreath, vwCornemuseOctBreath, VW_DOUBLE_REED_DEFAULT, VW_CORNEMUSE_C: (typeof VW_CORNEMUSE_C !== 'undefined') ? VW_CORNEMUSE_C : null };

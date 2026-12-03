@@ -21,8 +21,9 @@ ROOT = Path(__file__).resolve().parent.parent
 JS = ROOT / "web/chanter-model.js"
 NAMES = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"]
 TONIC_MIDI = {"C": 60, "G": 67}
-JS_NAME = {"cornemuse_c": "VW_CORNEMUSE_C", "cornemuse_g": "VW_CORNEMUSE_G"}
+JS_NAME = {"cornemuse_c": "VW_CORNEMUSE_C", "cornemuse_g": "VW_CORNEMUSE_G", "cornemuse_c_octave": "VW_CORNEMUSE_C_OCTAVE"}
 HI_BREATH = 0.56   # top of the page's breath range (web/chanter-model.js)
+HI_BREATH_BY = {"cornemuse_c_octave": 0.95}   # the overblown pipe's pad reaches its second register
 
 
 def data(g: dict, pre: dict) -> dict:
@@ -36,7 +37,14 @@ def data(g: dict, pre: dict) -> dict:
         name = NAMES[(tonic + r["semitones"]) % 12] + str((tonic + r["semitones"]) // 12 - 1)
         chart.append([name, p[0] + "".join("1" if c == "x" else "0" for c in p[1:])])
     # raw output peak over the chart at the top of the breath range (C++ engine): the page's level match
-    rows = cm.chart_rows(g, HI_BREATH)
+    # second-register notes (cornemuse_c_octave): the bottom-octave fingering, thumb 'h' when pinched; the
+    # page shows them as keys after the chart (the bag pressure picks the register)
+    for r in g.get("overblown", []):
+        p = r["pattern"]
+        name = NAMES[(tonic + r["semitones"]) % 12] + str((tonic + r["semitones"]) // 12 - 1)
+        th = "h" if r.get("thumb", 0.0) > 0 else p[0]
+        chart.append([name, th + "".join("1" if c == "x" else "0" for c in p[1:])])
+    rows = cm.chart_rows(g, HI_BREATH_BY.get(gc.INSTRUMENT, HI_BREATH))
     x, _ = cm.render(cm.config(g, pre), rows, cm.n_holes(g))
     reed = {"opening": cfg.get("reed_opening_mm", 0.3) * 1e-3, "width": cfg.get("reed_width_mm", 5.0) * 1e-3,
             "stapleArea": cfg.get("staple_area_mm2", 8.0) * 1e-6}
@@ -67,8 +75,9 @@ def main() -> None:
     entries = dict(re.findall(r"^const (VW_CORNEMUSE_\w+) = (.*);$", block, re.M))
     entries[name] = json.dumps(d)
     def src_note(k):
-        inst = "_".join(k[3:].lower().split("_")[:2])
-        return f"data/{inst}/ + tune/presets/{k[3:].lower()}.json"
+        base = next(v for v in sorted(JS_NAME.values(), key=len, reverse=True) if k.startswith(v))
+        inst = next(i for i, v in JS_NAME.items() if v == base)
+        return f"data/{inst}/ + tune/presets/{inst}{k[len(base):].lower()}.json"
     block = "".join(f"// {k}: {src_note(k)}\nconst {k} = {v};\n" for k, v in sorted(entries.items()))
     JS.write_text(src[:i] + block + src[j:])
     print(f"wrote {name} into {JS.relative_to(ROOT)} (raw peak {d['rawPeak']:.3g})")

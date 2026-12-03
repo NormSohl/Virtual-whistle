@@ -204,7 +204,7 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
         <div class="hint">Press and hold to blow.<br>Higher on the pad is harder.</div>
         <div class="level" id="level"></div>
       </div>
-      <p class="note reed-only"><span>Green band: where the reed sounds (it starts at about a third of its closing pressure). Brass band: where the pitch is steadiest; softer goes sharp on the low notes, harder goes sharp on the high ones, as on a real duduk without lip correction. Thumb: half off opens the back hole, all the way off also opens the top front hole. Bell: covered closes the lower back hole. <b>Duduk (A), extended</b> has no bell hole: 7 fingers and the thumb, with forked fingerings for A#3, C4, D#4, F4 and G4 (see the note keys); below G#3, half-hole R4 (F3 a crack, F#3 a little, G3 about a third) or bend down with the lip. <b>Cornemuse (C)</b>: a bagpipe chanter (no lip; the pad is bag pressure, steadiest in the brass band). All 7 fingers down = B♭3, lift R4 for the tonic C4, then one finger at a time up to B4; thumb off = C5. B♭4 is the fork thumb + L2 + L3. <b>Cornemuse (G)</b> is the same chanter a fifth up: F4, tonic G4 … G5, fork F5. Each pipe comes in its traditional tuning (just intervals against the drones) and <b>equal tempered</b>, to play with fixed-pitch instruments; same fingering.</span></p>
+      <p class="note reed-only"><span>Green band: where the reed sounds (it starts at about a third of its closing pressure). Brass band: where the pitch is steadiest; softer goes sharp on the low notes, harder goes sharp on the high ones, as on a real duduk without lip correction. Thumb: half off opens the back hole, all the way off also opens the top front hole. Bell: covered closes the lower back hole. <b>Duduk (A), extended</b> has no bell hole: 7 fingers and the thumb, with forked fingerings for A#3, C4, D#4, F4 and G4 (see the note keys); below G#3, half-hole R4 (F3 a crack, F#3 a little, G3 about a third) or bend down with the lip. <b>Grande cornemuse bourbonnaise, 23 pouces (C)</b>: a bagpipe chanter (no lip; the pad is bag pressure, steadiest in the brass band). All 7 fingers down = B♭3, lift R4 for the tonic C4, then one finger at a time up to B4; thumb off = C5. B♭4 is the fork thumb + L2 + L3. <b>Cornemuse bourbonnaise, 16 pouces (G)</b> is the same chanter a fifth up: F4, tonic G4 … G5, fork F5. Each comes in its traditional tuning (just intervals against the drones) and <b>equal tempered</b>, to play with fixed-pitch instruments; same fingering. <b>Overblown</b>: the 23 pouces redesigned to overblow, as the old pipes did. C5 = thumb off with the C4 fingering; D5 = the D4 fingering with the thumb pinched (lifted just a little); E5 and F5 = the E4 and F4 fingerings, squeezed into the top band of the pad. B♭4 is the fork thumb + L2. The lowest note jumps up at most pressures.</span></p>
       <p class="note whistle-only">Green band: this fingering's first register. Brass band: its second register. Bands come from the model's own register map, so blowing into the brass band overblows the octave, as on the real whistle.</p>
     </section>
   </div>
@@ -297,7 +297,8 @@ const clamp01 = (x) => Math.max(0, Math.min(1, x));
 const bellPlayed = () => isReed() && VW_INSTRUMENTS[inst].bell !== false;
 function dudukOpen() {
   const u = 1 - thumb, o = new Array(10);
-  o[0] = clamp01((u - 0.75) / 0.25); o[1] = clamp01(u / 0.5);
+  if (VW_INSTRUMENTS[inst].thumbLinear) { o[0] = 0; o[1] = clamp01(u); }   // overblown cornemuse: pinch = slight lift
+  else { o[0] = clamp01((u - 0.75) / 0.25); o[1] = clamp01(u / 0.5); }
   for (let i = 0; i < 7; i++) o[2 + i] = 1 - holes[i];
   o[9] = bellPlayed() ? 1 - bellCov : 0;
   return o;
@@ -351,14 +352,16 @@ function buildKeys() {
   notesEl.innerHTML = '';
   if (isReed()) {
     const notes = dudukNotes();
-    DUDUK_NAME = Object.fromEntries(notes.map(([nm, pat]) => [pat, nm]));
+    DUDUK_NAME = {};   // a fingering in both registers (the overblown pipe) shows both names, e.g. 'E4 / E5'
+    for (const [nm, pat] of notes) DUDUK_NAME[pat] = DUDUK_NAME[pat] ? DUDUK_NAME[pat] + ' / ' + nm : nm;
     keyEls = notes.map(([nm, pat]) => {
       const b = document.createElement('button');
       b.className = 'key'; b.type = 'button'; b.textContent = nm; b.id = 'key-' + nm.replace('#', 's');
       const o = [...pat].map((c) => (c === 'o' ? 1 : 0));
       b.addEventListener('click', () => {
         for (let i = 0; i < 7; i++) holes[i] = o[2 + i] ? 0 : 1;
-        bellCov = o[9] ? 0 : 1; thumb = o[0] ? 0 : o[1] ? 0.5 : 1;
+        const half = VW_INSTRUMENTS[inst].thumbHalf ?? 0.5;
+        bellCov = o[9] ? 0 : 1; thumb = o[0] ? 0 : o[1] ? half : 1;   // 'h' = thumb half off (the overblown pipe: a pinch)
         update();
       });
       notesEl.appendChild(b);
@@ -378,6 +381,10 @@ function buildKeys() {
 const pad = document.getElementById('pad');
 const level = document.getElementById('level');
 function pattern() {
+  if (isReed() && VW_INSTRUMENTS[inst].thumbLinear) {   // thumb as the chart writes it: covered / pinched / off
+    const t = thumb > 0.9 ? 'xx' : thumb > 0.6 ? 'xo' : 'oo';
+    return t + dudukPat(dudukOpen()).slice(2);
+  }
   if (isReed()) return dudukPat(dudukOpen());
   return holes.slice(0, nHoles()).map((h) => (h > 0.75 ? 'x' : h < 0.25 ? 'o' : 'h')).join('');
 }
