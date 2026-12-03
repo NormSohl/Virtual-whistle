@@ -266,3 +266,8 @@ Staple 1.8 -> 2.2 mm, throat 2.2 mm, straight to the reamer's 3.0 mm point (kept
   F' is the same in every version (reed h2 -17). Cylindrical top redesigned with the thumb free: holes barely move,
   D still -12, so the cone (not the holes) lifts D. Half cone: D only -10, F already harsh (build/cone_half/).
   Within this reed/bore, what lifts D pushes low F toward its octave faster than it helps D.
+- Norm: no second vent pair on real chanters he knows of, so none invented. Reed settings instead (build/reed_for_f.py,
+  gentler cone): only smaller blades (0.10 cm3, was 0.148) stop low F's octave lean. Redesigned with them
+  (build/cone_blades/): F clean (reed h2 -4 dB, as the straight-top model), levels vs G F -1 A -1 B +2 C -2 D -3
+  E -8 F' -5 F# -5 G' -4 (10 dB spread; straight top 14). But E is +65 c and won't tune (pitch barely follows hole 2's
+  size, jumps when it moves: pulled by another resonance), and G flips to its octave at bag 0.56. Clip sent to Norm.
