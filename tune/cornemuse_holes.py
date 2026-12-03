@@ -34,6 +34,7 @@ DMIN = _LIM.get("dmin", 2.5)      # mm
 DCAP = _LIM.get("dcap", 9.0)      # mm
 BORE_FRAC = 0.85
 GAP = _LIM.get("gap", 10.0)       # mm, closest hole spacing allowed
+THUMB_GAP = _LIM.get("thumb_gap", GAP)   # mm, thumb (on the back) to hole 1; defaults to GAP
 TOL = 3.0    # cents
 
 
@@ -100,10 +101,10 @@ def tune_note(g, pre, row) -> str:
     stuck = (e0 < -TOL and arr[i] >= hi - 0.01) or (e0 > TOL and arr[i] <= DMIN + 0.01) or (fixed and abs(e0) >= TOL)
     if kind == "hole" and stuck:
         pos = pre["hole_pos"]
-        lo_p = (pos[i - 1] + GAP) if i > 0 else _LIM.get("first_hole_min", gc.TOP + 40)
-        hi_p = (pos[i + 1] - GAP) if i + 1 < len(pos) else _LIM.get("last_hole_max", 600.0)
+        lo_p = (pos[i - 1] + (THUMB_GAP if i == 1 else GAP)) if i > 0 else _LIM.get("first_hole_min", gc.TOP + 40)
+        hi_p = (pos[i + 1] - (THUMB_GAP if i == 0 else GAP)) if i + 1 < len(pos) else _LIM.get("last_hole_max", 600.0)
         if i == 0:                      # the thumb hole: never below hole 1 (Norm)
-            hi_p = min(hi_p, pos[1] - GAP)
+            hi_p = min(hi_p, pos[1] - THUMB_GAP)
 
         def by_p(p):
             pos[i] = round(p, 1)
@@ -124,13 +125,13 @@ def main() -> None:
     pre = json.loads(START.read_text())
     pre.setdefault("vent_dia", [v["diameter"] for v in g.get("vents", [])])
     pre.setdefault("hole_pos", [h["position"] for h in g["holes"]])
-    order = [r for r in g["chart"] if r["note"] != g["tonic"] and not r.get("fork")]   # forks are reported, not tuned
+    order = [r for r in g["chart"] if r["note"] != g["tonic"] and not r.get("fork") and r.get("tune", True)]   # forks and "tune": false rows are reported, not tuned
     for p in (1, 2):
         print(f"pass {p}")
         for row in order:
             print(tune_note(g, pre, row), flush=True)
-    for row in (r for r in g["chart"] if r.get("fork")):
-        print(f"  {row['note']:3s} fork {row['pattern']}  {note_error(g, pre, row):+5.1f} c (not tuned)")
+    for row in (r for r in g["chart"] if r.get("fork") or not r.get("tune", True)):
+        print(f"  {row['note']:3s} held {row['pattern']}  {note_error(g, pre, row):+5.1f} c (not tuned)")
     pre["_note"] = (f"Tuned by tune/cornemuse_holes.py from {START.name} with the reed playing at playing_breath, "
                     f"to just intervals from {g['tonic']}: diameter first, position if needed.")
     OUT.write_text(json.dumps(pre, indent=2) + "\n")

@@ -1,0 +1,203 @@
+{
+  "_note": "Grande cornemuse bourbonnaise, 23 pouces (Blanc's name for a C chanter), with a second register (tune/cornemuse_octave_design.py): the modern-C stage-1 design with a 3.4 mm throat, the upper cone widened to 5.5 mm at 107, 10.0 mm at 265, 12.5 mm at 346, and a 0.48 cm3 reed. Stretch x1.0874 below the socket.",
+  "length": 722.7,
+  "body_od": 28,
+  "bore": {
+    "throat_diameter": 3.4,
+    "points": [
+      [
+        35.0,
+        3.4
+      ],
+      [
+        112.94,
+        5.5
+      ],
+      [
+        284.86,
+        10.0
+      ],
+      [
+        373.12,
+        12.5
+      ],
+      [
+        653.93,
+        15.0
+      ],
+      [
+        722.7,
+        28.0
+      ]
+    ]
+  },
+  "holes": [
+    {
+      "name": "Th",
+      "position": 154.21,
+      "traced_diameter": 5.0,
+      "back": true,
+      "copy_diameter": 3.0,
+      "_copy_note": "Norm's copy, measured 2026-12-02"
+    },
+    {
+      "name": "1",
+      "position": 189.73,
+      "traced_diameter": 6.0,
+      "copy_diameter": 5.0,
+      "_copy_note": "Norm's copy, measured 2026-12-02"
+    },
+    {
+      "name": "2",
+      "position": 226.41,
+      "traced_diameter": 7.0,
+      "copy_diameter": 5.0,
+      "_copy_note": "Norm's copy, measured 2026-12-02"
+    },
+    {
+      "name": "3",
+      "position": 260.8,
+      "traced_diameter": 8.5,
+      "copy_diameter": 6.7,
+      "_copy_note": "Norm's copy, measured 2026-12-02 (6.7 confirmed; earlier answers 5 and 6.8)"
+    },
+    {
+      "name": "4",
+      "position": 339.87,
+      "traced_diameter": 9.0,
+      "copy_diameter": 6.0,
+      "_copy_note": "Norm's copy, measured 2026-12-02"
+    },
+    {
+      "name": "5",
+      "position": 378.85,
+      "traced_diameter": 10.4,
+      "_note": "oval 9 x 12, equal-area circle",
+      "copy_diameter": 6.8,
+      "_copy_note": "Norm's copy, measured 2026-12-02"
+    },
+    {
+      "name": "6",
+      "position": 422.4,
+      "traced_diameter": 8.5,
+      "copy_diameter": 5.0,
+      "_copy_note": "Norm's copy, measured 2026-12-02"
+    },
+    {
+      "name": "7",
+      "position": 459.08,
+      "traced_diameter": 6.5,
+      "_note": "doubled, one plugged with wax: one hole modelled",
+      "copy_diameter": 5.0,
+      "_copy_note": "Norm's copy, measured 2026-12-02"
+    }
+  ],
+  "reed_volume_start": 0.7,
+  "tonic": "C",
+  "chart": [
+    {
+      "note": "Bb",
+      "pattern": "xxxxxxxx",
+      "semitones": -2,
+      "just_cents": -204,
+      "tune": false
+    },
+    {
+      "note": "C",
+      "pattern": "xxxxxxxo",
+      "semitones": 0,
+      "just_cents": 0
+    },
+    {
+      "note": "D",
+      "pattern": "xxxxxxoo",
+      "semitones": 2,
+      "just_cents": 204
+    },
+    {
+      "note": "E",
+      "pattern": "xxxxxooo",
+      "semitones": 4,
+      "just_cents": 386
+    },
+    {
+      "note": "F",
+      "pattern": "xxxxoooo",
+      "semitones": 5,
+      "just_cents": 498
+    },
+    {
+      "note": "G",
+      "pattern": "xxxooooo",
+      "semitones": 7,
+      "just_cents": 702
+    },
+    {
+      "note": "A",
+      "pattern": "xxoooooo",
+      "semitones": 9,
+      "just_cents": 884
+    },
+    {
+      "note": "Bb'",
+      "pattern": "xoxooooo",
+      "semitones": 10,
+      "just_cents": 1018,
+      "fork": true,
+      "_note": "B-flat fork thumb + L2 at 9:5 (run 5 survey: 16:9 unreachable, best fork +18 c). Norm 2026-12-02: accepted."
+    },
+    {
+      "note": "B",
+      "pattern": "xooooooo",
+      "semitones": 11,
+      "just_cents": 1088
+    },
+    {
+      "note": "C'",
+      "pattern": "oxxxxxxo",
+      "semitones": 12,
+      "just_cents": 1200,
+      "_note": "Octave as on Jon Swayne's chanter: thumb off, the tonic fingering below (run 3: all-open C' swung 70 c with bag pressure)."
+    }
+  ],
+  "_chart_note": "As the grand cornemuse: B-flat sub-tonic all closed (7 fingers), C = hole 7 open (tonic, 6 fingers + thumb), one hole at a time, thumb = C'. Targets just from C; C itself is C4 at A440.",
+  "vents": [
+    {
+      "position": 556.75,
+      "diameter": 6.7,
+      "count": 2,
+      "_note": "Norm 2026-12-02: two vent holes on opposite sides, 6.7 mm, centreline 110 mm from the bell end; always open. Modelled as one hole of the combined area (9.5 mm)."
+    }
+  ],
+  "tuning_limits": {
+    "last_hole_max": 536.8,
+    "_note": "tune/cornemuse_holes.py: hole 7 must stay above the vents.",
+    "gap": 16.0,
+    "_thumb": "Norm: the thumb hole may sit anywhere at or above hole 1 (it is on the back, so it can't clash), never below; its height matters for how well the octave speaks. 8 mm is the model's own limit at 96 kHz, not a physical one.",
+    "thumb_gap": 8.0,
+    "dmin": 2.0,
+    "_gap_note": "Norm 2026-12-02: close finger holes only if necessary. gap = front holes; thumb_gap = the thumb (on the back) to hole 1, the model's 8 mm limit."
+  },
+  "overblown": [
+    {
+      "note": "D''",
+      "pattern": "xxxxxxoo",
+      "thumb": 0.2,
+      "semitones": 14,
+      "just_cents": 1404
+    },
+    {
+      "note": "E''",
+      "pattern": "xxxxxooo",
+      "semitones": 16,
+      "just_cents": 1586
+    },
+    {
+      "note": "F''",
+      "pattern": "xxxxoooo",
+      "semitones": 17,
+      "just_cents": 1698
+    }
+  ],
+  "_overblown_note": "Second-register notes: the bottom-octave fingering at higher bag pressure. Not in 'chart', so the hole tuner leaves them alone; checked by --map."
+}
