@@ -36,7 +36,7 @@ Norm: a lower finger shading the hole below the sounding note. Measured on held 
 | F, G | ~1 c | none | ≤ 0.5 (G h7 3.4: slow beat with the drone) |
 
 - Every harmonic wobbles at the vibrato rate, not at its predicted beat with the drone: not beating.
-- Not bag pulsing: harmonic levels don't rise together with the fundamental. Each harmonic moves with the
+- Not bag pulsing (Norm: no one plays that way; the data agree): harmonic levels don't rise together with the fundamental. Each harmonic moves with the
   pitch with its own sign, the same on every repeat (D: h2 +0.9, h3 −0.8, h8 −0.8 correlation with pitch, 10 of
   10 notes). That is the hole shading changing the instrument's response (maybe helped by the room).
 
