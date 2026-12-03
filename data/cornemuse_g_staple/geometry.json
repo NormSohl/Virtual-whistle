@@ -134,9 +134,10 @@
     },
     {
       "note": "E",
-      "pattern": "xxoooooo",
+      "pattern": "xxoxxooo",
       "semitones": 9,
-      "just_cents": 884
+      "just_cents": 884,
+      "_note": "Forked E (x xox xooo), same idea as the D: plain xxoooooo -9 dB vs G, reed closed 4 %; fork -3 dB, 21 %."
     },
     {
       "note": "F'",
@@ -154,9 +155,10 @@
     },
     {
       "note": "G'",
-      "pattern": "oooooooo",
+      "pattern": "oxxooooo",
       "semitones": 12,
-      "just_cents": 1200
+      "just_cents": 1200,
+      "_note": "Forked G' (o xxo oooo): plain oooooooo -11 dB vs G; fork -5 dB."
     }
   ],
   "_chart_note": "The C pipe's chart a fifth up: F sub-tonic all closed, G = hole 7 open (tonic G4 at A440), one hole at a time, thumb = G'; fork xoxxoooo = F'. Targets just from G.",
