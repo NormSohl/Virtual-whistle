@@ -19,9 +19,9 @@ Mean over harmonics 2-12, drone-coloured harmonics left out:
 |---|---|---|---|---|---|---|---|
 | dB | −3 | +3 | −1 | +18 | +18 | +12 | +7.8 |
 
-- The low notes match; the gap opens as holes open (C, D, F′ 12-18 dB too dull). Not the recording chain:
-  at the same frequency (1195 Hz) the recording's D (h2) is 21 dB brighter than ours, its G (h3) 7 dB duller.
-  A microphone or room can't do both. Points at the open tone holes (sizes, radiation, lattice cutoff).
+- The low notes match; the gap is largest on C, D, F′ (12-18 dB). But see "Tone holes" below: most of it is one
+  fixed frequency response, not a per-note effect. (A first argument here, that a microphone couldn't explain
+  it, was wrong: it compared harmonics relative to fundamentals at different frequencies.)
 - Drones (grand + petit, as on the page): mean −2.6 dB over h2-16, so about right overall; single harmonics
   ±5-16 dB off.
 
@@ -50,8 +50,32 @@ Model (tune/vibrato_test.py): the first open hole's openness swung at 5.5 Hz bet
 - The pitch side comes free: the WARBL senses partial cover, and shading a hole by 15-50 % gives the
   recording's pitch swing. The tone side is 2-8× too small at the same pitch swing.
 
+## Tone holes (first look)
+- Where the brightness is lost: at the reed. Pressure at the reed (output=1) is nearly a sine: harmonics 2-8 are
+  33-35 dB under h1 on F G A, 35-43 on C D F′. Radiation adds the same ~+26 dB on every note.
+- Open-hole lattice cutoff (Benade, rough): G pipe 1.8-3.2 kHz, C pipe 1.0-2.5 kHz: not low.
+- Sweeps (G pipe; per note reed brightness / radiated gap to the recording, dB; F A C D F′):
+
+| variant | F | A | C | D | F′ |
+|---|---|---|---|---|---|
+| published | −33/+3 | −33/+3 | −35/−13 | −42/−16 | −40/−13 |
+| bag 0.56 | −33/+2 | −35/+1 | −34/−13 | −40/−15 | −41/−13 |
+| bag 0.65 | −35/+0 | −39/−4 | −38/−17 | −41/−16 | −40/−10 |
+| holes ×1.4 | −32/+2 | −32/−1 | −37/−22 | −42/−26 | −38/−21 |
+| holes ×0.7 | −34/+2 | −34/+5 | −37/−15 | −43/−11 | −38/−8 |
+| wall loss ×0.5 | −29/+7 | −32/+6 | −37/−15 | −41/−11 | −40/−10 |
+
+  Hole size, bag pressure and wall loss don't close the upper-note gap (bigger holes make it worse).
+- One fixed smooth response (1/3-octave, interpolated) plus a level per note fits rec − model with 6.0 dB
+  residual rms over 72 harmonics (11.1 dB before): about −4 dB at 600-950 Hz, +10 at 1.2-1.9 kHz, +13 above
+  3.8 kHz. Most of the gap is a fixed colour (room/microphone and/or something the model lacks everywhere, such
+  as the reed's own tone), as the Folkways recording suggested (~11 dB everywhere). Not a per-note hole effect.
+
 ## Next (Norm to choose)
-1. Tone holes: why open holes dull the sound so much, and why shading one changes the tone so little (hole
-   radiation, partial-cover model, hole sizes against a real 16-pouce). One cause may explain both findings.
+1. Partial cover: model a shaded hole as a finger hovering over it (added inertance of the gap under the finger)
+   instead of a smaller hole, and check the tone wobble against the recording (2-8x short now).
+2b. A fixed tone filter on the page fitted to this recording (the response above): brings the colour, no
+   effect on tuning or playing; not physics. With a second recording (Folkways) it could be split into room vs
+   instrument.
 2. A room (reverb) on the page: cheap, adds some lushness to vibrato; doesn't fix the dull upper notes.
 3. Drones: refit harmonic by harmonic to this recording (smaller gap).
