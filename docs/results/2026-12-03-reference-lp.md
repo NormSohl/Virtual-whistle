@@ -261,3 +261,8 @@ Staple 1.8 -> 2.2 mm, throat 2.2 mm, straight to the reamer's 3.0 mm point (kept
   The edges, measured (solo notes): low F's fundamental weak (h2-h6 18-26 dB above h1, harsh), starts an octave up
   for ~70 ms and flips there at bag 0.56: aligning the upper resonances for D also makes F's 2nd resonance as strong
   as its 1st. E also has a weak fundamental. Both cones; the cylindrical model's F has the onset blip only.
+- Norm on the gentler cone: "both Fs are harsh, others sound good". Low F: in the cones the reed itself leans to the
+  octave (reed-pressure h2 +15 dB over h1 at 2.1/2.45; +5 at a half cone 2.35/2.55; -4 with the straight top).
+  F' is the same in every version (reed h2 -17). Cylindrical top redesigned with the thumb free: holes barely move,
+  D still -12, so the cone (not the holes) lifts D. Half cone: D only -10, F already harsh (build/cone_half/).
+  Within this reed/bore, what lifts D pushes low F toward its octave faster than it helps D.
