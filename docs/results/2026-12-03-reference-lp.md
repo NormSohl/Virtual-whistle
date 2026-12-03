@@ -118,3 +118,13 @@ Norm: a real reed crowed on its own sounds like a crow, much brighter than a sin
   their register and every note moves (up to ~130 c), so adopting it means redesigning the G pipe around the
   staple (throat / upper bore, then holes). A/B scale renders (published vs staple 30 × 3.2, blades 0.35) sent to
   Norm.
+
+## New model cornemuse_g_staple (branch cornemuse-g-staple)
+Norm: make it a new model, don't touch the working ones. Staple 4.0 mm inside, blades 0.5 cm3 (C size, x 2/3),
+redesigned (tune/cornemuse_g_staple_design.py: stretch x0.913, holes refitted) and checked
+(tune/staple_model_check.py): within 3 c at bag 0.47 (F# −19), no register jumps 0.42-0.56; tone gap mean +2.8 dB.
+Norm likes it, except one very quiet note: D, 12 dB under G (published 8). Not fixed by hole 3's place/size,
+the reed's opening or resonance, the staple's width or blade volume, or the taper length (Norm: the flattened end
+makes the staple a taper; longer taper shifts the top notes up to +117 c and loosens F, D unchanged).
+Blades modelled as a tube (continuing the taper to the tip, small lumped volume left) do even the levels (D −4..0
+dB vs G) but, unretuned, notes move 100-1800 c and several jump register at 0.42/0.56. Promising, needs a redesign.
