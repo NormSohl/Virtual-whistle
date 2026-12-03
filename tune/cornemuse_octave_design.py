@@ -68,7 +68,7 @@ def start() -> tuple[dict, dict]:
             r["tune"] = False
         if r.get("fork"):       # run 5 fork survey: no fork near 16:9 on this design; xoxooooo plays 9:5 within 1 c
             r.update(pattern="xoxooooo", just_cents=1018,
-                     _note="B-flat fork thumb + L2 at 9:5 (run 5 survey: 16:9 unreachable, best fork +18 c). Norm to confirm.")
+                     _note="B-flat fork thumb + L2 at 9:5 (run 5 survey: 16:9 unreachable, best fork +18 c). Norm 2026-12-02: accepted.")
         if r["note"] == "C'":   # Swayne's octave: thumb off, fingers as for the tonic. Steady over 0.44-0.85
             r["pattern"] = "oxxxxxxo"   # (all open swung 70 c); the thumb hole is tuned for this fingering
             r["_note"] = "Octave as on Jon Swayne's chanter: thumb off, the tonic fingering below (run 3: all-open C' swung 70 c with bag pressure)."

@@ -154,8 +154,11 @@ Overblown (cents above C4 at 0.56 / 0.65 / 0.75 / 0.85 / 0.95):
 | F″ | `xxxxoooo` | 1698 | 495 | 493 | **1692** | 1694 | 1695 |
 
 Fork survey (thumb closed, hole 1 open, 64 patterns at 0.44/0.47/0.50): nothing near 16:9 (best +18 c,
-`xoxoooox`); **`xoxooooo`** (thumb + L2) plays 9:5 (1018) within 1 c, spread 3 c. The chart now uses it,
-pending Norm (he chose 16:9 on the C pipe, for entremain in F).
+`xoxoooox`); **`xoxooooo`** (thumb + L2) plays 9:5 (1018) within 1 c, spread 3 c. The chart now uses it;
+Norm accepted it (2026-12-02; he had chosen 16:9 on the C pipe, for entremain in F).
 
 Summary: C to B within 5 c of just at 0.44–0.50; C′ steady, +20 c; D″ 0…+15 c pinched; E″ −5 c at 0.85;
 F″ −6 c at 0.75; B♭′ (9:5 fork) +1 c. The sub-tonic plays its upper register (Norm: doesn't matter).
+
+Norm (2026-12-02): the 9:5 fork is fine; C′ at +20 c is acceptable for now. Next: the play page (wider
+bag-pressure range for this instrument, thumb pinch on the WARBL).
