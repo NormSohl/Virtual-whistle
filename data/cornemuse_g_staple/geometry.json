@@ -1,0 +1,180 @@
+{
+  "_note": "Staple model (2026-12-03, NEW; the published cornemuse_g is untouched): data/cornemuse_g with a real reed staple in front of the bore instead of the lumped reed volume (preset 'staple_reed', render/cornemuse.py apply_staple_reed). Earlier note: Cornemuse in modern G (tune/cornemuse_g_design.py): the modern-C cornemuse (data/cornemuse_c) x 2/3, then stretched below the socket so hole 7 open plays G4 at A440, and refitted. Stretch x0.9945. Staple design: stretch x0.9665 below the throat, vents at 327.2 mm.",
+  "length": 428.55,
+  "body_od": 18.667,
+  "bore": {
+    "throat_diameter": 2.667,
+    "points": [
+      [
+        23.33,
+        2.667
+      ],
+      [
+        69.26,
+        3.0
+      ],
+      [
+        170.56,
+        5.467
+      ],
+      [
+        222.57,
+        7.0
+      ],
+      [
+        388.03,
+        10.0
+      ],
+      [
+        428.55,
+        18.667
+      ]
+    ]
+  },
+  "holes": [
+    {
+      "name": "Th",
+      "position": 96.413,
+      "traced_diameter": 3.333,
+      "back": true,
+      "copy_diameter": 2.0,
+      "_copy_note": "Norm's copy, measured 2026-12-02"
+    },
+    {
+      "name": "1",
+      "position": 118.193,
+      "traced_diameter": 4.0,
+      "copy_diameter": 3.333,
+      "_copy_note": "Norm's copy, measured 2026-12-02"
+    },
+    {
+      "name": "2",
+      "position": 140.68,
+      "traced_diameter": 4.667,
+      "copy_diameter": 3.333,
+      "_copy_note": "Norm's copy, measured 2026-12-02"
+    },
+    {
+      "name": "3",
+      "position": 161.76,
+      "traced_diameter": 5.667,
+      "copy_diameter": 4.467,
+      "_copy_note": "Norm's copy, measured 2026-12-02 (6.7 confirmed; earlier answers 5 and 6.8)"
+    },
+    {
+      "name": "4",
+      "position": 210.24,
+      "traced_diameter": 6.0,
+      "copy_diameter": 4.0,
+      "_copy_note": "Norm's copy, measured 2026-12-02"
+    },
+    {
+      "name": "5",
+      "position": 234.133,
+      "traced_diameter": 6.933,
+      "_note": "oval 9 x 12, equal-area circle",
+      "copy_diameter": 4.533,
+      "_copy_note": "Norm's copy, measured 2026-12-02"
+    },
+    {
+      "name": "6",
+      "position": 260.833,
+      "traced_diameter": 5.667,
+      "copy_diameter": 3.333,
+      "_copy_note": "Norm's copy, measured 2026-12-02"
+    },
+    {
+      "name": "7",
+      "position": 283.32,
+      "traced_diameter": 4.333,
+      "_note": "doubled, one plugged with wax: one hole modelled",
+      "copy_diameter": 3.333,
+      "_copy_note": "Norm's copy, measured 2026-12-02"
+    }
+  ],
+  "reed_volume_start": 0.7,
+  "tonic": "G",
+  "chart": [
+    {
+      "note": "F",
+      "pattern": "xxxxxxxx",
+      "semitones": -2,
+      "just_cents": -204
+    },
+    {
+      "note": "G",
+      "pattern": "xxxxxxxo",
+      "semitones": 0,
+      "just_cents": 0
+    },
+    {
+      "note": "A",
+      "pattern": "xxxxxxoo",
+      "semitones": 2,
+      "just_cents": 204
+    },
+    {
+      "note": "B",
+      "pattern": "xxxxxooo",
+      "semitones": 4,
+      "just_cents": 386
+    },
+    {
+      "note": "C",
+      "pattern": "xxxxoooo",
+      "semitones": 5,
+      "just_cents": 498
+    },
+    {
+      "note": "D",
+      "pattern": "xxxooooo",
+      "semitones": 7,
+      "just_cents": 702
+    },
+    {
+      "note": "E",
+      "pattern": "xxoooooo",
+      "semitones": 9,
+      "just_cents": 884
+    },
+    {
+      "note": "F'",
+      "pattern": "xoxxoooo",
+      "semitones": 10,
+      "just_cents": 996,
+      "fork": true,
+      "_note": "Forked F above C (thumb, holes 2 and 3 down), 16:9 from G: as the C pipe's B-flat fork."
+    },
+    {
+      "note": "F#",
+      "pattern": "xooooooo",
+      "semitones": 11,
+      "just_cents": 1088
+    },
+    {
+      "note": "G'",
+      "pattern": "oooooooo",
+      "semitones": 12,
+      "just_cents": 1200
+    }
+  ],
+  "_chart_note": "The C pipe's chart a fifth up: F sub-tonic all closed, G = hole 7 open (tonic G4 at A440), one hole at a time, thumb = G'; fork xoxxoooo = F'. Targets just from G.",
+  "vents": [
+    {
+      "position": 327.22,
+      "diameter": 4.467,
+      "count": 2,
+      "_note": "Norm 2026-12-02: two vent holes on opposite sides, 6.7 mm, centreline 110 mm from the bell end; always open. Modelled as one hole of the combined area (9.5 mm)."
+    }
+  ],
+  "tuning_limits": {
+    "dmin": 1.7,
+    "dcap": 6.0,
+    "gap": 8.0,
+    "first_hole_min": 50.3,
+    "last_hole_max": 314.2,
+    "_note": "tune/cornemuse_holes.py limits, the C pipe's x 2/3.",
+    "_thumb": "Norm: the thumb hole may sit anywhere at or above hole 1 (it is on the back, so it can't clash), never below; its height matters for how well the octave speaks. 8 mm is the model's own limit at 96 kHz, not a physical one."
+  },
+  "throat_top": 23.333
+}

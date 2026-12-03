@@ -1,0 +1,48 @@
+{
+  "hole_dia": [
+    2.245,
+    2.805,
+    1.899,
+    2.44,
+    3.694,
+    4.441,
+    4.824,
+    3.651
+  ],
+  "hole_pos": [
+    71.6,
+    83.8,
+    116.1,
+    144.69,
+    184.1,
+    204.4,
+    241.33,
+    273.22
+  ],
+  "vent_dia": [
+    3.679
+  ],
+  "reed_volume_cm3": 0.237,
+  "playing_breath": 0.47,
+  "fixed_dia": [
+    1
+  ],
+  "reed": {
+    "reed_width_mm": 3.333,
+    "reed_opening_mm": 0.2,
+    "reed_freq_hz": 6750.0,
+    "staple_area_mm2": 5.585,
+    "_note": "The C pipe's reed x 2/3 (width, opening), resonance x 3/2; staple opening = throat."
+  },
+  "_note": "16 pouces (G) with a real reed staple, fitted (tune/cornemuse_g_staple_design.py): tonic G4 at A440 (hole 7), just intervals from G, fork xoxxoooo at 16:9 via hole 1's size (fixed_dia).",
+  "staple_reed": {
+    "top": -11.333,
+    "flat_area": 2.106,
+    "round_d": 2.133,
+    "round_from": -6.0,
+    "socket": 8.667,
+    "socket_taper": 2.667,
+    "blades_cm3": 0.1037,
+    "_note": "Norm's Irish-style staple (3.2 mm copper tube, 30 mm, flattened to 1.2 mm at the reed end, 13 mm in the socket) x 2/3; blades 0.35 cm3 at C size (best overall tone in tune/staple_tone.py)."
+  }
+}
