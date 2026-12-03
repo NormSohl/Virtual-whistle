@@ -137,3 +137,10 @@ Norm: D on a real 16-pouce is most likely x xxo xxoo (here `xxxoxxoo`). In the c
 - F♯: plain `xooooooo` −19/−44/−46 (hole 1's size is held for the F′ fork); `xooxoooo` −11/−15/−12.
 - G′: plain `oooooooo` +15/−1/+50, −11 dB; `oxxooooo` −29/−40/−9, −5 dB; others −12 to −7 dB.
 Which of these a piper really uses is Norm's call (the chart is also what the WARBL fingers).
+
+### Evenness (Norm: tonic-scale notes take no cross fingering; E, F#, G' stay plain; D keeps his fork)
+Level vs G in the recordings (chanter above 300 Hz, median over held notes): track 6 F −1.4, A +0.2, B♭ −1.9,
+C −1.9, D −1.6 dB; track 15 (16-pouce, 0-65 s) D −3.7, E −4.9 (one note), F′ 0. The model (cornemuse_g_staple,
+bag 0.47): A −2, B −4, C −5, D +2, E −9, F′ 0, F♯ −1, G′ −11 (published cornemuse_g: E −10, G′ −5).
+Hole 2 bigger and lower (E) or a bigger thumb hole (G′) make them no louder (E −13 dB, G′ −11 to −13).
+The quiet notes are those where the reed barely closes at bag 0.47 (E 4 %, G′ 10 %).
