@@ -186,6 +186,12 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
         <button class="btn ghost" id="midiBtn" type="button">Connect WARBL</button>
         <button class="btn ghost" id="recBtn" type="button">Record</button>
       </div>
+      <label class="field">Blowing effort (WARBL)<select id="effortSel" title="How hard you blow on the WARBL to reach the same breath in the model. Lower is easier; the model's own pressures, tuning and register breaks stay as they are.">
+        <option value="1">100 % (as tuned)</option>
+        <option value="0.85">85 %</option>
+        <option value="0.7">70 %</option>
+        <option value="0.55">55 %</option>
+      </select></label>
       <dl class="readout">
         <dt>Fingering</dt><dd id="patOut">xxxxxx</dd>
         <dt>Breath</dt><dd id="breathOut">0 Pa</dd>
@@ -774,7 +780,21 @@ let streamInfo = null, rawSeen = false, uiPending = false, keepalive = null;
 // own pressures (and so its tuning and register breaks) while the player picks how hard to blow.
 // 0.75 means it takes a third more real pressure than the model's own to play a note: Norm's choice by ear
 // (2026-11-10, picked from 0.5x-3x).
-const breathGain = 0.75;
+const BREATH_GAIN_TUNED = 0.75;
+// Blowing effort: the player's own setting on top (Norm 2026-12-02: full pressure is hard work, mostly for
+// the overblown cornemuse). 0.7 = 70 % of the real pressure reaches the same model breath. Saved per browser.
+let effort = 1;
+try { const v = Number(localStorage.getItem('vw.effort')); if (v > 0 && v <= 1) effort = v; } catch (e) {}
+let breathGain = BREATH_GAIN_TUNED / effort;
+{
+  const sel = document.getElementById('effortSel');
+  if (![...sel.options].some((o) => Number(o.value) === effort)) effort = 1;
+  sel.value = String(effort); breathGain = BREATH_GAIN_TUNED / effort;
+  sel.addEventListener('change', () => {
+    effort = Number(sel.value); breathGain = BREATH_GAIN_TUNED / effort;
+    try { localStorage.setItem('vw.effort', String(effort)); } catch (e) {}
+  });
+}
 function scheduleUi() {
   if (uiPending) return;
   uiPending = true;
