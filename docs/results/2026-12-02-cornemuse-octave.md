@@ -81,3 +81,28 @@ Register map, cents above C4 (targets B♭ −204, C 0 … C′ 1200; overblown 
 
 Next: put the overblown notes into the fit (hole positions and the upper bore together), keep B♭ in its
 first register to ~0.75, and hold the holes nearer the original layout.
+
+## 4. Norm's decisions, and the pinched thumb (`tune/cornemuse_pinch.py`)
+
+Norm (2026-12-02): the sub-tonic jumping doesn't matter, only the notes that extend the scale; leaving the
+reamer profile is fine; a longer chanter if needed, named by Blanc's sizes (a C chanter is a 23-pouce);
+pinching the thumb hole is fine.
+
+Run-1 instrument, cents above C4, rows = thumb-hole openness, columns = bag pressure 0.56 / 0.65 / 0.75 / 0.85:
+
+| | thumb | 0.56 | 0.65 | 0.75 | 0.85 |
+|---|---|---|---|---|---|
+| D″ (1404) | closed | 207 | 208 | 208 | 208 |
+| | 0.15 | 1396 | 1401 | 1406 | 1409 |
+| | 0.30 | 1398 | 1402 | 1407 | 1411 |
+| E″ (1586) | closed | 389 | 389 | 390 | 1603 |
+| | 0.15 | 487 | 1621 | 1621 | 1621 |
+| F″ (1698) | closed | 496 | 492 | 489 | 1697 |
+| | 0.15 | 592 | 647 | 1727 | 1729 |
+
+- **D″: thumb pinched** (15–30 % open), within 8 c of just from 0.56 to 0.85.
+- **E″: thumb closed, 0.85**, 17 c sharp (pinched it speaks lower, from 0.65, but 35 c sharp).
+- **F″: thumb closed, 0.85**, 1 c flat.
+
+The whole extension D5–F5 plays. Open: E″ 17 c sharp and needs 0.85; the holes still bunch (1 and 2 are 8 mm
+apart). The play page caps bag pressure at 0.56, so this instrument needs a wider pad range there.

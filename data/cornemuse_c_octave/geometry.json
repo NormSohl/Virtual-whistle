@@ -1,5 +1,5 @@
 {
-  "_note": "Grande cornemuse bourbonnaise, 24 pouces, with a second register (tune/cornemuse_octave_design.py): the modern-C stage-1 design with a 3.4 mm throat, the upper cone widened to 5.5 mm at 107, 10.0 mm at 265, 12.5 mm at 346, and a 0.48 cm3 reed. Stretch x1.0841 below the socket.",
+  "_note": "Grande cornemuse bourbonnaise, 23 pouces (Blanc's name for a C chanter), with a second register (tune/cornemuse_octave_design.py): the modern-C stage-1 design with a 3.4 mm throat, the upper cone widened to 5.5 mm at 107, 10.0 mm at 265, 12.5 mm at 346, and a 0.48 cm3 reed. Stretch x1.0841 below the socket.",
   "length": 720.61,
   "body_od": 28,
   "bore": {
@@ -178,7 +178,8 @@
       "note": "D''",
       "pattern": "xxxxxxoo",
       "semitones": 14,
-      "just_cents": 1404
+      "just_cents": 1404,
+      "thumb": 0.2
     },
     {
       "note": "E''",
@@ -193,5 +194,5 @@
       "just_cents": 1698
     }
   ],
-  "_overblown_note": "Second-register notes: the bottom-octave fingering at higher bag pressure. Not in 'chart', so the hole tuner leaves them alone; checked by --map."
+  "_overblown_note": "Second-register notes: the bottom-octave fingering at higher bag pressure. Not in 'chart', so the hole tuner leaves them alone; checked by --map. 'thumb' = thumb-hole openness when pinched (Norm 2026-12-02: pinching is fine); absent = closed."
 }

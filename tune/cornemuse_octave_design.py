@@ -1,4 +1,4 @@
-"""Grande cornemuse bourbonnaise, 24 pouces, with a second register: a new fit of the modern-C pipe.
+"""Grande cornemuse bourbonnaise, 23 pouces (Blanc's name for a C chanter), with a second register: a new fit of the modern-C pipe.
 
 Norm (2026-12-02): the originals overblow by several notes, and that matters. Leave the current models
 (data/cornemuse_c, data/cornemuse_g) alone; start a whole new fitting from the same starting point (the
@@ -42,7 +42,7 @@ UPPER = {1: 5.5, 2: 10.0, 3: 12.5}             # bore point index -> diameter, m
 REED_VOLUME = 0.48                             # cm3 (was 0.8)
 MAP_BREATHS = [0.40, 0.44, 0.47, 0.50, 0.56, 0.62, 0.68, 0.74, 0.80, 0.86, 0.92]
 OVERBLOWN = [  # the second register: the bottom-octave fingering, harder (Swayne: "by increasing the bag pressure")
-    {"note": "D''", "pattern": "xxxxxxoo", "semitones": 14, "just_cents": 1404},
+    {"note": "D''", "pattern": "xxxxxxoo", "thumb": 0.2, "semitones": 14, "just_cents": 1404},   # thumb pinched (Norm: fine)
     {"note": "E''", "pattern": "xxxxxooo", "semitones": 16, "just_cents": 1586},
     {"note": "F''", "pattern": "xxxxoooo", "semitones": 17, "just_cents": 1698},
 ]
@@ -56,7 +56,7 @@ def start() -> tuple[dict, dict]:
     pts[0][1] = THROAT
     for i, d in UPPER.items():
         pts[i][1] = d
-    g["_note"] = ("Grande cornemuse bourbonnaise, 24 pouces, with a second register (tune/cornemuse_octave_design.py): "
+    g["_note"] = ("Grande cornemuse bourbonnaise, 23 pouces (Blanc's name for a C chanter), with a second register (tune/cornemuse_octave_design.py): "
                   f"the modern-C stage-1 design with a {THROAT} mm throat, the upper cone widened to "
                   f"{', '.join(f'{d} mm at {pts[i][0]:.0f}' for i, d in UPPER.items())}, and a {REED_VOLUME} cm3 reed.")
     g["overblown"] = OVERBLOWN
@@ -192,7 +192,7 @@ def main() -> None:
         print(f"iter {it}: hole1 {pre['hole_dia'][1]:.2f} mm, fork {fork_err(pre):+.1f} c, "
               f"C {c_abs(pre):+.1f} c, hole7 {pre['hole_dia'][7]:.2f}", flush=True)
     pre = run_tuner(pre)
-    pre["_note"] = ("Grande cornemuse bourbonnaise 24 pouces with a second register, fitted (tune/cornemuse_octave_design.py): "
+    pre["_note"] = ("Grande cornemuse bourbonnaise 23 pouces with a second register, fitted (tune/cornemuse_octave_design.py): "
                     "tonic C4 at A440 (hole 7), just intervals from C, fork xoxxoooo at 16:9 via hole 1's size.")
     p_out.write_text(json.dumps(pre, indent=2) + "\n")
     print("holes", json.dumps({k: pre[k] for k in ("hole_dia", "hole_pos", "vent_dia")}), flush=True)
