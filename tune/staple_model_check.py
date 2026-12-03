@@ -16,6 +16,8 @@ BAGS = [0.42, 0.47, 0.56]
 
 
 def profile(seg, sr, f0, M=12):   # as tune/staple_tone.py (not imported: it switches the instrument on import)
+    if not f0 == f0:              # silent / unmeasured note
+        return np.full(M, np.nan)
     n = int(0.2 * sr); acc = np.zeros(M); fr = np.fft.rfftfreq(n, 1 / sr)
     for j in range(0, len(seg) - n, n // 2):
         q = np.abs(np.fft.rfft(seg[j:j + n] * np.hanning(n))) ** 2

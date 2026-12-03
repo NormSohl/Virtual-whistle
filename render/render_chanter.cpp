@@ -168,6 +168,9 @@ int main(int argc, char** argv) {
     rp.stiffeningOnset = float(get("reed_stiffening_onset", rp.stiffeningOnset));
     rp.curlFreqRise = float(get("reed_curl_freq_rise", rp.curlFreqRise));
     rp.leak = float(get("reed_leak", rp.leak));
+    rp.pressureStiffening = float(get("reed_pressure_stiffening", rp.pressureStiffening));
+    rp.pressureKnee = float(get("reed_pressure_knee", rp.pressureKnee));
+    rp.pumpWidth = float(get("reed_pump_area_mm2", 0.0) * 1e-6);
 
     vw::ChanterSettings s;
     s.sampleRate = float(get("sample_rate", 96000));

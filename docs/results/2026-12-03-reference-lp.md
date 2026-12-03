@@ -220,3 +220,16 @@ Tone wobble per pitch wobble (mean h2-8 dB rms ÷ pitch rms c): recording A 3.7 
 Redesigned with plain D (xxxooooo) and E (xxoooooo), forked G′ kept: within 3 c at bag 0.47 and legato; levels vs G
 F +1, A −3, B −4, C −5, D −12, E −7, F′ −2, F♯ −8, G′ −7 dB; reed closed on D 7 %. D sags 28 c at bag 0.56 (fork:
 74), so the page's pad is back to the standard 0.42-0.56. Tone gap +2.8 dB. The quiet D is open again.
+
+### The fuller reed of van Walstijn & Avanzini 2007 (Part II), on the plain-D model, nothing retuned
+Their lumped reed: stiffness per area flat to a knee, then rising with the pressure across the reed (x2.8 by
+~2.7 kH, their Fig. 3; resonance rises with it, mass constant), plus the flow the moving reed pumps (u_r = S_r dy/dt).
+tune/reed_lumped_test.py; settings `reed_pressure_stiffening`, `reed_pressure_knee`, `reed_pump_area_mm2`, all off.
+- Pressure stiffening (slope 0.4-1.6, knee 0.3-0.5): D -12 -> -5 dB, but the reed never closes (0 %), tone 15-17 dB
+  duller than track 6, low F jumps an octave, and with a steep slope or low knee no note holds a pitch. Same failure as
+  the earlier stiffening/curling tries: what makes D louder here is the reed no longer clapping shut.
+- Pumped flow (S_r 10-30 mm2): D unchanged (-12), notes shift up to 160 c, tone 1.6-2 dB duller.
+- Both: D -4/-5 but reed never closes, dull.
+Their model is a clarinet reed curling onto a lay; a double reed closes on itself, so the curve may not carry over.
+Conclusion: the reed model doesn't fix the quiet D without losing the closing that makes the tone. Not adopted;
+published and staple renders unchanged (byte-identical with the settings off).

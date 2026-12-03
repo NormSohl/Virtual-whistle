@@ -49,6 +49,13 @@ struct DoubleReedParams {
                                   // steeply as it curls). 0 = from the start (as the plain `stiffening`).
     float curlFreqRise = 0.f;     // reed resonance x (1 + curlFreqRise * c^1) as it curls (c = 0..1 past the onset):
                                   // a shorter, lighter part is left free (same source). 0 = fixed resonance.
+    float pressureStiffening = 0.f; // van Walstijn & Avanzini 2007 (Acta Acustica 93:435), clarinet reed curling onto the lay:
+                                  // stiffness per area flat up to a knee, then rising ~linearly with the pressure across the
+                                  // reed (their Fig. 3: x2.8 from ~0.5 to ~2.7 x k H); constant mass, so the resonance rises
+                                  // as sqrt. Slope per k H of pressure past the knee; 0 = constant stiffness (published).
+    float pressureKnee = 0.5f;    // where that rise starts, as a fraction of k H
+    float pumpWidth = 0.f;        // reed-induced flow u_r = S_r dy/dt (same source, eq. 6): S_r = pumpWidth x tip width x
+                                  // an effective length; given here as the area S_r in m^2 directly. 0 = off (published).
     float leak = 0.f;             // opening (fraction of rest) the flow still sees when the blades meet: a double reed
                                   // never seals; its edges keep leaking (Almeida, Vergez & Causse 2007: ~10 % of the
                                   // peak flow). 0 = seals (the published models).
@@ -79,12 +86,12 @@ public:
 
     float closingPressure() const { return p_.stiffness * p_.opening; }
 
-    void coeffs(double w, float& k1, float& k2, float& kp) const {
+    void coeffs(double w, float& k1, float& k2, float& kp, double stiffness = 0.0) const {
         const double A = double(fs_) * fs_ / (w * w), B = double(fs_) / (2.0 * p_.q * w);
         const double c0 = A + B;
         k1 = float((2.0 * A - 1.0) / c0);
         k2 = float((B - A) / c0);
-        kp = float(-1.0 / (double(p_.stiffness) * c0));
+        kp = float(-1.0 / ((stiffness > 0.0 ? stiffness : double(p_.stiffness)) * c0));
     }
 
     float process(float pm, float a) {
@@ -96,14 +103,26 @@ public:
             drive -= p_.stiffening * p_.stiffness * p_.opening * c * c * c;
             if (p_.curlFreqRise > 0.f && c > 0.f) coeffs(w_ * (1.0 + double(p_.curlFreqRise) * c), k1, k2, kp);
         }
+        if (p_.pressureStiffening > 0.f) {
+            const float x = dp1_ / (p_.stiffness * p_.opening) - p_.pressureKnee;
+            if (x > 0.f) {
+                const double r = 1.0 + double(p_.pressureStiffening) * x;     // stiffness ratio; mass constant
+                coeffs(w_ * std::sqrt(r), k1, k2, kp, double(p_.stiffness) * r);
+            }
+        }
         float y = k1 * y1_ + k2 * y2_ + kp * drive;
         if (y < -p_.opening) y = -p_.opening;
         y2_ = y1_;
         y1_ = y;
         float h = p_.opening + y;
         if (p_.leak > 0.f && h < p_.leak * p_.opening) h = p_.leak * p_.opening;
-        const float base = alpha_ * (2.f * a + zc_ * (2.f * fs_ * pc1_ + dc1_));
+        float base = alpha_ * (2.f * a + zc_ * (2.f * fs_ * pc1_ + dc1_));
         const float zEff = alpha_ * z0_;
+        float ur = 0.f;
+        if (p_.pumpWidth > 0.f) {            // blades closing (y falling) push air into the bore
+            ur = -p_.pumpWidth * (y1_ - y2_) * fs_;
+            base += zEff * ur;
+        }
         const float q = pm - base;
         float dp, u;
         if (h <= 0.f) {
@@ -121,7 +140,7 @@ public:
             u = (q >= 0.f ? 1.f : -1.f) * Seff * s * sqrt2rho_;
         }
         dp1_ = dp;
-        u_ = u;
+        u_ = u + ur;
         const float p = base + zEff * u;
         const float dpdt = 2.f * fs_ * (p - pc1_) - dc1_;
         pc1_ = p;
