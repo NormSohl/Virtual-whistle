@@ -37,12 +37,12 @@
   "_note": "Staple model of the 16 pouces (G): starts from the published cornemuse_g preset; not yet retuned.",
   "staple_reed": {
     "top": -11.333,
-    "flat_area": 2.106,
-    "round_d": 2.133,
+    "flat_area": 2.632,
+    "round_d": 2.667,
     "round_from": -6.0,
     "socket": 8.667,
     "socket_taper": 2.667,
-    "blades_cm3": 0.1037,
-    "_note": "Norm's Irish-style staple (3.2 mm copper tube, 30 mm, flattened to 1.2 mm at the reed end, 13 mm in the socket) x 2/3; blades 0.35 cm3 at C size (best overall tone in tune/staple_tone.py)."
+    "blades_cm3": 0.1481,
+    "_note": "A staple like Norm's Irish one (30 mm, flattened to 1.2 mm at the reed end, 13 mm in the socket) but 4.0 mm inside, blades 0.5 cm3 at C size, x 2/3: the 3.2 mm staple let the low notes flip (tune/staple_reed_sweep.py)."
   }
 }

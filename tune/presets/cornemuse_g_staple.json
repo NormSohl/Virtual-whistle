@@ -1,26 +1,26 @@
 {
   "hole_dia": [
-    2.245,
-    2.805,
-    1.899,
-    2.44,
-    3.694,
-    4.441,
-    4.824,
-    3.651
+    2.507,
+    2.197,
+    2.929,
+    3.498,
+    4.885,
+    5.341,
+    5.766,
+    4.155
   ],
   "hole_pos": [
-    71.6,
-    83.8,
-    116.1,
-    144.69,
-    184.1,
-    204.4,
-    241.33,
-    273.22
+    63.0,
+    71.0,
+    86.4,
+    113.3,
+    173.4,
+    191.4,
+    225.3,
+    259.39
   ],
   "vent_dia": [
-    3.679
+    4.616
   ],
   "reed_volume_cm3": 0.237,
   "playing_breath": 0.47,
@@ -37,12 +37,12 @@
   "_note": "16 pouces (G) with a real reed staple, fitted (tune/cornemuse_g_staple_design.py): tonic G4 at A440 (hole 7), just intervals from G, fork xoxxoooo at 16:9 via hole 1's size (fixed_dia).",
   "staple_reed": {
     "top": -11.333,
-    "flat_area": 2.106,
-    "round_d": 2.133,
+    "flat_area": 2.632,
+    "round_d": 2.667,
     "round_from": -6.0,
     "socket": 8.667,
     "socket_taper": 2.667,
-    "blades_cm3": 0.1037,
-    "_note": "Norm's Irish-style staple (3.2 mm copper tube, 30 mm, flattened to 1.2 mm at the reed end, 13 mm in the socket) x 2/3; blades 0.35 cm3 at C size (best overall tone in tune/staple_tone.py)."
+    "blades_cm3": 0.1481,
+    "_note": "A staple like Norm's Irish one (30 mm, flattened to 1.2 mm at the reed end, 13 mm in the socket) but 4.0 mm inside, blades 0.5 cm3 at C size, x 2/3: the 3.2 mm staple let the low notes flip (tune/staple_reed_sweep.py)."
   }
 }
