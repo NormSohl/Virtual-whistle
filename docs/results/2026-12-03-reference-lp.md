@@ -161,3 +161,15 @@ byte-identically. On cornemuse_g_staple, nothing retuned, bag 0.47:
 It steadies the pitch against bag pressure, but the reed stops clapping shut (E first) and the tone dulls. A real
 reed still claps shut at its tip: a single-mass reed can't close at the tip while the root stays stiff, and a
 stiffer reed would also be blown harder (the bag pressure here is a fraction of the uniform reed's closing pressure).
+
+Stiffening with the bag raised until the reed claps shut again (Norm: try it), same relative range (−11 % to +19 %):
+
+| stiffening, bag | worst pitch drift over the range | tone gap mean | levels vs G |
+|---|---|---|---|
+| 0, 0.47 (as designed) | D 75, G′ 30, E 18 c | +1.6 dB | −6..+2 |
+| 0.05, 0.52 | F 115, D 84, G′ 29 c | +2.4 | −6..+1 |
+| 0.1, 0.56 | F 119, D 64, C 35 c | +3.8 | −7..0 |
+| 0.2, 0.62 | F 1197 (octave), C 44, D 40 c | +2.3 | −8..0 |
+
+At 0.05 and bag 0.52 every note closes 16-27 % (more even than now), but once blown hard enough to close, the
+stiffened reed drifts as much as the uniform one and the low F becomes unsteady at the top of the range. Not adopted.
