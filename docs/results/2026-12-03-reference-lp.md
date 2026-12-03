@@ -244,3 +244,11 @@ published and staple renders unchanged (byte-identical with the settings off).
 - Conical top, reamer points kept (tune/staple_cone_top_test.py, not retuned): staple tip/throat 1.8/2.2 mm: D -12 ->
   -7 dB, D 2nd peak 2.23 f, reed closes 25 % on D, tone gap +0.6; but E, F#, G' 2-3 dB quieter and pitches move
   up to 200 c (would need a redesign). 2.0/2.67: D unchanged. Not adopted yet.
+
+### Conical top, full redesign (Norm: option 1) — tried, not adopted yet
+Staple 1.8 -> 2.2 mm, throat 2.2 mm, straight to the reamer's 3.0 mm point (kept); everything retuned
+(new `staple_reed` keys `socket_d`, `throat_d` in render/cornemuse.py; files in build/cone_top/, not in the model).
+- D fixed: -12 -> -7 dB vs G, steady over bag 0.42-0.56, reed closes 26 %. Low notes steady except F.
+- But F# and G' come out 93 c flat: hole 1 would have to sit above the thumb hole limit (its size is held for
+  the F' fork). F# -13 dB. F jumps an octave at bag 0.56, E -177 c there. Holes 2-3 moved ~30 mm.
+- The staple model with the cylindrical top stays as it was (renders byte-identical).

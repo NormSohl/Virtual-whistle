@@ -68,8 +68,9 @@ def apply_staple_reed(cfg: dict, g: dict, r: dict) -> None:
     blades as a tube above the staple, narrowing to the tip (then blades_cm3 is only what is left over)."""
     top, sock = r["top"], r["socket"]
     d_flat = 2.0 * math.sqrt(r["flat_area"] / math.pi)
-    throat = g["bore"]["throat_diameter"]
-    prof = [(top, d_flat), (r["round_from"], r["round_d"]), (sock, r["round_d"]), (sock + r.get("socket_taper", 4.0), throat)]
+    throat = r.get("throat_d", g["bore"]["throat_diameter"])   # optional: narrower throat, conical top (2026-12-03)
+    sock_d = r.get("socket_d", r["round_d"])                     # optional: staple tapering round_d -> socket_d
+    prof = [(top, d_flat), (r["round_from"], r["round_d"]), (sock, sock_d), (sock + r.get("socket_taper", 4.0), throat)]
     if r.get("blades_len", 0) > 0:      # blades as a tube narrowing to the tip (Norm 2026-12-03: the reed continues the taper)
         top = top - r["blades_len"]
         prof.insert(0, (top, 2.0 * math.sqrt(r["blades_tip_area"] / math.pi)))
