@@ -93,3 +93,28 @@ Model (tune/vibrato_test.py): the first open hole's openness swung at 5.5 Hz bet
 Halving friction gains 3-5 dB on the upper notes, overshoots the low F, needs a retune, and below 0.5 D is
 unstable. It brightens everything alike; the gap has a shape (1.2-1.9 kHz, above 3.8 kHz). A small lever
 here, unlike on the whistle. A/B renders (scale, 1.0 vs 0.5, same loudness) sent to Norm to judge by ear.
+
+## The reed: a real staple brings the buzz back (tune/staple_tone.py)
+Norm: a real reed crowed on its own sounds like a crow, much brighter than a sine.
+- The model reed does beat: closed 24-26 % of each cycle on F/A, 7-10 % on D/F′ (new diagnostic outputs in
+  render_chanter: output 2 = reed opening / rest opening, 3 = reed flow). Yet the pressure at the reed is nearly
+  a sine: the lumped reed volume (one compliance) swallows the flow pulses. Crow test (the reed on a bare
+  45 × 2.7 mm staple): ~1 kHz, h2..h8 −15 to −40 dB radiated: brighter, still far from a real crow.
+- The staple of tune/cornemuse_staple.py (Norm's Irish-style 3.2 mm copper tube, × 2/3 on this pipe) in place of
+  the lumped volume, nothing retuned (C-pipe sizes; per note reed brightness h2-8 / radiated gap to the recording):
+
+| reed | F | G | A | C | D | F′ | mean gap | out of register |
+|---|---|---|---|---|---|---|---|---|
+| published (lumped) | −33/−3 | −34/+3 | −33/−1 | −35/+18 | −42/+17 | −40/+13 | +7.8 | – |
+| staple 30, blades 0.17 | −22/−9 | −23/−8 | −22/−9 | −25/+7 | −22/+1 | jump | −3.4 | E F′ F♯ |
+| staple 30, blades 0.25 | −22/−8 | −24/−7 | −24/−8 | −26/+10 | −25/+4 | −26/+1 | −1.5 | E F♯ |
+| staple 30, blades 0.35 | −22/−9 | −26/−5 | −25/−6 | −25/+9 | −31/+7 | −27/+1 | −0.5 | E G′ |
+| staple 30, blades 0.5 | | −30/−2 | −28/−2 | −26/+10 | −33/+12 | −31/+6 | | E F♯ G′ (F odd) |
+| staple 40, blades 0.25 | −21/−8 | −24/−8 | −23/−9 | −27/+8 | −28/+3 | −26/−3 | −2.5 | F♯ G′ |
+| staple 22, blades 0.25 | −22/−8 | −24/−7 | −23/−8 | −26/+9 | −25/+5 | jump | −1.9 | E F′ F♯ G′ |
+
+  The staple lifts the reed's harmonics 10-20 dB and closes the mean gap; what is left has the fixed-colour shape
+  (low notes now brighter than the record, C/D still short). Cost, as in PR #9: the top notes (E, F♯, G′) leave
+  their register and every note moves (up to ~130 c), so adopting it means redesigning the G pipe around the
+  staple (throat / upper bore, then holes). A/B scale renders (published vs staple 30 × 3.2, blades 0.35) sent to
+  Norm.

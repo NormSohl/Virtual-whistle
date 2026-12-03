@@ -172,6 +172,7 @@ int main(int argc, char** argv) {
     s.wallLoss = float(get("wall_loss", s.wallLoss));
     s.noise = float(get("noise", s.noise));
     s.mouthpieceOut = get("output", 0) != 0;
+    const int outMode = int(get("output", 0));   // 0 radiated, 1 mouthpiece pressure, 2 reed opening, 3 reed flow
     s.radiation = get("radiation", 1) != 0;
 
     int nHoleCols = 0;
@@ -217,6 +218,8 @@ int main(int argc, char** argv) {
         for (int h = 0; h < g.numHoles; ++h) m.setOpenness(h, A.o[h] + (B.o[h] - A.o[h]) * u);
         if (i % 32 == 0) m.setBreath(A.breath + (B.breath - A.breath) * u);
         out[i] = m.process();
+        if (outMode == 2) out[i] = m.reed().opening() / rp.opening;   // reed tip opening / rest opening (diagnostic)
+        else if (outMode == 3) out[i] = m.reed().flow() * 1e3f;       // volume flow through the reed, L/s (diagnostic)
     }
     float peak = 1e-12f;
     for (float v : out) peak = std::fabs(v) > peak ? std::fabs(v) : peak;
