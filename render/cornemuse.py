@@ -64,7 +64,7 @@ def render(cfg: dict, rows: list[list[float]], n_holes: int) -> tuple[np.ndarray
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)
         (d / "c.txt").write_text("".join(f"{k} = {v}\n" for k, v in cfg.items()))
-        head = "t," + ",".join(f"o{i}" for i in range(1, n_holes + 1)) + ",breath\n"
+        head = ",".join(["t"] + [f"o{i}" for i in range(1, n_holes + 1)] + ["breath"]) + "\n"
         (d / "c.csv").write_text(head + "".join(",".join(f"{v:g}" for v in r) + "\n" for r in rows))
         r = subprocess.run([str(BIN), str(d / "c.txt"), str(d / "c.csv"), str(d / "o.wav")], capture_output=True, text=True)
         if r.returncode:

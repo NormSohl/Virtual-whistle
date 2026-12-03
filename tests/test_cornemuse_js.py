@@ -160,3 +160,48 @@ out(y.join('\\n'));
             assert abs(cents(b, a)) < 2, (name, a, b)
     finally:
         cornemuse("grand_cornemuse")
+
+
+def _zc_freq(js_body: str) -> list[float]:
+    return [float(v) for v in run_js(js_body).split()]
+
+
+def test_drones_js_match_cpp():
+    """The page's drones (web/chanter-model.js) sound the pitch render/drone.py tuned with the C++ model."""
+    from render import drone as dr
+    body = """
+for (const [d, kh] of [[VW_DRONE_C, 16.5e3], [VW_DRONE_G, 11.0e3]]) {
+  const sr = 96000, m = new VwDrone(sr, d);
+  let prev = 0, zc = [];
+  for (let i = 0; i < 3 * sr; i++) {
+    m.setBag((i < 0.15 * sr ? 0.45 : 0.47) * kh);
+    const y = m.process();
+    if (i > 1.5 * sr && prev < 0 && y >= 0) zc.push(i - prev / (y - prev));
+    prev = y;
+  }
+  out(sr * (zc.length - 1) / (zc[zc.length - 1] - zc[0]));
+}
+"""
+    fc, fg = _zc_freq(body)
+    for f, name in ((fc, "c"), (fg, "g")):
+        target = dr.DRONES[name][1]
+        assert abs(1200 * np.log2(f / target)) < 3, (name, f, target)
+
+
+def test_duduk_dam_plays_its_note():
+    """The dam (a second duduk on one fingering) sounds A3 on the tonic fingering, on both duduks."""
+    from analysis.pitch import pitch_track
+    for geo in ("VW_DUDUK_A", "VW_DUDUK_X"):
+        body = f"""
+const sr = 96000, w = new VwDuduk(sr, {geo}), y = [];
+w.setDrone({{ on: true, level: 1, note: 'x1111100' }});
+for (let i = 0; i < 1.5 * sr; i++) {{
+  if (i % 128 === 0) w.setBreath(0);          // the melody player silent: only the dam sounds
+  const v = w.process();
+  if (i >= sr) y.push(v.toPrecision(6));
+}}
+out(y.join('\\n'));
+"""
+        x = np.array([float(v) for v in run_js(body).split()])
+        f = float(np.nanmedian(pitch_track(x, 96000, fmin=100, fmax=600, frame_s=0.06).freqs))
+        assert abs(1200 * np.log2(f / 220.0)) < 40, (geo, f)

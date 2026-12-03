@@ -214,6 +214,7 @@ class VwDuduk {
     this.lip = 0; this.modelBreath = 0; this.openScale = 1; this.freqScale = 1;
     // Fork lip rows as [open flags per hole, row], matched without allocating (setLip runs every block)
     this.forks = Object.entries(p.lipFork || {}).map(([k, row]) => [Array.from(k, (c) => c === 'o'), row]);
+    this.sampleRate = sampleRate; this.dam = null; this.damAmp = 0; this.damB = 0; this.damOn = false; this.dry = 0;
   }
   forkRow() {
     const o = this.m.open;
@@ -225,8 +226,31 @@ class VwDuduk {
     return null;
   }
   setOpenness(i, o, force) { this.m.setOpenness(i, o, force); }
-  setBreath(b) { this.modelBreath = vwDudukBreath(b); this.m.setBreath(this.modelBreath); }
+  setBreath(b) {
+    this.modelBreath = vwDudukBreath(b); this.m.setBreath(this.modelBreath);
+    if (this.dam) {   // the dam player: steady breath at the steadiest pitch, ramped in/out over ~70 ms of blocks
+      const t = this.damOn ? VW_DAM_BREATH : 0, d = t - this.damB;
+      this.damB += Math.abs(d) <= 0.02 ? d : Math.sign(d) * 0.02;
+      this.dam.m.setBreath(this.damB);
+      if (!this.damOn && this.damB === 0) this.dam = null;
+    }
+  }
   setWallLoss() {}
+  // Dam: { on, level, note } (note = a chart pattern, thumb x/h/o + L1..R4, 1 = closed). A second duduk of
+  // the same make, held on one fingering by its own player, independent of the melody player's breath.
+  setDrone(cfg) {
+    const on = !!(cfg && cfg.on && cfg.level > 0 && /^[xho][01]{7}$/.test(cfg.note || ''));
+    this.damOn = on;
+    if (on) {
+      if (!this.dam) { this.dam = new VwDuduk(this.sampleRate, this.p); this.damB = 0; }
+      if (this.dam.damNote !== cfg.note) {
+        const o = vwDudukPatternOpen(cfg.note);
+        for (let i = 0; i < this.dam.nh; i++) this.dam.setOpenness(i, o[i], true);
+        this.dam.damNote = cfg.note;
+      }
+      this.damAmp = cfg.level * cfg.level;
+    }
+  }
   // Which natural fingering this is, continuously: 10 - (topmost open hole) with that hole's openness as the
   // fraction, so a half-opened next hole sits halfway between the two notes' lip settings.
   fingering() {
@@ -253,24 +277,43 @@ class VwDuduk {
     this.openScale = op; this.freqScale = fr;
     this.m.setEmbouchure(op, fr);
   }
-  process() { return this.m.process(); }
+  process() {
+    const y = this.m.process();
+    this.dry = y;                                      // the melody duduk alone, for the pitch tracker
+    return this.dam ? y + this.damAmp * this.dam.m.process() : y;
+  }
 }
+// The dam's breath: mid-way in the steadiest band (0.44-0.60 of the closing pressure).
+const VW_DAM_BREATH = 0.52;
+// Chart pattern -> the model's ten hole openings: thumb x covered / h back hole open / o both open; L1..R4
+// 1 = closed; the lower back hole (bell) closed.
+function vwDudukPatternOpen(pat) {
+  const o = new Array(10).fill(0);
+  o[0] = pat[0] === 'o' ? 1 : 0; o[1] = pat[0] === 'x' ? 0 : 1;
+  for (let i = 0; i < 7; i++) o[2 + i] = pat[1 + i] === '1' ? 0 : 1;
+  return o;
+}
+// The dam's notes: the extended duduk's natural (unforked) fingerings; A3, the tonic, is the tradition.
+const VW_DAM_NOTES = [['off', 'Off']].concat(VW_DUDUK_X.chart
+  .filter(([n]) => ['E3', 'A3', 'B3', 'C#4', 'D4', 'E4'].includes(n))
+  .map(([n, pat]) => [pat, 'Dam on ' + n + (n === 'A3' ? ' (tonic)' : '')]));
 
 // On the play page: the duduk as an instrument. Output level matched to Generation D's (raw peak ~1100 at
 // full breath); pitch tracker for its range (E3 = 165 Hz, a window holding a period of the lowest bend);
 // MIDI out centred on C4.
 if (typeof VW_INSTRUMENTS !== 'undefined') {
   VW_INSTRUMENTS.duduk = {
-    name: 'Duduk (A)', holes: 7, reed: true, midiNote: 60,
+    name: 'Duduk (A)', holes: 7, reed: true, midiNote: 60, drones: VW_DAM_NOTES, droneDefault: 'x1111100',
     make: (sampleRate) => ({ w: new VwDuduk(sampleRate), rawGain: 1100 / VW_DUDUK_A.rawPeak }),
     tracker: { fmin: 140, fmax: 1000, window: 0.008 },
   };
   // 7 front fingers + thumb, no bell: chart drives the note keys and names; the bell sensor isn't played.
   VW_INSTRUMENTS.dudukX = {
     name: 'Duduk (A), extended', holes: 7, reed: true, bell: false, midiNote: 60, chart: VW_DUDUK_X.chart,
+    drones: VW_DAM_NOTES, droneDefault: 'x1111100',
     make: (sampleRate) => ({ w: new VwDuduk(sampleRate, VW_DUDUK_X), rawGain: 1100 / VW_DUDUK_X.rawPeak }),
     tracker: { fmin: 140, fmax: 1000, window: 0.008 },
   };
 }
 
-if (typeof module !== 'undefined') module.exports = { vwDesignToneHole, VwReedExciter, VwReedInstrument, VW_REED_DEFAULT, VW_DUDUK_A, VW_DUDUK_X, vwDudukGeometry, VwDuduk, vwDudukBreath, vwDudukPageBreath };
+if (typeof module !== 'undefined') module.exports = { vwDesignToneHole, VwReedExciter, VwReedInstrument, VW_REED_DEFAULT, VW_DUDUK_A, VW_DUDUK_X, vwDudukGeometry, VwDuduk, vwDudukBreath, vwDudukPageBreath, vwDudukPatternOpen, VW_DAM_NOTES, VW_DAM_BREATH };
