@@ -63,16 +63,48 @@ def main() -> None:
     g0["_note"] = ("Staple model (2026-12-03, NEW; the published cornemuse_g is untouched): data/cornemuse_g with a real "
                    "reed staple in front of the bore instead of the lumped reed volume (preset 'staple_reed', "
                    "render/cornemuse.py apply_staple_reed). Earlier note: " + g0["_note"])
+    for row in g0["chart"]:          # Norm 2026-12-03: D is fingered x xxo xxoo on a real 16-pouce
+        if row["note"] == "D":
+            row["pattern"] = "xxxoxxoo"
+            row["_note"] = ("Forked D (Norm: x xxo xxoo, the likeliest real fingering): the plain xxxooooo plays 12 dB under G "
+                            "with the reed barely closing; the fork is as loud as G and steadier over the bag range.")
     p0 = json.loads((ROOT / "tune/presets/cornemuse_g_staple_copy.json").read_text())
     # 1. stretch for G4, vents for F
     s, vp = 1.0, None
     for _ in range(3):
         s = secant(lambda x: cents(pitch_of(*with_stretch(g0, p0, x, vp), [])[0], G4), s, s * 0.98, 1.0)
         def f_err(x):
-            f = pitch_of(*with_stretch(g0, p0, s, x), ["xxxxxxxx"])
-            return cents(f[1], f[0]) + 204
-        b0 = vp if vp is not None else with_stretch(g0, p0, s)[0]["vents"][0]["position"]
-        vp = secant(f_err, b0, b0 - 6, 2.0)
+            try:
+                f = pitch_of(*with_stretch(g0, p0, s, x), ["xxxxxxxx"])
+            except RuntimeError:          # geometry refused (vent past the end, too close to a hole)
+                return float("nan")
+            e = cents(f[1], f[0]) + 204
+            return e if abs(e) < 300 else float("nan")    # F out of its register: not a solution
+        gs, _ = with_stretch(g0, p0, s)
+        lo = max(gs_h for gs_h in with_stretch(g0, p0, s)[1]["hole_pos"]) + 15.0
+        hi = gs["length"] - 8.0
+        xs = [lo + i * (hi - lo) / 12 for i in range(13)]
+        es = [f_err(x) for x in xs]
+        ok = [(x, e) for x, e in zip(xs, es) if e == e]
+        if not ok:
+            raise SystemExit(f"stretch {s:.4f}: F out of register at every vent height")
+        vp = min(ok, key=lambda t: abs(t[1]))[0]
+        pairs = [(xs[i], es[i], xs[i + 1], es[i + 1]) for i in range(12)
+                 if es[i] == es[i] and es[i + 1] == es[i + 1] and es[i] * es[i + 1] < 0]
+        if pairs:                             # regula falsi inside the bracket nearest the best point
+            xa, ea, xb, eb = min(pairs, key=lambda q: abs((q[0] + q[2]) / 2 - vp))
+            for _ in range(8):
+                xm = xa - ea * (xb - xa) / (eb - ea); em = f_err(xm)
+                if em != em:
+                    break
+                vp = xm
+                if abs(em) < 2.0:
+                    break
+                if em * ea < 0:
+                    xb, eb = xm, em
+                else:
+                    xa, ea = xm, em
+        print(f"  stretch {s:.4f}: vents at {vp:.1f} mm (F {f_err(vp):+.1f} c)", flush=True)
     g, pre = with_stretch(g0, p0, s, vp)
     g["length"] = round(g["length"], 2)
     g["bore"]["points"] = [[round(t, 2), d] for t, d in g["bore"]["points"]]

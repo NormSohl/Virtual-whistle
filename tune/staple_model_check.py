@@ -27,16 +27,19 @@ def main():
     g, p = gc.load_geometry(), cm.load_preset(); names = [r["note"] for r in g["chart"]]
     G4 = 391.9954; rows = {b: cm.chart_rows(g, b) for b in BAGS}
     f = {b: cm.pitches(g, p, b) for b in BAGS}; leg = cm.pitches(g, p, 0.47, legato=True)
+    xr, srr = cm.render(cm.config(g, p, output=0), rows[0.47], cm.n_holes(g))
+    lv = [20 * np.log10(np.sqrt(np.mean(xr[int((k + .5) * srr):int((k + .95) * srr)] ** 2)) + 1e-12) for k in range(len(names))]
+    lv = [v - lv[names.index(g["tonic"])] for v in lv]
     closed = {}
     for b in BAGS:
         xo, sr = cm.render(cm.config(g, p, output=2), rows[b], cm.n_holes(g))
         closed[b] = [np.mean(xo[int((k + 0.5) * sr):int((k + 0.95) * sr)] < 0.03) * 100 for k in range(len(names))]
     print(f"{os.environ['CORNEMUSE']}: cents from just (G4 392) | legato 0.47 | reed closed % of cycle")
-    print("note  " + "  ".join(f"{b:5.2f}" for b in BAGS) + "  legato |  " + "  ".join(f"{b:4.2f}" for b in BAGS))
+    print("note  " + "  ".join(f"{b:5.2f}" for b in BAGS) + "  legato |  " + "  ".join(f"{b:4.2f}" for b in BAGS) + " | level vs tonic dB (0.47)")
     for k, r in enumerate(g["chart"]):
         t = G4 * 2 ** (r["just_cents"] / 1200)
         c = lambda v: f"{cents(v, t):+6.0f}" if v == v else "   ---"
-        print(f"{r['note']:4s} " + " ".join(c(f[b][k]) for b in BAGS) + f"  {c(leg[k])} | " + " ".join(f"{closed[b][k]:5.0f}" for b in BAGS))
+        print(f"{r['note']:4s} " + " ".join(c(f[b][k]) for b in BAGS) + f"  {c(leg[k])} | " + " ".join(f"{closed[b][k]:5.0f}" for b in BAGS) + f" | {lv[k]:+5.0f}")
     if len(sys.argv) > 1:
         ref = json.load(open(sys.argv[1]))
         x, sr = cm.render(cm.config(g, p, output=0), rows[0.47], cm.n_holes(g)); fr = dict(zip(names, f[0.47]))

@@ -64,11 +64,15 @@ def apply_staple_reed(cfg: dict, g: dict, r: dict) -> None:
     top: top (staple's reed end, negative = above the chanter), flat_area (flattened reed end, also the
     pressure-recovery opening), round_d / round_from (round again from there), socket (staple bottom, in the
     chanter), blades_cm3 (the lumped volume left: inside the blades). The throat runs from the socket bottom
-    (+4 mm) to where the bore model starts, so the bore below is unchanged."""
+    (+4 mm) to where the bore model starts, so the bore below is unchanged. Optional blades_len / blades_tip_area: the
+    blades as a tube above the staple, narrowing to the tip (then blades_cm3 is only what is left over)."""
     top, sock = r["top"], r["socket"]
     d_flat = 2.0 * math.sqrt(r["flat_area"] / math.pi)
     throat = g["bore"]["throat_diameter"]
     prof = [(top, d_flat), (r["round_from"], r["round_d"]), (sock, r["round_d"]), (sock + r.get("socket_taper", 4.0), throat)]
+    if r.get("blades_len", 0) > 0:      # blades as a tube narrowing to the tip (Norm 2026-12-03: the reed continues the taper)
+        top = top - r["blades_len"]
+        prof.insert(0, (top, 2.0 * math.sqrt(r["blades_tip_area"] / math.pi)))
     if gc.TOP > prof[-1][0]:
         prof.append((gc.TOP, throat))
     prof += [(t, gc.bore_diameter(t, g)) for t, _ in g["bore"]["points"] if t > gc.TOP]
