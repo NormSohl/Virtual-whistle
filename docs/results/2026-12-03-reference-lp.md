@@ -197,3 +197,12 @@ New optional DoubleReed settings (off = byte-identical renders, checked): `stiff
 
 Same pattern as before: anything that keeps the reed from slamming shut steadies the pitch but dulls the tone and
 makes the low F leave its register; the leak alone loosens the low F. None adopted; the settings stay, off.
+
+### Finger vibrato on cornemuse_g_staple (tune/vibrato_test.py, tune/vibrato_holes_test.py)
+Tone wobble per pitch wobble (mean h2-8 dB rms ÷ pitch rms c): recording A 3.7 dB / 11.6 c = 0.32; D 2.1 / 2.6 = 0.8.
+- First open hole shaded (as on the published pipe): A 0.11-0.12, D ~0.13: the staple changes nothing here.
+- A, hole 7 (the next open hole down) shaded fully: 5.3 c, 2.9 dB (0.55; h3 4.8, h7 5.7 dB vs recording 2.4, 6.6).
+  Shaded 0.6: 0.4 c, 0.9 dB. So on A the lower hole gives the recording's kind of warble: tone moves, pitch barely.
+- D (fork xxxoxxoo): every hole tried gives 0.11-0.15 (hole 3 or 6 shaded, 4 or 5 lifted, 7 shaded); lifting 4/5
+  by 15 % already moves the pitch 27 c. Recording's D (2.6 c, 2.1 dB) not reached by any single hole.
+- Lifting a closed finger above the open hole (A: holes 1-5) moves the pitch 27-120 c: not a vibrato.
