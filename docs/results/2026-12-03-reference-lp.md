@@ -79,3 +79,17 @@ Model (tune/vibrato_test.py): the first open hole's openness swung at 5.5 Hz bet
    instrument.
 2. A room (reverb) on the page: cheap, adds some lushness to vibrato; doesn't fix the dull upper notes.
 3. Drones: refit harmonic by harmonic to this recording (smaller gap).
+
+## Wall friction (tune/wall_loss_sweep.py; G pipe, bag 0.47, nothing retuned)
+
+| wall loss | gap h2-12 all | F | G | A | C | D | F′ | tonic | worst interval | steadiness |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1.0 | +7.8 | −3 | +3 | −1 | +18 | +17 | +13 | 0 | 0 | ok (E spreads 39 c over bag 0.42-0.56) |
+| 0.7 | +6.3 | −7 | +3 | −3 | +16 | +14 | +14 | +20 c | +13 c (C) | ok |
+| 0.5 | +4.9 | −7 | 0 | −2 | +14 | +13 | +12 | +35 c | −19 c (F♯) | ok |
+| 0.3 | | | | | | | | +51 c | | D jumps an octave |
+| 0 | | | | | | | | +74 c | | D jumps an octave |
+
+Halving friction gains 3-5 dB on the upper notes, overshoots the low F, needs a retune, and below 0.5 D is
+unstable. It brightens everything alike; the gap has a shape (1.2-1.9 kHz, above 3.8 kHz). A small lever
+here, unlike on the whistle. A/B renders (scale, 1.0 vs 0.5, same loudness) sent to Norm to judge by ear.
