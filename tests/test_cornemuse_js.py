@@ -170,20 +170,22 @@ def test_drones_js_match_cpp():
     """The page's drones (web/chanter-model.js) sound the pitch render/drone.py tuned with the C++ model."""
     from render import drone as dr
     body = """
-for (const [d, kh] of [[VW_DRONE_C, 16.5e3], [VW_DRONE_G, 11.0e3]]) {
+for (const [d, kh] of [[VW_DRONE_C, 16.5e3], [VW_DRONE_G, 11.0e3], [VW_DRONE_CP, 16.5e3], [VW_DRONE_GP, 11.0e3]]) {
   const sr = 96000, m = new VwDrone(sr, d);
-  let prev = 0, zc = [];
+  const y = [];
   for (let i = 0; i < 3 * sr; i++) {
     m.setBag((i < 0.15 * sr ? 0.45 : 0.47) * kh);
-    const y = m.process();
-    if (i > 1.5 * sr && prev < 0 && y >= 0) zc.push(i - prev / (y - prev));
-    prev = y;
+    const v = m.process();
+    if (i >= 1.5 * sr) y.push(v.toPrecision(6));
   }
-  out(sr * (zc.length - 1) / (zc[zc.length - 1] - zc[0]));
+  out(y.join(' '));
 }
 """
-    fc, fg = _zc_freq(body)
-    for f, name in ((fc, "c"), (fg, "g")):
+    from analysis.pitch import pitch_track
+    lines = run_js(body).strip().split("\n")
+    for line, name in zip(lines, ("c", "g", "cp", "gp")):
+        x = np.array([float(v) for v in line.split()])
+        f = float(np.nanmedian(pitch_track(x, 96000, fmin=30, fmax=800, frame_s=0.12).freqs))
         target = dr.DRONES[name][1]
         assert abs(1200 * np.log2(f / target)) < 3, (name, f, target)
 
