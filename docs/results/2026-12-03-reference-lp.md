@@ -206,3 +206,12 @@ Tone wobble per pitch wobble (mean h2-8 dB rms ÷ pitch rms c): recording A 3.7 
 - D (fork xxxoxxoo): every hole tried gives 0.11-0.15 (hole 3 or 6 shaded, 4 or 5 lifted, 7 shaded); lifting 4/5
   by 15 % already moves the pitch 27 c. Recording's D (2.6 c, 2.1 dB) not reached by any single hole.
 - Lifting a closed finger above the open hole (A: holes 1-5) moves the pitch 27-120 c: not a vibrato.
+
+### The chanter as a whole (on the play page, not published)
+- Lower-hole vibrato across the scale (next open hole down covered fully and released, 5.5 Hz; dB of tone wobble
+  per cent of pitch wobble; recording A 0.32): A 0.55, B 0.38, C 0.51, E 0.59, F′ 0.16, F♯ 0.12, G′ 0.21 (64 c);
+  D (fork) jumps register when hole 6 is covered fully (0.6 cover: 31 c, fine). F and G have no lower open hole.
+- On the play page as a new instrument, "Cornemuse 16 pouces (G), staple reed (new, in development)"
+  (VW_CORNEMUSE_G_STAPLE; tune/export_cornemuse_js.py). Its pad tops out at bag 0.52 (D sags above). The JS
+  engine matches the C++ within 2 c on every note (tests/test_cornemuse_js.py). Full suite: 79 passed (with node on
+  PATH: ~/.local/node/bin). The published instruments' page data is unchanged.
