@@ -215,3 +215,8 @@ Tone wobble per pitch wobble (mean h2-8 dB rms ÷ pitch rms c): recording A 3.7 
   (VW_CORNEMUSE_G_STAPLE; tune/export_cornemuse_js.py). Its pad tops out at bag 0.52 (D sags above). The JS
   engine matches the C++ within 2 c on every note (tests/test_cornemuse_js.py). Full suite: 79 passed (with node on
   PATH: ~/.local/node/bin). The published instruments' page data is unchanged.
+
+### Norm: no D or E fork ("drop my D fork, that's an error"; "drop the E fork")
+Redesigned with plain D (xxxooooo) and E (xxoooooo), forked G′ kept: within 3 c at bag 0.47 and legato; levels vs G
+F +1, A −3, B −4, C −5, D −12, E −7, F′ −2, F♯ −8, G′ −7 dB; reed closed on D 7 %. D sags 28 c at bag 0.56 (fork:
+74), so the page's pad is back to the standard 0.42-0.56. Tone gap +2.8 dB. The quiet D is open again.

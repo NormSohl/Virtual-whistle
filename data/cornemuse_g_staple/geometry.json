@@ -127,17 +127,15 @@
     },
     {
       "note": "D",
-      "pattern": "xxxoxxoo",
+      "pattern": "xxxooooo",
       "semitones": 7,
-      "just_cents": 702,
-      "_note": "Forked D (Norm: x xxo xxoo, the likeliest real fingering): the plain xxxooooo plays 12 dB under G with the reed barely closing; the fork is as loud as G and steadier over the bag range."
+      "just_cents": 702
     },
     {
       "note": "E",
-      "pattern": "xxoxxooo",
+      "pattern": "xxoooooo",
       "semitones": 9,
-      "just_cents": 884,
-      "_note": "Forked E (x xox xooo), same idea as the D: plain xxoooooo -9 dB vs G, reed closed 4 %; fork -3 dB, 21 %."
+      "just_cents": 884
     },
     {
       "note": "F'",

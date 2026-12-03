@@ -63,12 +63,8 @@ def main() -> None:
     g0["_note"] = ("Staple model (2026-12-03, NEW; the published cornemuse_g is untouched): data/cornemuse_g with a real "
                    "reed staple in front of the bore instead of the lumped reed volume (preset 'staple_reed', "
                    "render/cornemuse.py apply_staple_reed). Earlier note: " + g0["_note"])
-    FORKS = {  # Norm 2026-12-03: D is fingered x xxo xxoo on a real 16-pouce; lower fingers down is normal here,
-               # but only where the plain fingering fails (Norm: "don't keep my fork unless necessary"): plain D, E, G'
-               # play 9-10 dB under G; plain F# is loud enough (-3 dB), so it stays plain.
-        "D": ("xxxoxxoo", "Forked D (Norm: x xxo xxoo, the likeliest real fingering): the plain xxxooooo plays 12 dB under G "
-                          "with the reed barely closing; the fork is as loud as G and steadier over the bag range."),
-        "E": ("xxoxxooo", "Forked E (x xox xooo), same idea as the D: plain xxoooooo -9 dB vs G, reed closed 4 %; fork -3 dB, 21 %."),
+    FORKS = {  # forks only where the plain fingering fails (Norm: "don't keep my fork unless necessary").
+               # Norm 2026-12-03: no forked D or E ("drop my D fork, that's an error"; "drop the E fork").
         "G'": ("oxxooooo", "Forked G' (o xxo oooo): plain oooooooo -11 dB vs G; fork -5 dB."),
     }
     for row in g0["chart"]:
