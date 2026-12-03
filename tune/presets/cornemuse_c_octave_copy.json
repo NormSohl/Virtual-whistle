@@ -18,5 +18,15 @@
     "staple_area_mm2": 9.079,
     "_note": "staple opening = the throat at the socket (Norm)"
   },
-  "_note": "Start: cornemuse_c_copy.json with the octave design's reed volume and staple (= throat)."
+  "_note": "Start: cornemuse_c_copy.json with the octave design's reed volume and staple (= throat).",
+  "hole_pos": [
+    183.02,
+    193.02,
+    211.02,
+    242.64,
+    315.36,
+    351.2,
+    391.25,
+    424.98
+  ]
 }

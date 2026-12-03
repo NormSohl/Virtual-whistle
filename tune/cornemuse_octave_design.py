@@ -37,9 +37,10 @@ ROOT = Path(__file__).resolve().parent.parent
 NAME = "cornemuse_c_octave"
 os.environ["CORNEMUSE"] = NAME
 C4 = 261.6256
-THROAT = 3.4                                   # mm (was 4.0)
-UPPER = {1: 5.5, 2: 10.0, 3: 12.5}             # bore point index -> diameter, mm (was 4.5, 8.2, 10.5)
-REED_VOLUME = 0.48                             # cm3 (was 0.8)
+THROAT = float(os.environ.get("OCT_THROAT", 3.4))                      # mm (was 4.0)
+UPPER = dict(zip((1, 2, 3), map(float, os.environ.get("OCT_UPPER", "5.5,10.0,12.5").split(","))))  # bore point -> mm (was 4.5, 8.2, 10.5)
+REED_VOLUME = float(os.environ.get("OCT_REED", 0.48))                  # cm3 (was 0.8)
+GAP = float(os.environ.get("OCT_GAP", 16.0))                           # mm, closest front finger holes
 MAP_BREATHS = [0.40, 0.44, 0.47, 0.50, 0.56, 0.62, 0.68, 0.74, 0.80, 0.86, 0.92]
 OVERBLOWN = [  # the second register: the bottom-octave fingering, harder (Swayne: "by increasing the bag pressure")
     {"note": "D''", "pattern": "xxxxxxoo", "thumb": 0.2, "semitones": 14, "just_cents": 1404},   # thumb pinched (Norm: fine)
@@ -62,6 +63,19 @@ def start() -> tuple[dict, dict]:
     g["overblown"] = OVERBLOWN
     g["_overblown_note"] = ("Second-register notes: the bottom-octave fingering at higher bag pressure. Not in 'chart', so "
                             "the hole tuner leaves them alone; checked by --map.")
+    for r in g["chart"]:
+        if r["note"] == "Bb":   # Norm: sub-tonic register jumps don't matter; its vents stay as stage 2 sets them
+            r["tune"] = False
+        if r.get("fork"):       # run 5 fork survey: no fork near 16:9 on this design; xoxooooo plays 9:5 within 1 c
+            r.update(pattern="xoxooooo", just_cents=1018,
+                     _note="B-flat fork thumb + L2 at 9:5 (run 5 survey: 16:9 unreachable, best fork +18 c). Norm to confirm.")
+        if r["note"] == "C'":   # Swayne's octave: thumb off, fingers as for the tonic. Steady over 0.44-0.85
+            r["pattern"] = "oxxxxxxo"   # (all open swung 70 c); the thumb hole is tuned for this fingering
+            r["_note"] = "Octave as on Jon Swayne's chanter: thumb off, the tonic fingering below (run 3: all-open C' swung 70 c with bag pressure)."
+    # Start hole 1 and the thumb hole low: the wider upper bore makes them sharp at the 2005 places, and with
+    # front holes >= GAP apart they can't slide down past hole 2 during the fit (run 2: both shrank to 2.5 mm).
+    pos = [h["position"] for h in g["holes"]]
+    p["hole_pos"] = [pos[2] - GAP - 12.0, pos[2] - GAP - 2.0] + pos[2:]
     p["reed_volume_cm3"] = REED_VOLUME
     p["reed"]["staple_area_mm2"] = round(math.pi * THROAT ** 2 / 4, 3)
     p["_note"] = "Start: cornemuse_c_copy.json with the octave design's reed volume and staple (= throat)."
@@ -139,6 +153,11 @@ def main() -> None:
     g["vents"][0]["position"] = round(vp, 2)
     pre["hole_pos"] = [round(x, 2) for x in pre["hole_pos"]]
     g["tuning_limits"]["last_hole_max"] = round(vp - 20, 1)
+    g["tuning_limits"]["gap"] = GAP
+    g["tuning_limits"]["thumb_gap"] = 8.0
+    g["tuning_limits"]["dmin"] = 2.0   # run 4: the thumb hole hit 2.5 mm with C' still 20 c sharp
+    g["tuning_limits"]["_gap_note"] = ("Norm 2026-12-02: close finger holes only if necessary. gap = front holes; thumb_gap = the "
+                                       "thumb (on the back) to hole 1, the model's 8 mm limit.")
     g["_note"] += f" Stretch x{s:.4f} below the socket."
     (out_dir / "geometry.json").write_text(json.dumps(g, indent=2, ensure_ascii=False) + "\n")
     print(f"stretch {s:.4f}: length {g['length']:.1f} mm, vents at {vp:.1f} mm", flush=True)
@@ -170,18 +189,11 @@ def main() -> None:
         sub = copy.deepcopy(g); sub["chart"] = [tonic]
         return cents(cm.pitches(sub, p, p["playing_breath"])[0], C4)
 
-    pre.setdefault("fixed_dia", [1])
-    for it in range(3):
+    # Hole 1 is not held for the fork (holding it made the tuner slide hole 1 onto hole 2 to tune B);
+    # the fork is measured, not forced.
+    pre.pop("fixed_dia", None)
+    for it in range(2):
         pre = run_tuner(pre)
-        d0, e0 = pre["hole_dia"][1], fork_err(pre)
-        d1 = d0 * (0.92 if e0 > 0 else 1.08)
-        for _ in range(4):
-            if not math.isfinite(e0):
-                break
-            pre["hole_dia"][1] = round(d1, 3); pre = run_tuner(pre); e1 = fork_err(pre)
-            if not math.isfinite(e1) or abs(e1) < 3 or e1 == e0:
-                break
-            d0, e0, d1 = d1, e1, max(1.5, d1 - e1 * (d1 - d0) / (e1 - e0))
         h0, c0 = pre["hole_dia"][7], c_abs(pre)
         h1 = h0 * (0.95 if c0 > 0 else 1.05)
         for _ in range(5):
@@ -189,11 +201,10 @@ def main() -> None:
             if not math.isfinite(c1) or abs(c1) < 1 or c1 == c0:
                 break
             h0, c0, h1 = h1, c1, h1 - c1 * (h1 - h0) / (c1 - c0)
-        print(f"iter {it}: hole1 {pre['hole_dia'][1]:.2f} mm, fork {fork_err(pre):+.1f} c, "
-              f"C {c_abs(pre):+.1f} c, hole7 {pre['hole_dia'][7]:.2f}", flush=True)
+        print(f"iter {it}: fork {fork_err(pre):+.1f} c from 16:9, C {c_abs(pre):+.1f} c, hole7 {pre['hole_dia'][7]:.2f}", flush=True)
     pre = run_tuner(pre)
     pre["_note"] = ("Grande cornemuse bourbonnaise 23 pouces with a second register, fitted (tune/cornemuse_octave_design.py): "
-                    "tonic C4 at A440 (hole 7), just intervals from C, fork xoxxoooo at 16:9 via hole 1's size.")
+                    "tonic C4 at A440 (hole 7), just intervals from C, front holes at least GAP mm apart; fork measured, not forced.")
     p_out.write_text(json.dumps(pre, indent=2) + "\n")
     print("holes", json.dumps({k: pre[k] for k in ("hole_dia", "hole_pos", "vent_dia")}), flush=True)
     register_map()
@@ -217,8 +228,36 @@ def register_map() -> None:
             f = float(np.nanmedian(f)) if np.any(~np.isnan(f)) and np.std(seg) > 1 else float("nan")
             row.append("   --" if not np.isfinite(f) else f"{cents(f, C4):5.0f}")
         print(f"{b:5.2f}  " + " ".join(row), flush=True)
-    print("targets " + " ".join(f"{r['just_cents']:5.0f}" for r in g["chart"]) + "   overblown: "
-          + ", ".join(f"{r['note']} {r['just_cents']}" for r in g["overblown"]))
+    print("targets " + " ".join(f"{r['just_cents']:5.0f}" for r in g["chart"]))
+    overblown_map(g, pre)
+
+
+def overblown_map(g: dict, pre: dict, breaths=(0.56, 0.65, 0.75, 0.85, 0.95)) -> dict:
+    """Each overblown note (its fingering, thumb as given or closed) at each bag pressure: cents above C4."""
+    import numpy as np
+    from concurrent.futures import ThreadPoolExecutor
+    from analysis.pitch import cents, pitch_track
+    from render import cornemuse as cm
+    from tune import grand_cornemuse as gc
+
+    def play(row, b):
+        o = gc.openness(g, row["pattern"]); o[0] = row.get("thumb", 0.0)
+        st = max(cm.SQUEEZE, b)
+        rows = [[0] + o + [0], [0.05] + o + [st], [0.15] + o + [st], [0.25] + o + [b], [0.999] + o + [b]]
+        x, sr = cm.render(cm.config(g, pre, None, output=1), rows, cm.n_holes(g))
+        seg = x[int(.5 * sr):int(.95 * sr)]
+        f = pitch_track(seg, sr, fmin=60, fmax=4000, frame_s=0.06).freqs
+        return cents(float(np.nanmedian(f)), C4) if np.any(~np.isnan(f)) and np.std(seg) > 1 else float("nan")
+
+    out = {}
+    print("overblown, cents above C4 at bag pressure " + " / ".join(f"{b:.2f}" for b in breaths))
+    for row in g["overblown"]:
+        with ThreadPoolExecutor(len(breaths)) as ex:
+            got = list(ex.map(lambda b: play(row, b), breaths))
+        out[row["note"]] = got
+        print(f"  {row['note']:4s} {row['pattern']} thumb {row.get('thumb', 0.0):.2f}  target {row['just_cents']:5.0f}: "
+              + " ".join("   --" if not np.isfinite(v) else f"{v:5.0f}" for v in got), flush=True)
+    return out
 
 
 if __name__ == "__main__":

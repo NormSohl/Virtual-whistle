@@ -1,35 +1,32 @@
 {
   "hole_dia": [
-    3.862,
-    4.795,
-    3.249,
-    3.329,
-    4.263,
-    7.201,
-    6.695,
-    4.512
+    2.303,
+    4.38,
+    3.34,
+    3.294,
+    4.406,
+    6.102,
+    7.099,
+    4.721
   ],
   "reed_volume_cm3": 0.48,
   "playing_breath": 0.47,
   "vent_dia": [
-    9.0
+    6.7
   ],
   "reed": {
     "staple_area_mm2": 9.079,
     "_note": "staple opening = the throat at the socket (Norm)"
   },
-  "_note": "Grande cornemuse bourbonnaise 24 pouces with a second register, fitted (tune/cornemuse_octave_design.py): tonic C4 at A440 (hole 7), just intervals from C, fork xoxxoooo at 16:9 via hole 1's size.",
+  "_note": "Grande cornemuse bourbonnaise 23 pouces with a second register, fitted (tune/cornemuse_octave_design.py): tonic C4 at A440 (hole 7), just intervals from C, front holes at least GAP mm apart; fork measured, not forced.",
   "hole_pos": [
-    192.8,
-    217.8,
-    225.83,
-    260.11,
-    338.95,
-    377.81,
-    421.23,
-    457.79
-  ],
-  "fixed_dia": [
-    1
+    195.96,
+    206.84,
+    226.41,
+    260.8,
+    339.87,
+    378.85,
+    422.4,
+    459.08
   ]
 }

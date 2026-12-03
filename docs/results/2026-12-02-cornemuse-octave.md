@@ -106,3 +106,56 @@ Run-1 instrument, cents above C4, rows = thumb-hole openness, columns = bag pres
 
 The whole extension D5–F5 plays. Open: E″ 17 c sharp and needs 0.85; the holes still bunch (1 and 2 are 8 mm
 apart). The play page caps bag pressure at 0.56, so this instrument needs a wider pad range there.
+
+## 5. Refined fit (runs 2–5)
+
+Norm: close finger holes only if necessary. Changes, each from what the run before showed:
+
+- **Run 2:** front holes at least 16 mm apart (`tuning_limits.gap`), thumb to hole 1 8 mm (`thumb_gap`, new,
+  optional in `tune/cornemuse_holes.py`; defaults to `gap`, so the other instruments are unchanged); hole 1
+  no longer held for the fork (holding it made the tuner slide hole 1 onto hole 2 to tune B). Holes spread,
+  but the wider upper bore left hole 1 and the thumb sharp at the 2005 places, both shrank to 2.5 mm, and C′
+  and B went unstable. The B♭ sub-tonic, now overblowing, was misread by the vent tuning (vents 9 → 5.4 mm).
+- **Run 3:** hole 1 and the thumb start lower; the B♭ row is `"tune": false` (new, optional: reported, not
+  tuned), so the vents stay at the stage-2 design (6.7 mm pair). C′ (all open) still swung −48…+22 c with
+  bag pressure.
+- **Run 4:** C′ fingered as on Swayne's chanter, thumb off with the tonic fingering below (`oxxxxxxo`):
+  steady to ±2 c from 0.40 to 0.92, but +20 c.
+- **Run 5:** hole minimum 2.0 mm. The thumb hole shrank to 2.3 mm and C′ stayed +20 c: with the thumb as a
+  vent, C′ is the C fingering's own second resonance, a bore property (as the stretch of D″–F″).
+
+Run 5 holes (stretch ×1.0874, length 722.7 mm; vents 6.7 mm pair at 556.8 mm):
+
+| | Th | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+|---|---|---|---|---|---|---|---|---|
+| position, mm | 196.0 | 206.8 | 226.4 | 260.8 | 339.9 | 378.9 | 422.4 | 459.1 |
+| diameter, mm | 2.30 | 4.38 | 3.34 | 3.29 | 4.41 | 6.10 | 7.10 | 4.72 |
+
+Front holes 19.6 mm apart at the closest (1–2), the thumb 10.9 mm above hole 1.
+
+Register map, cents above C4 (B♭′ column = the old fork `xoxxoooo`):
+
+| breath | B♭ | C | D | E | F | G | A | B♭′ | B | C′ |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 0.44 | 1024 | 0 | 206 | 388 | 500 | 702 | 882 | 1048 | 1087 | 1221 |
+| 0.47 | 1025 | 1 | 207 | 387 | 499 | 703 | 885 | 1045 | 1088 | 1220 |
+| 0.50 | 1025 | 1 | 208 | 385 | 497 | 703 | 886 | 1040 | 1089 | 1223 |
+| 0.56 | 1026 | 1 | 210 | 382 | 495 | 704 | 890 | 1036 | 1090 | 1221 |
+| 0.74 | 1026 | 0 | 213 | 375 | 1692 | 705 | 898 | 1035 | 1096 | 1220 |
+| 0.86 | 1025 | −1 | 214 | 372 | 1694 | 707 | 904 | 1036 | 1101 | 1219 |
+| target | −204 | 0 | 204 | 386 | 498 | 702 | 884 | 996 | 1088 | 1200 |
+
+Overblown (cents above C4 at 0.56 / 0.65 / 0.75 / 0.85 / 0.95):
+
+| | fingering | target | | | | | |
+|---|---|---|---|---|---|---|---|
+| D″ | `xxxxxxoo`, thumb pinched 20 % | 1404 | 1403 | 1409 | 1414 | 1417 | 1419 |
+| E″ | `xxxxxooo` | 1586 | 382 | 378 | 375 | **1581** | 1581 |
+| F″ | `xxxxoooo` | 1698 | 495 | 493 | **1692** | 1694 | 1695 |
+
+Fork survey (thumb closed, hole 1 open, 64 patterns at 0.44/0.47/0.50): nothing near 16:9 (best +18 c,
+`xoxoooox`); **`xoxooooo`** (thumb + L2) plays 9:5 (1018) within 1 c, spread 3 c. The chart now uses it,
+pending Norm (he chose 16:9 on the C pipe, for entremain in F).
+
+Summary: C to B within 5 c of just at 0.44–0.50; C′ steady, +20 c; D″ 0…+15 c pinched; E″ −5 c at 0.85;
+F″ −6 c at 0.75; B♭′ (9:5 fork) +1 c. The sub-tonic plays its upper register (Norm: doesn't matter).
