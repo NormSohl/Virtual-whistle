@@ -256,3 +256,8 @@ Staple 1.8 -> 2.2 mm, throat 2.2 mm, straight to the reamer's 3.0 mm point (kept
   hole 1 at 63.2 (pipe coords). All notes within 4 c at bag 0.47 and legato. Levels vs G: F +2 A -3 B -6 C -4 D -6
   E -10 F' -9 F# -9 G' -3 (cylindrical top: D -12, F' -2, E -7). But F jumps an octave at bag 0.56, and at 0.42 E is
   69 c sharp and G' 97 c sharp (reed not closing). Files build/cone_top2/; scale clip sent to Norm. Not adopted yet.
+- Gentler cone (staple 2.1 -> 2.45, throat 2.45, thumb free; build/cone_top3/): in tune at 0.47; levels vs G F +4 A 0
+  B -1 C -4 D -6 E -10 F' -7 F# -4 G' -2. Norm on the steeper cone: "some sound good, but the edges are just bad".
+  The edges, measured (solo notes): low F's fundamental weak (h2-h6 18-26 dB above h1, harsh), starts an octave up
+  for ~70 ms and flips there at bag 0.56: aligning the upper resonances for D also makes F's 2nd resonance as strong
+  as its 1st. E also has a weak fundamental. Both cones; the cylindrical model's F has the onset blip only.
