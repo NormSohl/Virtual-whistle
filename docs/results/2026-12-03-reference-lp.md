@@ -233,3 +233,14 @@ tune/reed_lumped_test.py; settings `reed_pressure_stiffening`, `reed_pressure_kn
 Their model is a clarinet reed curling onto a lay; a double reed closes on itself, so the curve may not carry over.
 Conclusion: the reed model doesn't fix the quiet D without losing the closing that makes the tone. Not adopted;
 published and staple renders unchanged (byte-identical with the settings off).
+
+### Why D is quiet: the bore's 2nd resonance (impedance, tune/staple_impedance.py, staple_d_impedance_sweep.py)
+- At the reed D is only -4 dB vs G (same as the published pipe) and the reed swings fully: the loss is in the
+  harmonics. D's reed-pressure h2 is 26 dB below G's, because D's 2nd bore resonance sits at 2.49 f (nothing at 2f:
+  |Z(2f)| -43 dB vs the 1st peak). The published pipe has the same (2.45 f); its G is duller, so D reads -7 there.
+- Holes below hole 4 (size, place, forks other than Norm's old one) change nothing. What moves it is the top of the
+  pipe: a wider/more conical bore above hole 4. The top 78 mm (cylindrical staple + our shallow taper 2.667->3.0 mm
+  from the throat to the reamer's first point) acts nearly as a cylinder on a short note.
+- Conical top, reamer points kept (tune/staple_cone_top_test.py, not retuned): staple tip/throat 1.8/2.2 mm: D -12 ->
+  -7 dB, D 2nd peak 2.23 f, reed closes 25 % on D, tone gap +0.6; but E, F#, G' 2-3 dB quieter and pitches move
+  up to 200 c (would need a redesign). 2.0/2.67: D unchanged. Not adopted yet.
