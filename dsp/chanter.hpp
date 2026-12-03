@@ -41,6 +41,9 @@ struct DoubleReedParams {
                                   // 10 mm (no contraction) jumps registers (results 2026-12-02 step 2)
     float stapleArea = 8.0e-6f;   // staple constriction cross-section Sc, m^2 (3.2 mm ID)
     float recovery = 0.8f;        // pressure recovery coefficient Cp in the staple (Almeida et al.: 0.8, oboe)
+    float stiffening = 0.f;       // reed scraped thin at the tip, thick at the root (Norm 2026-12-03): it closes from the tip
+                                  // and stiffens as it closes. Extra restoring pressure stiffening * k H * u^3, u = closed
+                                  // fraction of the rest opening. 0 = uniform reed (the published models).
 };
 
 class DoubleReed {
@@ -73,7 +76,12 @@ public:
     float closingPressure() const { return p_.stiffness * p_.opening; }
 
     float process(float pm, float a) {
-        float y = k1_ * y1_ + k2_ * y2_ + kp_ * dp1_;
+        float drive = dp1_;
+        if (p_.stiffening > 0.f && y1_ < 0.f) {
+            const float u = -y1_ / p_.opening;
+            drive -= p_.stiffening * p_.stiffness * p_.opening * u * u * u;
+        }
+        float y = k1_ * y1_ + k2_ * y2_ + kp_ * drive;
         if (y < -p_.opening) y = -p_.opening;
         y2_ = y1_;
         y1_ = y;

@@ -144,3 +144,20 @@ C −1.9, D −1.6 dB; track 15 (16-pouce, 0-65 s) D −3.7, E −4.9 (one note)
 bag 0.47): A −2, B −4, C −5, D +2, E −9, F′ 0, F♯ −1, G′ −11 (published cornemuse_g: E −10, G′ −5).
 Hole 2 bigger and lower (E) or a bigger thumb hole (G′) make them no louder (E −13 dB, G′ −11 to −13).
 The quiet notes are those where the reed barely closes at bag 0.47 (E 4 %, G′ 10 %).
+
+### Reed stiffening (Norm: a reed is scraped thin at the tip, stiff at the root; tune/reed_stiffening_test.py)
+New optional DoubleReed setting `stiffening` (render key `reed_stiffening`, C++ only, not yet in the JS page model):
+extra restoring pressure stiffening × kH × u³, u = closed fraction of the rest opening. Off (0) renders every pipe
+byte-identically. On cornemuse_g_staple, nothing retuned, bag 0.47:
+
+| stiffening | D drift at bag 0.56 | G′ drift at 0.56 | reed closed on D / E | tone gap mean |
+|---|---|---|---|---|
+| 0 | −75 c | −30 c | 23 / 11 % | +1.6 dB |
+| 0.05 | −53 | −23 | 20 / 0 | +3.7 |
+| 0.1 | −27 | −15 | 17 / 0 | +10.8 |
+| 0.2 | +17 | +2 | 0 / 0 | +10.7 |
+| 0.5 | +36 | +36 | 0 / 0 (no note closes) | +42 |
+
+It steadies the pitch against bag pressure, but the reed stops clapping shut (E first) and the tone dulls. A real
+reed still claps shut at its tip: a single-mass reed can't close at the tip while the root stays stiff, and a
+stiffer reed would also be blown harder (the bag pressure here is a fraction of the uniform reed's closing pressure).
