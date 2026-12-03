@@ -271,3 +271,9 @@ Staple 1.8 -> 2.2 mm, throat 2.2 mm, straight to the reamer's 3.0 mm point (kept
   (build/cone_blades/): F clean (reed h2 -4 dB, as the straight-top model), levels vs G F -1 A -1 B +2 C -2 D -3
   E -8 F' -5 F# -5 G' -4 (10 dB spread; straight top 14). But E is +65 c and won't tune (pitch barely follows hole 2's
   size, jumps when it moves: pulled by another resonance), and G flips to its octave at bag 0.56. Clip sent to Norm.
+- Norm on cone + small blades: low F OK now; high E, F', G' sound bad. Measured: F' rough (non-harmonic -15 dB),
+  E pulled by a 2.37 f resonance (stuck +65 c, no fingering fixes it), G' fork has a strong 1.5 f resonance.
+  Norm: "G without a fork is ok", and he'd prefer G' with a single finger down below (which finger not yet said).
+- PAUSED (Norm, out of tokens): the next step is a batch of full redesigns, tune/staple_cone_work/grid.sh
+  (cones x blade sizes, plain G', scored by staple_model_check + score.py). Copy it to build/ and run there.
+  Variant files for the cone + small blades and gentler cone are in tune/staple_cone_work/.

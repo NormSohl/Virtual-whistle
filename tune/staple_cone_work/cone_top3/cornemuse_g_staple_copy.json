@@ -1,0 +1,52 @@
+{
+  "hole_dia": [
+    1.897,
+    2.388,
+    3.587,
+    4.111,
+    4.992,
+    4.569,
+    5.105,
+    3.952
+  ],
+  "hole_pos": [
+    88.2,
+    99.0,
+    122.7,
+    148.9,
+    198.76,
+    215.87,
+    248.89,
+    281.89
+  ],
+  "vent_dia": [
+    3.947
+  ],
+  "reed_volume_cm3": 0.237,
+  "playing_breath": 0.47,
+  "fixed_dia": [
+    1
+  ],
+  "reed": {
+    "reed_width_mm": 3.333,
+    "reed_opening_mm": 0.2,
+    "reed_freq_hz": 6750.0,
+    "staple_area_mm2": 5.585,
+    "_note": "The C pipe's reed x 2/3 (width, opening), resonance x 3/2; staple opening = throat."
+  },
+  "_note": "Staple model of the 16 pouces (G): starts from the published cornemuse_g preset; not yet retuned.",
+  "staple_reed": {
+    "top": -11.333,
+    "flat_area": 2.632,
+    "round_d": 2.1,
+    "round_from": -6.0,
+    "socket": 8.667,
+    "socket_taper": 2.667,
+    "blades_cm3": 0.1481,
+    "_note": "A staple like Norm's Irish one (30 mm, flattened to 1.2 mm at the reed end, 13 mm in the socket) but 4.0 mm inside, blades 0.5 cm3 at C size, x 2/3: the 3.2 mm staple let the low notes flip (tune/staple_reed_sweep.py).",
+    "_note_cylindrical": "Until 2026-12-03 the staple was a 2.667 mm cylinder on a 2.667 mm throat (D quiet: its 2nd bore resonance at 2.49 f).",
+    "socket_d": 2.45,
+    "throat_d": 2.45,
+    "_note_cone": "2026-12-03 gentler cone test: staple 2.1 -> 2.45 mm, throat 2.45 mm, then straight to the reamer's 3.0 mm point (kept)."
+  }
+}

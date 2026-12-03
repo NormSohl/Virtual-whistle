@@ -65,8 +65,9 @@ def main() -> None:
                    "render/cornemuse.py apply_staple_reed). Earlier note: " + g0["_note"])
     FORKS = {  # forks only where the plain fingering fails (Norm: "don't keep my fork unless necessary").
                # Norm 2026-12-03: no forked D or E ("drop my D fork, that's an error"; "drop the E fork").
-        "G'": ("oxxooooo", "Forked G' (o xxo oooo): plain oooooooo -11 dB vs G; fork -5 dB."),
     }
+    if not os.environ.get("PLAIN_G_HIGH"):   # Norm 2026-12-03: "G without a fork is ok" (set PLAIN_G_HIGH=1)
+        FORKS["G'"] = ("oxxooooo", "Forked G' (o xxo oooo): plain oooooooo -11 dB vs G; fork -5 dB.")
     for row in g0["chart"]:
         if row["note"] in FORKS:
             row["pattern"], row["_note"] = FORKS[row["note"]]
