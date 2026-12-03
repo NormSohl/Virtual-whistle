@@ -1352,7 +1352,7 @@ if (typeof VW_INSTRUMENTS !== 'undefined') {
     VW_INSTRUMENTS[key] = {
       name, holes: 7, reed: true, bell: false, midiNote, chart: d.chart, breathMap: opt.breathMap || VW_CORNEMUSE_BREATH,
       thumbLinear: !!opt.thumbLinear, thumbHalf: opt.thumbHalf,
-      drones: [['off', 'Off'], ['bourdon', 'Grand bourdon (' + droneData.note + ')'], ['both', 'Grand + petit bourdon (' + droneData.note + ' + ' + petitData.note + ')']], droneDefault: 'bourdon', droneLevel: 0.5,
+      drones: [['off', 'Off'], ['bourdon', 'Grand bourdon (' + droneData.note + ')'], ['both', 'Grand + petit bourdon (' + droneData.note + ' + ' + petitData.note + ')']], droneDefault: 'both', droneLevel: 0.5,
       make: (sampleRate) => ({ w: new VwCornemuse(sampleRate, dd), rawGain: 1100 / d.rawPeak }), tracker,
     };
   }
@@ -3416,7 +3416,7 @@ if (typeof VW_INSTRUMENTS !== 'undefined') {
     VW_INSTRUMENTS[key] = {
       name, holes: 7, reed: true, bell: false, midiNote, chart: d.chart, breathMap: opt.breathMap || VW_CORNEMUSE_BREATH,
       thumbLinear: !!opt.thumbLinear, thumbHalf: opt.thumbHalf,
-      drones: [['off', 'Off'], ['bourdon', 'Grand bourdon (' + droneData.note + ')'], ['both', 'Grand + petit bourdon (' + droneData.note + ' + ' + petitData.note + ')']], droneDefault: 'bourdon', droneLevel: 0.5,
+      drones: [['off', 'Off'], ['bourdon', 'Grand bourdon (' + droneData.note + ')'], ['both', 'Grand + petit bourdon (' + droneData.note + ' + ' + petitData.note + ')']], droneDefault: 'both', droneLevel: 0.5,
       make: (sampleRate) => ({ w: new VwCornemuse(sampleRate, dd), rawGain: 1100 / d.rawPeak }), tracker,
     };
   }

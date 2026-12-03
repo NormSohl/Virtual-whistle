@@ -31,5 +31,5 @@ not published. In D (D4 291.5 Hz, about A = 435), one tone above our 23 pouces.
 Recording: grand bourdon about 15-19 dB under the chanter (rms; 19 matching the fundamental, ~15 matching
 the total, ours being a little duller). Slider rescaled for the cornemuses: 0.5 = that balance (default),
 each 0.25 about 6 dB, 1 = +12 dB. Old default 0.6 was about as loud as the chanter. Petit bourdon 8 dB
-under the grand (fundamentals). Drones menu: Off / Grand bourdon / Grand + petit bourdon; default Grand
-(Norm's original has no petit). Saved settings reset (new storage key). Duduk dam unchanged.
+under the grand (fundamentals). Drones menu: Off / Grand bourdon / Grand + petit bourdon; default Grand + petit
+(Norm, as Blanc made them; his own original has no petit). Saved settings reset (new storage key). Duduk dam unchanged.
