@@ -22,9 +22,9 @@ JS = ROOT / "web/chanter-model.js"
 NAMES = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"]
 TONIC_MIDI = {"C": 60, "G": 67}
 JS_NAME = {"cornemuse_c": "VW_CORNEMUSE_C", "cornemuse_g": "VW_CORNEMUSE_G", "cornemuse_c_octave": "VW_CORNEMUSE_C_OCTAVE",
-           "cornemuse_g_staple": "VW_CORNEMUSE_G_STAPLE"}
+           "cornemuse_g_staple": "VW_CORNEMUSE_G_STAPLE", "cornemuse_c_staple": "VW_CORNEMUSE_C_STAPLE"}
 HI_BREATH = 0.56   # top of the page's breath range (web/chanter-model.js)
-HI_BREATH_BY = {"cornemuse_c_octave": 0.95, "cornemuse_g_staple": 0.95}   # the overblown pipe's pad reaches its second register
+HI_BREATH_BY = {"cornemuse_c_octave": 0.95, "cornemuse_g_staple": 0.95, "cornemuse_c_staple": 0.95}   # the overblown pipe's pad reaches its second register
 
 
 def data(g: dict, pre: dict) -> dict:
