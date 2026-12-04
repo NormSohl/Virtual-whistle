@@ -6,6 +6,7 @@ playing pitch with the impedance model (tune/grand_cornemuse.py) for the same ge
 from __future__ import annotations
 
 import json
+import math
 import subprocess
 import sys
 import tempfile
@@ -51,8 +52,41 @@ def config(g: dict, preset: dict, staple: tuple[float, float] | None = None, **o
         cfg[f"hole{i}_dia"] = d
         cfg[f"hole{i}_wall"] = (g["body_od"] - gc.bore_diameter(t, g)) / 2
     cfg.update(preset.get("reed", {}))   # per-instrument reed settings (e.g. the G chanter's smaller reed)
+    if preset.get("staple_reed"):        # only the staple models (e.g. cornemuse_g_staple) have this
+        apply_staple_reed(cfg, g, preset["staple_reed"])
     cfg.update(overrides)
     return cfg
+
+
+def apply_staple_reed(cfg: dict, g: dict, r: dict) -> None:
+    """A real reed staple in front of the bore instead of the lumped reed volume (tune/cornemuse_staple.py,
+    2026-12-02; staple models since 2026-12-03). r, in this pipe's own mm / mm2 / cm3, positions from the chanter
+    top: top (staple's reed end, negative = above the chanter), flat_area (flattened reed end, also the
+    pressure-recovery opening), round_d / round_from (round again from there), socket (staple bottom, in the
+    chanter), blades_cm3 (the lumped volume left: inside the blades). The throat runs from the socket bottom
+    (+4 mm) to where the bore model starts, so the bore below is unchanged. Optional blades_len / blades_tip_area: the
+    blades as a tube above the staple, narrowing to the tip (then blades_cm3 is only what is left over)."""
+    top, sock = r["top"], r["socket"]
+    d_flat = 2.0 * math.sqrt(r["flat_area"] / math.pi)
+    throat = r.get("throat_d", g["bore"]["throat_diameter"])   # optional: narrower throat, conical top (2026-12-03)
+    sock_d = r.get("socket_d", r["round_d"])                     # optional: staple tapering round_d -> socket_d
+    prof = [(top, d_flat), (r["round_from"], r["round_d"]), (sock, sock_d), (sock + r.get("socket_taper", 4.0), throat)]
+    if r.get("blades_len", 0) > 0:      # blades as a tube narrowing to the tip (Norm 2026-12-03: the reed continues the taper)
+        top = top - r["blades_len"]
+        prof.insert(0, (top, 2.0 * math.sqrt(r["blades_tip_area"] / math.pi)))
+    if gc.TOP > prof[-1][0]:
+        prof.append((gc.TOP, throat))
+    prof += [(t, gc.bore_diameter(t, g)) for t, _ in g["bore"]["points"] if t > gc.TOP]
+    prof = [(x - top, d) for x, d in prof]
+    for k in [k for k in cfg if k.startswith("prof")]:
+        del cfg[k]
+    cfg["prof_n"] = len(prof)
+    for i, (x, d) in enumerate(prof, 1):
+        cfg[f"prof{i}_x"], cfg[f"prof{i}_d"] = x, d
+    for i in range(1, cfg["num_holes"] + 1):
+        cfg[f"hole{i}_pos"] += gc.TOP - top
+    cfg["reed_volume_cm3"] = r["blades_cm3"]
+    cfg["staple_area_mm2"] = r["flat_area"]
 
 
 def n_holes(g: dict) -> int:

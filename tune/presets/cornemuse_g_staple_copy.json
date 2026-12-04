@@ -1,0 +1,101 @@
+{
+  "hole_dia": [
+    1.897,
+    2.388,
+    3.587,
+    4.111,
+    4.992,
+    4.569,
+    5.105,
+    3.952
+  ],
+  "hole_pos": [
+    88.2,
+    99.0,
+    122.7,
+    148.9,
+    198.76,
+    215.87,
+    248.89,
+    281.89
+  ],
+  "vent_dia": [
+    3.947
+  ],
+  "reed_volume_cm3": 0.237,
+  "playing_breath": 0.47,
+  "fixed_dia": [
+    1
+  ],
+  "reed": {
+    "reed_width_mm": 3.333,
+    "reed_opening_mm": 0.2,
+    "reed_freq_hz": 6750.0,
+    "staple_area_mm2": 5.585,
+    "_note": "The C pipe's reed x 2/3 (width, opening), resonance x 3/2; staple opening = throat."
+  },
+  "_note": "Staple model of the 16 pouces (G): starts from the published cornemuse_g preset; not yet retuned.",
+  "staple_reed": {
+    "top": -11.333,
+    "flat_area": 2.632,
+    "round_d": 1.85,
+    "round_from": -6.0,
+    "socket": 8.667,
+    "socket_taper": 2.667,
+    "blades_cm3": 0.09,
+    "_note": "Cone-shaped staple (Norm 2026-12-03): 1.85 mm inside where it turns round (6 mm above the chanter top) to 2.6 mm at the socket bottom, then a 2.6 mm throat; blades 0.09 cm3. Chosen for the overblown octaves (tune/staple_octave_work/).",
+    "throat_d": 2.6,
+    "socket_d": 2.6
+  },
+  "design": {
+    "bore_top_points": [
+      [
+        23.33,
+        3.0
+      ],
+      [
+        229.48,
+        7.0
+      ]
+    ],
+    "first_hole_min": 32.0,
+    "plain_g_high": true,
+    "_note": "Bore: the throat (2.6 mm) widens in one straight cone to the reamer's middle line (7.0 mm at G size), replacing the reamer's narrow half (Norm 2026-12-03); thumb hole may sit from 32 mm. Holes 5 and 6 held at 5.0 / 6.0 mm and started lower (hole_pos_nudge) so A5 and B5 overblow in tune; hole 2 started 6 mm lower so F# has room.",
+    "g_high_pattern": "ooxooooo",
+    "g_high_note": "G' = o oxo oooo: all open but the upper-hand middle finger, for balance (Norm 2026-12-03).",
+    "hole_dia_fixed": {
+      "5": 5.0,
+      "6": 6.0
+    },
+    "hole_pos_nudge": {
+      "2": 6,
+      "5": 4,
+      "6": 5
+    },
+    "overblown": [
+      {
+        "note": "A''",
+        "pattern": "xxxxxxoo",
+        "thumb": 0.2,
+        "semitones": 14,
+        "just_cents": 1404,
+        "_note": "A4 fingering, thumb pinched, bag ~0.75-0.95"
+      },
+      {
+        "note": "B''",
+        "pattern": "xxxxxooo",
+        "thumb": 0.2,
+        "semitones": 16,
+        "just_cents": 1586,
+        "_note": "B4 fingering, thumb pinched, bag ~0.7-0.95"
+      },
+      {
+        "note": "C''",
+        "pattern": "xxxxoooo",
+        "semitones": 17,
+        "just_cents": 1698,
+        "_note": "C5 fingering, bag ~0.65-0.95"
+      }
+    ]
+  }
+}

@@ -48,7 +48,8 @@ def cornemuse(name, temperament="just"):
 
 PIPES = [("cornemuse_c", "just", "VW_CORNEMUSE_C"), ("cornemuse_c", "equal", "VW_CORNEMUSE_C_EQUAL"),
          ("cornemuse_g", "just", "VW_CORNEMUSE_G"), ("cornemuse_g", "equal", "VW_CORNEMUSE_G_EQUAL"),
-         ("cornemuse_c_octave", "just", "VW_CORNEMUSE_C_OCTAVE")]
+         ("cornemuse_c_octave", "just", "VW_CORNEMUSE_C_OCTAVE"),
+         ("cornemuse_g_staple", "just", "VW_CORNEMUSE_G_STAPLE")]
 
 
 @pytest.fixture(params=PIPES, ids=[p[2] for p in PIPES])

@@ -1,0 +1,32 @@
+{
+  "hole_dia": [
+    2.219,
+    4.534,
+    3.546,
+    3.266,
+    4.234,
+    6.897,
+    6.819,
+    4.743
+  ],
+  "reed_volume_cm3": 0.48,
+  "playing_breath": 0.47,
+  "vent_dia": [
+    6.7
+  ],
+  "reed": {
+    "staple_area_mm2": 9.079,
+    "_note": "staple opening = the throat at the socket (Norm)"
+  },
+  "_note": "cornemuse_c_octave, equal temperament (tune/cornemuse_fit.py from cornemuse_c_octave.json): tonic C at A440 via hole 7, fork via hole 1's size (fixed_dia), other holes to the targets.",
+  "hole_pos": [
+    195.96,
+    206.84,
+    226.41,
+    260.8,
+    339.87,
+    378.85,
+    422.4,
+    459.08
+  ]
+}
