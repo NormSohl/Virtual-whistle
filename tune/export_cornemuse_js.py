@@ -24,7 +24,7 @@ TONIC_MIDI = {"C": 60, "G": 67}
 JS_NAME = {"cornemuse_c": "VW_CORNEMUSE_C", "cornemuse_g": "VW_CORNEMUSE_G", "cornemuse_c_octave": "VW_CORNEMUSE_C_OCTAVE",
            "cornemuse_g_staple": "VW_CORNEMUSE_G_STAPLE"}
 HI_BREATH = 0.56   # top of the page's breath range (web/chanter-model.js)
-HI_BREATH_BY = {"cornemuse_c_octave": 0.95}   # the overblown pipe's pad reaches its second register
+HI_BREATH_BY = {"cornemuse_c_octave": 0.95, "cornemuse_g_staple": 0.95}   # the overblown pipe's pad reaches its second register
 
 
 def data(g: dict, pre: dict) -> dict:
@@ -40,7 +40,7 @@ def data(g: dict, pre: dict) -> dict:
     # raw output peak over the chart at the top of the breath range (C++ engine): the page's level match
     # second-register notes (cornemuse_c_octave): the bottom-octave fingering, thumb 'h' when pinched; the
     # page shows them as keys after the chart (the bag pressure picks the register)
-    for r in g.get("overblown", []):
+    for r in pre.get("overblown", g.get("overblown", [])):   # a preset may override (cornemuse_g_staple_equal: B5 unpinched)
         p = r["pattern"]
         name = NAMES[(tonic + r["semitones"]) % 12] + str((tonic + r["semitones"]) // 12 - 1)
         th = "h" if r.get("thumb", 0.0) > 0 else p[0]

@@ -179,7 +179,9 @@ const VW_CORNEMUSE_G = {"profX": [47.517, 152.337, 206.147, 377.357, 419.277], "
 // VW_CORNEMUSE_G_EQUAL: data/cornemuse_g/ + tune/presets/cornemuse_g_equal.json
 const VW_CORNEMUSE_G_EQUAL = {"profX": [47.517, 152.337, 206.147, 377.357, 419.277], "profD": [3.0, 5.467, 7.0, 10.0, 18.667], "reedVolume": 0.237, "maxStep": 15, "tempC": 20.0, "holePos": [64.867, 74.967, 96.867, 125.567, 174.267, 192.537, 225.557, 258.557, 312.957], "holeDia": [1.844, 2.401, 3.467, 4.111, 5.11, 5.146, 5.27, 4.103, 5.926969], "holeWall": [7.629329, 7.510474, 7.252759, 6.915024, 6.287617, 6.027369, 5.663446, 5.374327, 4.897719], "fingerHoles": 8, "reed": {"opening": 0.0002, "width": 0.0033330000000000005, "stapleArea": 5.585e-06, "freqHz": 6750.0}, "chart": [["F4", "x1111111"], ["G4", "x1111110"], ["A4", "x1111100"], ["B4", "x1111000"], ["C5", "x1110000"], ["D5", "x1100000"], ["E5", "x1000000"], ["F5", "x0110000"], ["F#5", "x0000000"], ["G5", "o0000000"]], "rawPeak": 1436.093384};
 // VW_CORNEMUSE_G_STAPLE: data/cornemuse_g_staple/ + tune/presets/cornemuse_g_staple.json
-const VW_CORNEMUSE_G_STAPLE = {"profX": [0.0, 5.333, 20.0, 22.667, 34.666, 231.883, 395.683, 435.793], "profD": [1.830619, 2.667, 2.667, 3.0, 3.0, 7.0, 10.0, 18.667], "reedVolume": 0.1, "maxStep": 15, "tempC": 20.0, "holePos": [99.833, 118.233, 129.733, 154.793, 202.493, 218.863, 250.453, 282.023, 340.613], "holeDia": [1.7, 3.086, 1.7, 2.138, 4.384, 4.496, 4.67, 3.393, 5.884543], "holeWall": [7.172614, 6.98602, 6.869399, 6.615267, 6.131543, 5.965535, 5.663445, 5.374342, 4.837804], "fingerHoles": 8, "reed": {"opening": 0.0002, "width": 0.0033330000000000005, "stapleArea": 2.632e-06, "freqHz": 6750.0}, "chart": [["F4", "x1111111"], ["G4", "x1111110"], ["A4", "x1111100"], ["B4", "x1111000"], ["C5", "x1110000"], ["D5", "x1100000"], ["E5", "x1000000"], ["F5", "x0110000"], ["F#5", "x0000000"], ["G5", "o0100000"]], "rawPeak": 3892.745605};
+const VW_CORNEMUSE_G_STAPLE = {"profX": [0.0, 5.333, 20.0, 22.667, 34.666, 239.653, 409.903, 451.583], "profD": [1.830619, 1.85, 2.6, 2.6, 2.6, 7.0, 10.0, 18.667], "reedVolume": 0.09, "maxStep": 15, "tempC": 20.0, "holePos": [107.233, 130.633, 139.473, 159.523, 209.103, 230.133, 263.233, 291.773, 340.973], "holeDia": [1.7, 3.539, 2.329, 2.159, 4.189, 5.0, 6.0, 3.794, 4.529726], "holeWall": [7.125465, 6.897162, 6.810914, 6.615294, 6.131563, 5.926383, 5.625747, 5.374293, 4.940813], "fingerHoles": 8, "reed": {"opening": 0.0002, "width": 0.0033330000000000005, "stapleArea": 2.632e-06, "freqHz": 6750.0}, "chart": [["F4", "x1111111"], ["G4", "x1111110"], ["A4", "x1111100"], ["B4", "x1111000"], ["C5", "x1110000"], ["D5", "x1100000"], ["E5", "x1000000"], ["F5", "x0110000"], ["F#5", "x0000000"], ["G5", "o0100000"], ["A5", "h1111100"], ["B5", "h1111000"], ["C6", "x1110000"]], "rawPeak": 6638.47998};
+// VW_CORNEMUSE_G_STAPLE_EQUAL: data/cornemuse_g_staple/ + tune/presets/cornemuse_g_staple_equal.json
+const VW_CORNEMUSE_G_STAPLE_EQUAL = {"profX": [0.0, 5.333, 20.0, 22.667, 34.666, 239.653, 409.903, 451.583], "profD": [1.830619, 1.85, 2.6, 2.6, 2.6, 7.0, 10.0, 18.667], "reedVolume": 0.09, "maxStep": 15, "tempC": 20.0, "holePos": [109.233, 129.133, 139.473, 159.523, 209.103, 226.433, 263.933, 291.773, 340.973], "holeDia": [1.76, 3.519, 2.531, 2.146, 4.189, 5.0, 6.0, 3.731, 4.842267], "holeWall": [7.105952, 6.911797, 6.810914, 6.615294, 6.131563, 5.962482, 5.619579, 5.374293, 4.940813], "fingerHoles": 8, "reed": {"opening": 0.0002, "width": 0.0033330000000000005, "stapleArea": 2.632e-06, "freqHz": 6750.0}, "chart": [["F4", "x1111111"], ["G4", "x1111110"], ["A4", "x1111100"], ["B4", "x1111000"], ["C5", "x1110000"], ["D5", "x1100000"], ["E5", "x1000000"], ["F5", "x0110000"], ["F#5", "x0000000"], ["G5", "o0100000"], ["A5", "h1111100"], ["B5", "x1111000"], ["C6", "x1110000"]], "rawPeak": 9018.520508};
 // ---------------------------------------------------------------- end of generated data
 
 // The cornemuse as the play page drives it: the page's reed-instrument interface (10 duduk-shaped holes:
@@ -218,6 +220,9 @@ function vwCornemuseOctPageBreath(b) {
 }
 const VW_CORNEMUSE_OCT_BREATH = { model: vwCornemuseOctBreath, page: vwCornemuseOctPageBreath, kPa: 16.5,
   bands: [[0.30, 0.95, 'sounds'], [0.44, 0.50, 'steadiest pitch'], [0.75, 0.95, 'overblows: E5, F5']] };
+// The overblown 16 pouces (cornemuse_g_staple): C6 from ~0.65, A5 and B5 (thumb pinched) from ~0.75.
+const VW_CORNEMUSE_G_OCT_BREATH = { model: vwCornemuseOctBreath, page: vwCornemuseOctPageBreath, kPa: 16.5,
+  bands: [[0.30, 0.95, 'sounds'], [0.44, 0.50, 'steadiest pitch'], [0.75, 0.95, 'overblows: A5, B5, C6']] };
 class VwCornemuse {
   constructor(sampleRate, d) {
     this.d = d;
@@ -302,17 +307,19 @@ function vwDroneGain(level, chanterPeak, dronePeak) {
   return level > 0 && dronePeak > 0 ? VW_DRONE_REF * (level / 0.5) ** 2 * chanterPeak / dronePeak : 0;
 }
 
-// The pipes on the page: each in just intonation against its drones (the default) and equal temperament.
+// The pipes on the page: the overblowing ones, in just intonation against the drones (the 16 pouces also equal tempered).
 if (typeof VW_INSTRUMENTS !== 'undefined') {
   const pipes = [
-    ['cornemuseC', 'Grande cornemuse bourbonnaise, 23 pouces (C)', 60, typeof VW_CORNEMUSE_C !== 'undefined' ? VW_CORNEMUSE_C : null, { fmin: 200, fmax: 1200, window: 0.008 }],
-    ['cornemuseCEqual', 'Grande cornemuse bourbonnaise, 23 pouces (C), equal tempered', 60, typeof VW_CORNEMUSE_C_EQUAL !== 'undefined' ? VW_CORNEMUSE_C_EQUAL : null, { fmin: 200, fmax: 1200, window: 0.008 }],
+    // Norm 2026-12-03: only the overblowing pipes stay on the page (the one-register cornemuse_c / cornemuse_g data
+    // remain in the repo and in this file's data block, unlisted).
     ['cornemuseCOctave', 'Grande cornemuse bourbonnaise, 23 pouces (C), overblown', 60, typeof VW_CORNEMUSE_C_OCTAVE !== 'undefined' ? VW_CORNEMUSE_C_OCTAVE : null, { fmin: 200, fmax: 1200, window: 0.008 },
       // thumb: the hole follows the sensor (a slight lift = a pinch, for D5); a 'h' key sets it 20 % open
       { breathMap: VW_CORNEMUSE_OCT_BREATH, breathFn: vwCornemuseOctBreath, thumbLinear: true, thumbHalf: 0.8 }],
-    ['cornemuseG', 'Cornemuse bourbonnaise, 16 pouces (G)', 67, typeof VW_CORNEMUSE_G !== 'undefined' ? VW_CORNEMUSE_G : null, { fmin: 300, fmax: 1800, window: 0.006 }],
-    ['cornemuseGEqual', 'Cornemuse bourbonnaise, 16 pouces (G), equal tempered', 67, typeof VW_CORNEMUSE_G_EQUAL !== 'undefined' ? VW_CORNEMUSE_G_EQUAL : null, { fmin: 300, fmax: 1800, window: 0.006 }],
-    ['cornemuseGStaple', 'Cornemuse 16 pouces (G), staple reed (new, in development)', 67, typeof VW_CORNEMUSE_G_STAPLE !== 'undefined' ? VW_CORNEMUSE_G_STAPLE : null, { fmin: 300, fmax: 1800, window: 0.006 }],
+    // The 16 pouces with a cone-shaped reed staple (cornemuse_g_staple): A5, B5 (thumb pinched) and C6 overblown.
+    ['cornemuseGStaple', 'Cornemuse bourbonnaise, 16 pouces (G), overblown', 67, typeof VW_CORNEMUSE_G_STAPLE !== 'undefined' ? VW_CORNEMUSE_G_STAPLE : null, { fmin: 300, fmax: 1800, window: 0.006 },
+      { breathMap: VW_CORNEMUSE_G_OCT_BREATH, breathFn: vwCornemuseOctBreath, thumbLinear: true, thumbHalf: 0.8 }],
+    ['cornemuseGStapleEqual', 'Cornemuse bourbonnaise, 16 pouces (G), overblown, equal tempered', 67, typeof VW_CORNEMUSE_G_STAPLE_EQUAL !== 'undefined' ? VW_CORNEMUSE_G_STAPLE_EQUAL : null, { fmin: 300, fmax: 1800, window: 0.006 },
+      { breathMap: VW_CORNEMUSE_G_OCT_BREATH, breathFn: vwCornemuseOctBreath, thumbLinear: true, thumbHalf: 0.8 }],
   ];
   for (const [key, name, midiNote, d, tracker, opt = {}] of pipes) {
     if (!d) continue;

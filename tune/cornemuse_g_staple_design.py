@@ -78,6 +78,10 @@ def main() -> None:
         FORKS["G'"] = ("oxxooooo", "Forked G' (o xxo oooo): plain oooooooo -11 dB vs G; fork -5 dB.")
     if design.get("g_high_pattern"):   # Norm 2026-12-03: G' with the upper-hand middle finger down for balance
         FORKS["G'"] = (design["g_high_pattern"], design.get("g_high_note", "G' with a balance finger down."))
+    if design.get("overblown"):   # second-register notes (Norm 2026-12-03: up to x xxx oooo overblown), page keys
+        g0["overblown"] = design["overblown"]
+    for note, pat in design.get("patterns", {}).items():   # Norm 2026-12-03: balance finger on F# (x oxo oooo)
+        FORKS[note] = (pat, f"{note} = {pat[0]} {pat[1:4]} {pat[4:]} (Norm, balance finger).")
     for row in g0["chart"]:
         if row["note"] in FORKS:
             row["pattern"], row["_note"] = FORKS[row["note"]]
@@ -127,6 +131,11 @@ def main() -> None:
     if os.environ.get("FIRST_HOLE_MIN"):   # Norm 2026-12-03: the thumb hole / hole 1 may sit closer to the reed
         g["tuning_limits"]["first_hole_min"] = float(os.environ["FIRST_HOLE_MIN"])
     pre["hole_pos"][0] = g["tuning_limits"]["first_hole_min"]
+    for i, d in design.get("hole_dia_fixed", {}).items():   # a hole held at a size (moved instead): for the octaves
+        pre["hole_dia"][int(i)] = d
+        pre["fixed_dia"] = sorted(set(pre.get("fixed_dia", [])) | {int(i)})
+    for i, dx in design.get("hole_pos_nudge", {}).items():   # start a hole lower (mm) so its neighbour has room
+        pre["hole_pos"][int(i)] = round(pre["hole_pos"][int(i)] + dx, 2)
     g["tuning_limits"]["last_hole_max"] = round(vp - 13, 1)
     g["_note"] += f" Staple design: stretch x{s:.4f} below the throat, vents at {vp:.1f} mm."
     (OUT_DIR / "geometry.json").write_text(json.dumps(g, indent=2, ensure_ascii=False) + "\n")
@@ -160,10 +169,11 @@ def main() -> None:
         def fe(d):
             q = dict(state["p"]); q["hole_dia"] = list(q["hole_dia"]); q["hole_dia"][1] = round(max(1.5, d), 3)
             state["p"] = run_tuner(q); return fork_err(state["p"])
-        d0 = pre["hole_dia"][1]
-        d = secant(fe, d0, d0 * (0.92 if fork_err(pre) > 0 else 1.08), 3.0, 4)
-        q = dict(pre); q["hole_dia"] = list(pre["hole_dia"]); q["hole_dia"][1] = round(max(1.5, d), 3)
-        pre = q
+        if design.get("fork_fit", True):   # off: hole 1 keeps its size; the F' fork is chosen afterwards
+            d0 = pre["hole_dia"][1]
+            d = secant(fe, d0, d0 * (0.92 if fork_err(pre) > 0 else 1.08), 3.0, 4)
+            q = dict(pre); q["hole_dia"] = list(pre["hole_dia"]); q["hole_dia"][1] = round(max(1.5, d), 3)
+            pre = q
         pre = run_tuner(pre)
         def he(h):
             pre["hole_dia"][7] = round(h, 3); return g_abs(pre)
