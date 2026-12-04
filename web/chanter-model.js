@@ -65,7 +65,7 @@ class VwChanter {
     this.nh = holePos.length;
     const L = this.profX[this.profX.length - 1];
     const minLen = 2.05 * this.c / S.sampleRate;
-    const nodes = [0]; this.holeNode = new Int32Array(this.nh);
+    let nodes = [0]; this.holeNode = new Int32Array(this.nh);
     let hi = 0, x = 0;
     const step = Math.max(g.maxStep * mm, minLen);
     while (true) {
@@ -80,6 +80,22 @@ class VwChanter {
       x = next;
     }
     nodes.push(L);
+    // A node with no hole where the bore is the same on both sides scatters nothing (the junction passes both
+    // waves straight through), so its two segments are one delay (the drones' cylindrical joints: 24 segments
+    // to 4 for the grand bourdon in C). Wall losses are fitted to the joined length. 2026-12-04, for CPU.
+    if (g.mergeCylinders !== false) {
+      const isHole = new Set(Array.from(this.holeNode));
+      const keep = [0];
+      for (let k = 1; k < nodes.length - 1; k++) {
+        const prev = keep[keep.length - 1];
+        const rL = this.radiusAt(0.5 * (nodes[k - 1] + nodes[k])), rR = this.radiusAt(0.5 * (nodes[k] + nodes[k + 1]));
+        if (isHole.has(k) || rL !== rR || this.radiusAt(0.5 * (nodes[prev] + nodes[k + 1])) !== rR) keep.push(k);
+      }
+      keep.push(nodes.length - 1);
+      const remap = new Map(keep.map((k, j) => [k, j]));
+      for (let i = 0; i < this.nh; i++) this.holeNode[i] = remap.get(this.holeNode[i]);
+      nodes = keep.map((k) => nodes[k]);
+    }
     this.ns = nodes.length - 1;
     this.segLen = []; this.segDelay = []; this.radius = []; this.Y = [];
     for (let k = 0; k < this.ns; k++) {
@@ -88,13 +104,28 @@ class VwChanter {
       const r = this.radiusAt(0.5 * (nodes[k] + nodes[k + 1]));
       this.radius.push(r); this.Y.push(Math.PI * r * r);
     }
-    this.right = Array.from({ length: this.ns }, () => new VwDelay(256));
-    this.left = Array.from({ length: this.ns }, () => new VwDelay(256));
-    this.wallR = Array.from({ length: this.ns }, () => new VwOnePole());
-    this.wallL = Array.from({ length: this.ns }, () => new VwOnePole());
-    if (S.wallLoss > 0) for (let k = 0; k < this.ns; k++) {
+    // The segments' delay lines and wall-loss filters as flat arrays (2026-12-04, for CPU; the same arithmetic
+    // as VwDelay.read and VwOnePole, in the same order). Every line is written once per sample, so they share
+    // one write index; the Lagrange coefficients depend only on the fixed segment delays.
+    const ns = this.ns, dMax = Math.max(...this.segDelay);
+    let dn = 256; while (dn < dMax + 4) dn *= 2;
+    this.dn = dn; this.dMask = dn - 1; this.wIdx = 0;
+    this.bufR = new Float64Array(ns * dn); this.bufL = new Float64Array(ns * dn);
+    this.ci = new Int32Array(ns); this.h = new Float64Array(4 * ns);
+    for (let k = 0; k < ns; k++) {
+      let d = this.segDelay[k];
+      if (d < 2) d = 2;
+      if (d > dn - 3) d = dn - 3;
+      const di = Math.floor(d), D = d - di + 1;
+      this.ci[k] = di;
+      this.h[4 * k] = -(D - 1) * (D - 2) * (D - 3) / 6; this.h[4 * k + 1] = D * (D - 2) * (D - 3) / 2;
+      this.h[4 * k + 2] = -D * (D - 1) * (D - 3) / 2; this.h[4 * k + 3] = D * (D - 1) * (D - 2) / 6;
+    }
+    this.wk = new Float64Array(ns).fill(1); this.wa = new Float64Array(ns); this.wb = new Float64Array(ns);
+    this.rx1 = new Float64Array(ns); this.ry1 = new Float64Array(ns); this.lx1 = new Float64Array(ns); this.ly1 = new Float64Array(ns);
+    if (S.wallLoss > 0) for (let k = 0; k < ns; k++) {
       const f = vwFitWallLoss(this.segLen[k], this.radius[k], S.wallLoss, S.sampleRate);
-      for (const flt of [this.wallR[k], this.wallL[k]]) { flt.k = f.k; flt.a = f.a; flt.b = f.b; }
+      this.wk[k] = f.k; this.wa[k] = f.a; this.wb[k] = f.b;
     }
     this.holeFilt = Array.from({ length: this.nh }, () => new VwBiquad());
     this.open = new Float64Array(this.nh);
@@ -134,16 +165,24 @@ class VwChanter {
   }
   process() {
     const ns = this.ns, rOut = this.rOut, lOut = this.lOut, wall = this.s.wallLoss > 0, Y = this.Y;
-    for (let k = 0; k < ns; k++) {
-      rOut[k] = this.right[k].read(this.segDelay[k]);
-      lOut[k] = this.left[k].read(this.segDelay[k]);
-      if (wall) { rOut[k] = this.wallR[k].process(rOut[k]); lOut[k] = this.wallL[k].process(lOut[k]); }
+    const R = this.bufR, Lb = this.bufL, m = this.dMask, dn = this.dn, w0 = this.wIdx, ci = this.ci, h = this.h;
+    const wk = this.wk, wa = this.wa, wb = this.wb, rx1 = this.rx1, ry1 = this.ry1, lx1 = this.lx1, ly1 = this.ly1;
+    for (let k = 0, base = 0; k < ns; k++, base += dn) {
+      const i = w0 - ci[k], h0 = h[4 * k], h1 = h[4 * k + 1], h2 = h[4 * k + 2], h3 = h[4 * k + 3];
+      const j0 = base + ((i + 1) & m), j1 = base + (i & m), j2 = base + ((i - 1) & m), j3 = base + ((i - 2) & m);
+      let r = h0 * R[j0] + h1 * R[j1] + h2 * R[j2] + h3 * R[j3];
+      let l = h0 * Lb[j0] + h1 * Lb[j1] + h2 * Lb[j2] + h3 * Lb[j3];
+      if (wall) {
+        let y = wk[k] * (r + wb[k] * rx1[k]) - wa[k] * ry1[k]; rx1[k] = r; ry1[k] = y; r = y;
+        y = wk[k] * (l + wb[k] * lx1[k]) - wa[k] * ly1[k]; lx1[k] = l; ly1[k] = y; l = y;
+      }
+      rOut[k] = r; lOut[k] = l;
     }
     let pm = this.breath * this.reed.closingPressure();
     if (this.s.noise > 0) pm *= 1 + this.s.noise * this.white();
-    this.right[0].write(this.reed.process(pm, lOut[0]));
+    R[w0] = this.reed.process(pm, lOut[0]);
     let uOut = 0, hole = 0;
-    for (let n = 1; n < ns; n++) {
+    for (let n = 1, base = dn; n < ns; n++, base += dn) {
       const a = rOut[n - 1], b = lOut[n];
       const Y1 = Y[n - 1], Y2 = Y[n], Yb = 0.5 * (Y1 + Y2);
       const w = (Y1 * a + Y2 * b) / Yb;
@@ -153,16 +192,18 @@ class VwChanter {
         uOut += (w - pJ) * Yb / Y[0];
         hole++;
       }
-      this.left[n - 1].write(pJ - a);
-      this.right[n].write(pJ - b);
+      Lb[base - dn + w0] = pJ - a;
+      R[base + w0] = pJ - b;
     }
     const aFoot = rOut[ns - 1], refl = this.footFilt.process(aFoot);
-    this.left[ns - 1].write(refl);
+    Lb[(ns - 1) * dn + w0] = refl;
     uOut += (aFoot - refl) * Y[ns - 1] / Y[0];
+    this.wIdx = (w0 + 1) & m;
     const y = this.out.process(uOut - this.lastU);
     this.lastU = uOut;
     return y;
   }
+
 }
 
 const VW_DOUBLE_REED_DEFAULT = { opening: 0.0003, stiffness: 55.0e6, freqHz: 4500, q: 12, width: 0.005, stapleArea: 8.0e-6, recovery: 0.8 };
