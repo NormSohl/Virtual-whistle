@@ -198,6 +198,11 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
         <option value="0.7">70 %</option>
         <option value="0.55">55 %</option>
       </select></label>
+      <label class="field">Room<select id="roomSel" title="A little room sound around the instrument. It doesn't change what MIDI out, the pitch readout or recordings hear.">
+        <option value="off">Dry</option>
+        <option value="small">Small room</option>
+        <option value="room">Room</option>
+      </select></label>
       <dl class="readout">
         <dt>Fingering</dt><dd id="patOut">xxxxxx</dd>
         <dt>Breath</dt><dd id="breathOut">0 Pa</dd>
@@ -616,7 +621,7 @@ async function start() {
     const url = URL.createObjectURL(new Blob([modelSrc + '\n' + PROC], { type: 'application/javascript' }));
     await ctx.audioWorklet.addModule(url);
     node = new AudioWorkletNode(ctx, 'whistle', { outputChannelCount: [2] });
-    node.connect(ctx.destination);
+    node.connect(roomInput());
     node.port.onmessage = (e) => { if (e.data.trk) onTrack(e.data); else onRecBlock(e); };
     document.getElementById('engineOut').textContent = 'AudioWorklet, ' + ctx.sampleRate + ' Hz (model at ' + Math.round(96000 / ctx.sampleRate) * ctx.sampleRate + ' Hz)';
   } catch (err) {
@@ -658,7 +663,7 @@ async function start() {
       if (rec) rec.audio.push(sp.y.slice());
       spFrame += L.length;
     };
-    sp.connect(ctx.destination);
+    sp.connect(roomInput());
     document.getElementById('engineOut').textContent = 'ScriptProcessor fallback, ' + ctx.sampleRate + ' Hz (worklet: ' + (err && err.name || 'error') + ')';
     console.warn('[audio] AudioWorklet unavailable, using ScriptProcessor:', err);
   }
@@ -837,6 +842,56 @@ let breathGain = BREATH_GAIN_TUNED / effort;
   sel.addEventListener('change', () => {
     effort = Number(sel.value); breathGain = BREATH_GAIN_TUNED / effort;
     try { localStorage.setItem('vw.effort', String(effort)); } catch (e) {}
+  });
+}
+// Room: a short, dark reverb around the instrument (Norm 2026-12-03: the pipes sound dry; sweeten them,
+// no hall or church). The engine feeds a bus: dry straight out, plus a ConvolverNode on a generated impulse
+// response (stereo noise with an exponential decay that gets darker as it dies, after a few ms' predelay).
+// The browser has no reverb presets; these are ours: t60 (s), wet level, predelay (s).
+// Recordings, MIDI out and the pitch readout take the engine's own output, before the room.
+const ROOMS = { off: null, small: { t60: 0.45, wet: 0.30, pre: 0.006 }, room: { t60: 0.8, wet: 0.30, pre: 0.012 } };
+let room = 'small', roomBus = null, roomWet = null, roomConv = null;
+try { const v = localStorage.getItem('vw.room'); if (v in ROOMS) room = v; } catch (e) {}
+function roomImpulse(sr, r) {
+  const n = Math.ceil((r.pre + r.t60) * sr), buf = ctx.createBuffer(2, n, sr), p0 = Math.round(r.pre * sr);
+  let seed = 12345;
+  const rnd = () => { seed = (seed * 1103515245 + 12345) >>> 0; return seed / 2147483648 - 1; };
+  for (let c = 0; c < 2; c++) {
+    const x = buf.getChannelData(c); let lp = 0, e2 = 0;
+    for (let i = p0; i < n; i++) {
+      const t = (i - p0) / sr, fc = 7000 * Math.pow(600 / 7000, Math.min(1, t / r.t60));   // darker as it dies
+      const a = Math.exp(-2 * Math.PI * fc / sr);
+      lp = a * lp + (1 - a) * rnd();
+      x[i] = lp * Math.exp(-6.91 * t / r.t60) * Math.min(1, t / 0.002);
+      e2 += x[i] * x[i];
+    }
+    const k = 1 / Math.sqrt(e2); for (let i = p0; i < n; i++) x[i] *= k;   // unit energy: wet level = rms ratio
+  }
+  return buf;
+}
+function roomInput() {
+  roomBus = ctx.createGain(); roomBus.connect(ctx.destination);
+  roomWet = ctx.createGain(); roomWet.gain.value = 0; roomWet.connect(ctx.destination);
+  setRoom();
+  return roomBus;
+}
+function setRoom() {
+  if (!roomWet) return;
+  const r = ROOMS[room], now = ctx.currentTime;
+  roomWet.gain.setTargetAtTime(0, now, 0.03);   // fade the old room out
+  const old = roomConv; roomConv = null;
+  if (old) setTimeout(() => { try { roomBus.disconnect(old); old.disconnect(); } catch (e) {} }, 140);
+  if (!r) return;
+  roomConv = ctx.createConvolver(); roomConv.normalize = false; roomConv.buffer = roomImpulse(ctx.sampleRate, r);
+  roomBus.connect(roomConv); roomConv.connect(roomWet);
+  roomWet.gain.setTargetAtTime(r.wet, now + 0.15, 0.05);   // then the new one in
+}
+{
+  const sel = document.getElementById('roomSel');
+  sel.value = room;
+  sel.addEventListener('change', () => {
+    room = sel.value; setRoom();
+    try { localStorage.setItem('vw.room', room); } catch (e) {}
   });
 }
 function scheduleUi() {
