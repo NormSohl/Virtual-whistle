@@ -100,3 +100,4 @@ One line each: date, decision, reason.
 - 2026-12-03 (Norm): NO lower finger down for G' ("that makes no sense"); reverted to plain all-open G' (`oooooooo`).
 - 2026-12-03 (Norm): staple model G' = `o oxo oooo` (upper-hand middle finger down for balance; −2 c, −8 dB vs G, clean), all open `o ooo oooo` kept as an alternate (−18 c at normal breath now; "G5 alt" key on the page). Chart rows may carry `alt` fingerings; the JS exporter adds them as extra keys. B still overblows at breath 0.56 (not caused by the G' fingering).
 - 2026-12-03 (Norm): no alternate G' fingering, no extra key ("making things too complicated"); G' is `o oxo oooo` only.
+- 2026-12-03 (Norm, plan): once the overblown versions work up to `x xxx oooo` overblown (C6 on the G pipe, F5 on the C pipe), the non-overblowing models will be removed. Keep them for now.
