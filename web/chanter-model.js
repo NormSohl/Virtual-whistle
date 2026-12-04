@@ -239,6 +239,8 @@ class VwCornemuse {
     this.nh = 10;
     this.modelBreath = 0; this.openScale = 1; this.freqScale = 1;
     this.sampleRate = sampleRate; this.drone = this.petit = null; this.droneAmp = this.petitAmp = 0; this.dry = 0;
+    this.bagPa = 0; this.dBag = 0; this.dHold = 0; this.dGate = 0;
+    this.holdN = Math.round(VW_DRONE_HOLD_S * sampleRate); this.fadeStep = 1 / (VW_DRONE_FADE_S * sampleRate);
   }
   setOpenness(i, o, force) {
     if (i === 1) this.m.setOpenness(0, o, force);                                   // thumb
@@ -246,21 +248,20 @@ class VwCornemuse {
   }
   setBreath(b) {
     this.modelBreath = (this.d.breathFn || vwCornemuseBreath)(b); this.m.setBreath(this.modelBreath);
-    const bag = this.modelBreath * this.m.closingPressure();
-    if (this.drone) this.drone.setBag(bag);
-    if (this.petit) this.petit.setBag(bag);
+    this.bagPa = this.modelBreath * this.m.closingPressure();
   }
   setWallLoss() {}
   // Drones: { on, level, note } (the page's Drones box); note 'bourdon' = grand bourdon, 'both' = grand +
-  // petit bourdon. They take the same bag pressure as the chanter. The petit sits VW_PETIT_DB under the grand
-  // (fundamentals), as in a Blanc cornemuse recording.
+  // petit bourdon. The petit sits VW_PETIT_DB under the grand (fundamentals), as in a Blanc cornemuse recording.
+  // Norm 2026-12-03: the drones sound steadily while the chanter sounds and for VW_DRONE_HOLD_S after it stops
+  // (a breath), then fade. Their bag pressure is held in VW_DRONE_BAG (the drone reeds choke and burble above
+  // ~0.85, and some flutter near 0.30, where the overblowing pipes' squeeze and the onset take the chanter).
   setDrone(cfg) {
     const on = !!(cfg && cfg.on && this.d.drone && cfg.level > 0);
     const petit = on && cfg.note === 'both' && !!this.d.petit;
-    const bag = this.modelBreath * this.m.closingPressure();
-    if (on && !this.drone) { this.drone = new VwDrone(this.sampleRate, this.d.drone); this.drone.setBag(bag); }
+    if (on && !this.drone) { this.drone = new VwDrone(this.sampleRate, this.d.drone); this.drone.setBag(this.dBag); }
     if (!on) this.drone = null;
-    if (petit && !this.petit) { this.petit = new VwDrone(this.sampleRate, this.d.petit); this.petit.setBag(bag); }
+    if (petit && !this.petit) { this.petit = new VwDrone(this.sampleRate, this.d.petit); this.petit.setBag(this.dBag); }
     if (!petit) this.petit = null;
     this.droneAmp = on ? vwDroneGain(cfg.level, this.d.rawPeak, this.d.drone.rawPeak) : 0;
     this.petitAmp = petit ? this.droneAmp * Math.pow(10, VW_PETIT_DB / 20) * this.d.drone.h1 / this.d.petit.h1 : 0;
@@ -269,8 +270,15 @@ class VwCornemuse {
     const y = this.m.process();
     this.dry = y;                                      // the chanter alone, for the pitch tracker
     let out = y;
-    if (this.drone) out += this.droneAmp * this.drone.process();
-    if (this.petit) out += this.petitAmp * this.petit.process();
+    if (!this.drone && !this.petit) return out;
+    const kH = this.m.closingPressure();
+    if (this.modelBreath >= VW_DRONE_BAG[0]) {               // the chanter sounds: drones on, steady pressure
+      this.dHold = this.holdN; this.dGate = 1;
+      this.dBag = Math.min(VW_DRONE_BAG[2], Math.max(VW_DRONE_BAG[1], this.modelBreath)) * kH;
+    } else if (this.dHold > 0) this.dHold--;                   // a breath: hold the last pressure
+    else if (this.dGate > 0 && (this.dGate -= this.fadeStep) <= 0) { this.dGate = 0; this.dBag = 0; }   // fade, then stop
+    if (this.drone) { this.drone.setBag(this.dBag); out += this.dGate * this.droneAmp * this.drone.process(); }
+    if (this.petit) { this.petit.setBag(this.dBag); out += this.dGate * this.petitAmp * this.petit.process(); }
     return out;
   }
 }
@@ -308,7 +316,10 @@ class VwDrone {
 // cornemuse recording (grand bourdon about 15-19 dB under the chanter, rms; VW_DRONE_REF = the old
 // "drone peak = chanter peak" amplitude that matched it, x0.21^2); every 0.25 is about 6 dB, 1 is +12 dB.
 const VW_DRONE_REF = 0.21 * 0.21;
-const VW_PETIT_DB = -8;   // petit bourdon's fundamental against the grand's (recording: about -7 to -10 dB)
+const VW_PETIT_DB = -8;
+// Drone bag (chanter closing-pressure units): [chanter sounds from, held between lo, hi]; hold after the chanter
+// stops, then fade (Norm 2026-12-03: fill the breaths, never burble).
+const VW_DRONE_BAG = [0.30, 0.42, 0.56], VW_DRONE_HOLD_S = 1.0, VW_DRONE_FADE_S = 0.1;   // petit bourdon's fundamental against the grand's (recording: about -7 to -10 dB)
 function vwDroneGain(level, chanterPeak, dronePeak) {
   return level > 0 && dronePeak > 0 ? VW_DRONE_REF * (level / 0.5) ** 2 * chanterPeak / dronePeak : 0;
 }
