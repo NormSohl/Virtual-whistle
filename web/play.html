@@ -1953,6 +1953,9 @@ async function toggleRecord() {
   const head = ['t', ...Array.from({ length: r.n }, (_, i) => 'o' + (i + 1)), 'breath', ...(r.reed ? ['open', 'freq'] : [])].join(',');
   download(new Blob([head + '\n' + r.rows.join('\n') + '\n'], { type: 'text/csv' }), base + '.csv');
 }
+// Record is for chasing a sound with Claude (the CSV replays offline); hidden unless the address has ?rec
+// (Norm 2026-12-04: simpler page).
+if (!new URLSearchParams(location.search).has('rec')) document.getElementById('recBtn').hidden = true;
 document.getElementById('recBtn').addEventListener('click', toggleRecord);
 
 // ---------------------------------------------------------------- Instrument
