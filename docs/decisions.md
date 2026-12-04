@@ -114,3 +114,11 @@ One line each: date, decision, reason.
   0.75. Just: D5 -2, E5 -12, F5 +6 c; equal: +2, -9, +2. C5 = o oxo oooo (balance finger), B♭4 fork x oxx oooo.
 - x1.5 staple / full bore had D5 sometimes falling back (Norm heard it as bad); Norm chose the x1.45/x0.95 pair.
 - Replaces cornemuse_c_octave on the page under the same page keys (cornemuseCOctave/Equal); that data stays unlisted.
+
+## 2026-12-04: web engine CPU (a user heard no sound from the reed instruments)
+- The cornemuse with both drones needed ~100 % of a core (duduk + dam ~28 %, Generation D ~14 %): too slow on slower machines.
+- VwDelay.read keeps its Lagrange coefficients (they depend only on the fixed segment delay): same output, ~3x faster.
+- VwChanter runs its delay lines and wall-loss filters as flat arrays with one shared write index: same output.
+- VwChanter joins segments across hole-less nodes with equal bore on both sides (drones: 24 -> 4 segments); wall loss fitted
+  to the joined length. Drones moved < 0.1 cent and < 0.05 dB (C2, C3, G2, G3 at bag 0.42 and 0.56).
+- Result (model at 96 kHz, one core): cornemuse C + drones 102 -> 14 %, duduk + dam 28 -> 9 %, Generation D 15 -> 5 %.

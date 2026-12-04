@@ -5,16 +5,26 @@
 // Runs in Node (verification) and inside an AudioWorklet (web/play.html).
 
 class VwDelay {
-  constructor(n = 4096) { this.n = n; this.mask = n - 1; this.buf = new Float64Array(n); this.w = 0; }
+  constructor(n = 4096) {
+    this.n = n; this.mask = n - 1; this.buf = new Float64Array(n); this.w = 0;
+    this.cd = NaN; this.ci = 0; this.h0 = 0; this.h1 = 0; this.h2 = 0; this.h3 = 0;
+  }
   write(x) { this.buf[this.w] = x; this.w = (this.w + 1) & this.mask; }
   tap(d) { return this.buf[(this.w - d) & this.mask]; }
+  // Third-order Lagrange read. The coefficients depend only on d, which is fixed per bore segment, so they are
+  // kept from the last call (same arithmetic as computing them each sample; 2026-12-04, for CPU).
   read(d) {
-    if (d < 2) d = 2;
-    if (d > this.n - 3) d = this.n - 3;
-    const di = Math.floor(d), D = d - di + 1;
-    const h0 = -(D - 1) * (D - 2) * (D - 3) / 6, h1 = D * (D - 2) * (D - 3) / 2;
-    const h2 = -D * (D - 1) * (D - 3) / 2, h3 = D * (D - 1) * (D - 2) / 6;
-    return h0 * this.tap(di - 1) + h1 * this.tap(di) + h2 * this.tap(di + 1) + h3 * this.tap(di + 2);
+    if (d !== this.cd) {
+      this.cd = d;
+      if (d < 2) d = 2;
+      if (d > this.n - 3) d = this.n - 3;
+      const di = Math.floor(d), D = d - di + 1;
+      this.ci = di;
+      this.h0 = -(D - 1) * (D - 2) * (D - 3) / 6; this.h1 = D * (D - 2) * (D - 3) / 2;
+      this.h2 = -D * (D - 1) * (D - 3) / 2; this.h3 = D * (D - 1) * (D - 2) / 6;
+    }
+    const b = this.buf, m = this.mask, i = this.w - this.ci;
+    return this.h0 * b[(i + 1) & m] + this.h1 * b[i & m] + this.h2 * b[(i - 1) & m] + this.h3 * b[(i - 2) & m];
   }
 }
 
