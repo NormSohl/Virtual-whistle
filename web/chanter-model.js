@@ -312,13 +312,13 @@ if (typeof VW_INSTRUMENTS !== 'undefined') {
   const pipes = [
     // Norm 2026-12-03: only the overblowing pipes stay on the page (the one-register cornemuse_c / cornemuse_g data
     // remain in the repo and in this file's data block, unlisted).
-    ['cornemuseCOctave', 'Grande cornemuse bourbonnaise, 23 pouces (C), overblown', 60, typeof VW_CORNEMUSE_C_OCTAVE !== 'undefined' ? VW_CORNEMUSE_C_OCTAVE : null, { fmin: 200, fmax: 1200, window: 0.008 },
+    ['cornemuseCOctave', 'Grande cornemuse bourbonnaise, 23 pouces (C)', 60, typeof VW_CORNEMUSE_C_OCTAVE !== 'undefined' ? VW_CORNEMUSE_C_OCTAVE : null, { fmin: 200, fmax: 1200, window: 0.008 },
       // thumb: the hole follows the sensor (a slight lift = a pinch, for D5); a 'h' key sets it 20 % open
       { breathMap: VW_CORNEMUSE_OCT_BREATH, breathFn: vwCornemuseOctBreath, thumbLinear: true, thumbHalf: 0.8 }],
     // The 16 pouces with a cone-shaped reed staple (cornemuse_g_staple): A5, B5 (thumb pinched) and C6 overblown.
-    ['cornemuseGStaple', 'Cornemuse bourbonnaise, 16 pouces (G), overblown', 67, typeof VW_CORNEMUSE_G_STAPLE !== 'undefined' ? VW_CORNEMUSE_G_STAPLE : null, { fmin: 300, fmax: 1800, window: 0.006 },
+    ['cornemuseGStaple', 'Cornemuse bourbonnaise, 16 pouces (G)', 67, typeof VW_CORNEMUSE_G_STAPLE !== 'undefined' ? VW_CORNEMUSE_G_STAPLE : null, { fmin: 300, fmax: 1800, window: 0.006 },
       { breathMap: VW_CORNEMUSE_G_OCT_BREATH, breathFn: vwCornemuseOctBreath, thumbLinear: true, thumbHalf: 0.8 }],
-    ['cornemuseGStapleEqual', 'Cornemuse bourbonnaise, 16 pouces (G), overblown, equal tempered', 67, typeof VW_CORNEMUSE_G_STAPLE_EQUAL !== 'undefined' ? VW_CORNEMUSE_G_STAPLE_EQUAL : null, { fmin: 300, fmax: 1800, window: 0.006 },
+    ['cornemuseGStapleEqual', 'Cornemuse bourbonnaise, 16 pouces (G), equal tempered', 67, typeof VW_CORNEMUSE_G_STAPLE_EQUAL !== 'undefined' ? VW_CORNEMUSE_G_STAPLE_EQUAL : null, { fmin: 300, fmax: 1800, window: 0.006 },
       { breathMap: VW_CORNEMUSE_G_OCT_BREATH, breathFn: vwCornemuseOctBreath, thumbLinear: true, thumbHalf: 0.8 }],
   ];
   for (const [key, name, midiNote, d, tracker, opt = {}] of pipes) {
