@@ -1,24 +1,24 @@
 {
-  "_note": "Staple model (2026-12-03, NEW; the published cornemuse_g is untouched): data/cornemuse_g with a real reed staple in front of the bore instead of the lumped reed volume (preset 'staple_reed', render/cornemuse.py apply_staple_reed). Earlier note: Cornemuse in modern C (tune/cornemuse_c_design.py): Norm's grand cornemuse chanter, 2005 measurements, stretched x1.0540 below the 35 mm socket so hole 7 open plays C4 at A440; bore tapers straight from the reamer cone up to a 4.0 mm throat; staple opening = throat. Top bore: The 16 pouces (G) staple recipe x 3/2: throat widening in one straight cone to the reamer's middle line (10.5 mm at 345.9 mm); holes 5/6 held at 7.5/9.0 mm (x 3/2). Holes start from the finished 16 pouces x 3/2 (no nudges). Staple design: stretch x1.0067 below the throat, vents at 494.5 mm.",
-  "length": 671.64,
+  "_note": "Staple model (2026-12-03, NEW; the published cornemuse_g is untouched): data/cornemuse_g with a real reed staple in front of the bore instead of the lumped reed volume (preset 'staple_reed', render/cornemuse.py apply_staple_reed). Earlier note: Cornemuse in modern C (tune/cornemuse_c_design.py): Norm's grand cornemuse chanter, 2005 measurements, stretched x1.0540 below the 35 mm socket so hole 7 open plays C4 at A440; bore tapers straight from the reamer cone up to a 4.0 mm throat; staple opening = throat. Top bore: The 16 pouces (G) staple recipe x 3/2: throat widening in one straight cone to the reamer's middle line (10.5 mm at 345.9 mm); holes 5/6 held at 7.5/9.0 mm (x 3/2). Holes start from the finished 16 pouces x 3/2 (no nudges). Staple design: stretch x1.0124 below the throat, vents at 497.4 mm.",
+  "length": 675.26,
   "body_od": 28,
   "bore": {
     "throat_diameter": 4.0,
     "points": [
       [
         35.0,
-        3.9
+        3.77
       ],
       [
-        348.01,
+        349.79,
         10.5
       ],
       [
-        607.97,
+        611.23,
         15.0
       ],
       [
-        671.64,
+        675.26,
         28.0
       ]
     ]
@@ -154,14 +154,14 @@
   "_chart_note": "As the grand cornemuse: B-flat sub-tonic all closed (7 fingers), C = hole 7 open (tonic, 6 fingers + thumb), one hole at a time, thumb = C'. Targets just from C; C itself is C4 at A440.",
   "vents": [
     {
-      "position": 494.48,
+      "position": 497.36,
       "diameter": 6.7,
       "count": 2,
       "_note": "Norm 2026-12-02: two vent holes on opposite sides, 6.7 mm, centreline 110 mm from the bell end; always open. Modelled as one hole of the combined area (9.5 mm)."
     }
   ],
   "tuning_limits": {
-    "last_hole_max": 481.5,
+    "last_hole_max": 484.4,
     "_note": "tune/cornemuse_holes.py: hole 7 must stay above the vents.",
     "gap": 8.0,
     "_thumb": "Norm: the thumb hole may sit anywhere at or above hole 1 (it is on the back, so it can't clash), never below; its height matters for how well the octave speaks. 8 mm is the model's own limit at 96 kHz, not a physical one.",
@@ -181,7 +181,8 @@
       "pattern": "xxxxxooo",
       "semitones": 16,
       "just_cents": 1586,
-      "_note": "E4 fingering, thumb closed (pinched, it falls back)"
+      "_note": "E4 fingering, thumb pinched",
+      "thumb": 0.2
     },
     {
       "note": "F''",

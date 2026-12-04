@@ -34,21 +34,21 @@
   ],
   "staple_reed": {
     "top": -17.0,
-    "flat_area": 5.922,
-    "round_d": 2.775,
+    "flat_area": 5.534,
+    "round_d": 2.683,
     "round_from": -9.0,
     "socket": 13.0,
     "socket_taper": 4.0,
-    "blades_cm3": 0.304,
-    "_note": "The 16 pouces' cone-shaped staple x 3/2 (2026-12-03): 2.775 mm where it turns round, 3.9 mm at the socket bottom, 3.9 mm throat, blades x 27/8.",
-    "throat_d": 3.9,
-    "socket_d": 3.9
+    "blades_cm3": 0.284,
+    "_note": "The 16 pouces' cone-shaped staple at C size: lengths x 3/2, diameters x 1.45 (Norm: bores scale less than lengths): 2.683 mm where it turns round, 3.77 mm at the socket bottom, 3.77 mm throat.",
+    "throat_d": 3.77,
+    "socket_d": 3.77
   },
   "design": {
     "bore_top_points": [
       [
         35.0,
-        3.9
+        3.77
       ],
       [
         345.93,
@@ -78,7 +78,8 @@
         "pattern": "xxxxxooo",
         "semitones": 16,
         "just_cents": 1586,
-        "_note": "E4 fingering, thumb closed (pinched, it falls back)"
+        "_note": "E4 fingering, thumb pinched",
+        "thumb": 0.2
       },
       {
         "note": "F''",
