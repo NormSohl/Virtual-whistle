@@ -145,10 +145,9 @@
     },
     {
       "note": "G'",
-      "pattern": "oooooxoo",
+      "pattern": "oooooooo",
       "semitones": 12,
-      "just_cents": 1200,
-      "_note": "G' = all open but lower-hand finger 2 (o ooo oxoo), Norm 2026-12-03."
+      "just_cents": 1200
     }
   ],
   "_chart_note": "The C pipe's chart a fifth up: F sub-tonic all closed, G = hole 7 open (tonic G4 at A440), one hole at a time, thumb = G'; fork xoxxoooo = F'. Targets just from G.",
