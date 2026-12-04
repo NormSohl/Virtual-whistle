@@ -144,6 +144,8 @@ def main() -> None:
     for i, dx in design.get("hole_pos_nudge", {}).items():   # start a hole lower (mm) so its neighbour has room
         pre["hole_pos"][int(i)] = round(pre["hole_pos"][int(i)] + dx, 2)
     g["tuning_limits"]["last_hole_max"] = round(vp - 13, 1)
+    if design.get("dmin"):   # smallest hole the fitter may use (the thumb hole on a narrow-staple C)
+        g["tuning_limits"]["dmin"] = design["dmin"]
     g["_note"] += f" Staple design: stretch x{s:.4f} below the throat, vents at {vp:.1f} mm."
     (OUT_DIR / "geometry.json").write_text(json.dumps(g, indent=2, ensure_ascii=False) + "\n")
     print(f"stretch {s:.4f}: length {g['length']:.1f} mm, vents at {vp:.1f} mm", flush=True)
