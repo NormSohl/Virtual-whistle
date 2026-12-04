@@ -75,6 +75,10 @@ def main() -> None:
         cut = max(t for t, _ in design["bore_top_points"])
         g0["bore"]["points"] = design["bore_top_points"] + [pt for pt in g0["bore"]["points"] if pt[0] > cut]
         g0["_note"] += " Top bore: " + design.get("_note", str(design["bore_top_points"]))
+    if design.get("bore_dia_scale"):   # Norm 2026-12-03: bores scale less than lengths; narrow the bore below the throat
+        k, t0 = design["bore_dia_scale"], g0["bore"]["points"][0][0]
+        g0["bore"]["points"] = [[t, round(d * k, 3) if t > t0 else d] for t, d in g0["bore"]["points"]]
+        g0["_note"] += f" Bore below the throat x {k}."
     if design.get("first_hole_min") and not os.environ.get("FIRST_HOLE_MIN"):
         os.environ["FIRST_HOLE_MIN"] = str(design["first_hole_min"])
     if not (os.environ.get("PLAIN_G_HIGH") or design.get("plain_g_high")):   # Norm 2026-12-03: "G without a fork is ok" (set PLAIN_G_HIGH=1)
