@@ -104,3 +104,13 @@ One line each: date, decision, reason.
 - 2026-12-03 (Norm): cornemuse_g_staple becomes the OVERBLOWING 16 pouces. Cone-shaped staple 1.85 → 2.6 mm, throat 2.6 mm, blades 0.09 cm³, holes 5/6 held at 5.0/6.0 mm (A5/B5 octaves in tune), hole 2 started 6 mm lower (F# room). Low register within 3 c, no register jumps at 0.42–0.56. Overblown (bag 0.75–0.95): A5 `x xxx xxoo` thumb pinched (−5..+4 c), B5 `x xxx xooo` pinched (+8..+18 c; equal tempered: unpinched, −4..+1), C6 `x xxx oooo` (+5..+9). F# stays `x ooo oooo`: Norm's `x oxo oooo` breaks the F' fork (all 32 forks searched). Equal-tempered version added (cornemuse_fit.py). App: only the overblowing pipes listed (23 pouces C overblown, 16 pouces G overblown + equal tempered); one-register cornemuse_c / cornemuse_g data kept, unlisted.
 - 2026-12-03 (Norm): menu names drop "overblown" (nothing else is listed): "Grande cornemuse bourbonnaise, 23 pouces (C)", "Cornemuse bourbonnaise, 16 pouces (G)" and its equal-tempered twin.
 - 2026-12-03 (Norm, 'yes to all'): equal-tempered 23 pouces (C) added (cornemuse_c_octave_equal.json via cornemuse_fit.py): C4–B4 within 2 c, C5 +14, B♭4 fork +25, D5 +7..+12 (pinch), F5 from ~0.85, E5 only at ~0.95. Published with the overblowing 16 pouces.
+
+## 2026-12-03: the 23 pouces (C) gets the 16 pouces' staple recipe (cornemuse_c_staple)
+- Norm: port the G recipe to C. Lengths x3/2, but "bores don't scale as much as lengths": staple and throat x1.45 of the
+  16 pouces' (2.68 -> 3.77 mm, throat 3.77 mm), bore below the throat x0.95 (one cone to 9.98 mm at the reamer mark),
+  thumb hole allowed down to 2.0 mm (2.04; at 2.5 mm C5 came out +122 c). Tried staple x1.25-1.5 and bore x0.9-1.0:
+  a narrower staple flattens the overblown notes, a narrower bore sharpens them; this pair cancels.
+- Overblown: D5 (thumb 40 % open; the page's 'h' key is 0.6 covered for this pipe), E5, F5; they slur legato from bag
+  0.75. Just: D5 -2, E5 -12, F5 +6 c; equal: +2, -9, +2. C5 = o oxo oooo (balance finger), B♭4 fork x oxx oooo.
+- x1.5 staple / full bore had D5 sometimes falling back (Norm heard it as bad); Norm chose the x1.45/x0.95 pair.
+- Replaces cornemuse_c_octave on the page under the same page keys (cornemuseCOctave/Equal); that data stays unlisted.
