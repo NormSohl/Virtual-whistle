@@ -79,8 +79,6 @@ def main() -> None:
     if design.get("g_high_pattern"):   # Norm 2026-12-03: G' with the upper-hand middle finger down for balance
         FORKS["G'"] = (design["g_high_pattern"], design.get("g_high_note", "G' with a balance finger down."))
     for row in g0["chart"]:
-        if row["note"] == "G'" and design.get("g_high_alt"):   # Norm 2026-12-03: all open kept as an alternate
-            row["alt"] = design["g_high_alt"]
         if row["note"] in FORKS:
             row["pattern"], row["_note"] = FORKS[row["note"]]
     # 1. stretch for G4, vents for F

@@ -61,9 +61,6 @@
     "plain_g_high": true,
     "_note": "one straight cone from 3.0 mm at the socket bottom to the reamer's middle line (7.0 mm at G size), replacing the reamer's narrow half (Norm 2026-12-03); thumb hole may sit from 32 mm; G' unforked; blades 0.10 cm3.",
     "g_high_pattern": "ooxooooo",
-    "g_high_note": "G' = o oxo oooo: all open but the upper-hand middle finger, for balance; all open (o ooo oooo) kept as an alternate (Norm 2026-12-03).",
-    "g_high_alt": [
-      "oooooooo"
-    ]
+    "g_high_note": "G' = o oxo oooo: all open but the upper-hand middle finger, for balance (Norm 2026-12-03)."
   }
 }

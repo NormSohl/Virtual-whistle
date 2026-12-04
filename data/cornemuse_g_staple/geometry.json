@@ -148,10 +148,7 @@
       "pattern": "ooxooooo",
       "semitones": 12,
       "just_cents": 1200,
-      "alt": [
-        "oooooooo"
-      ],
-      "_note": "G' = o oxo oooo: all open but the upper-hand middle finger, for balance; all open (o ooo oooo) kept as an alternate (Norm 2026-12-03)."
+      "_note": "G' = o oxo oooo: all open but the upper-hand middle finger, for balance (Norm 2026-12-03)."
     }
   ],
   "_chart_note": "The C pipe's chart a fifth up: F sub-tonic all closed, G = hole 7 open (tonic G4 at A440), one hole at a time, thumb = G'; fork xoxxoooo = F'. Targets just from G.",

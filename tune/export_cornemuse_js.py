@@ -37,8 +37,6 @@ def data(g: dict, pre: dict) -> dict:
         p = r["pattern"]
         name = NAMES[(tonic + r["semitones"]) % 12] + str((tonic + r["semitones"]) // 12 - 1)
         chart.append([name, p[0] + "".join("1" if c == "x" else "0" for c in p[1:])])
-        for a in r.get("alt", []):   # alternate fingerings (cornemuse_g_staple G'): an extra key, "<note> alt"
-            chart.append([name + " alt", a[0] + "".join("1" if c == "x" else "0" for c in a[1:])])
     # raw output peak over the chart at the top of the breath range (C++ engine): the page's level match
     # second-register notes (cornemuse_c_octave): the bottom-octave fingering, thumb 'h' when pinched; the
     # page shows them as keys after the chart (the bag pressure picks the register)
