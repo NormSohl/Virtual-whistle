@@ -1,0 +1,93 @@
+{
+  "hole_dia": [
+    2.55,
+    5.309,
+    3.494,
+    3.238,
+    6.284,
+    7.5,
+    9.0,
+    5.691
+  ],
+  "reed_volume_cm3": 0.8,
+  "playing_breath": 0.47,
+  "vent_dia": [
+    4.804
+  ],
+  "reed": {
+    "staple_area_mm2": 12.566,
+    "_note": "staple opening = the throat at the socket (Norm)"
+  },
+  "_note": "23 pouces (C) with the 16 pouces' cone-shaped staple recipe x 3/2 (2026-12-03): starts from the published cornemuse_c preset.",
+  "hole_pos": [
+    143.85,
+    178.95,
+    192.21,
+    222.28,
+    296.66,
+    328.2,
+    377.85,
+    420.66
+  ],
+  "fixed_dia": [
+    1
+  ],
+  "staple_reed": {
+    "top": -17.0,
+    "flat_area": 5.922,
+    "round_d": 2.775,
+    "round_from": -9.0,
+    "socket": 13.0,
+    "socket_taper": 4.0,
+    "blades_cm3": 0.304,
+    "_note": "The 16 pouces' cone-shaped staple x 3/2 (2026-12-03): 2.775 mm where it turns round, 3.9 mm at the socket bottom, 3.9 mm throat, blades x 27/8.",
+    "throat_d": 3.9,
+    "socket_d": 3.9
+  },
+  "design": {
+    "bore_top_points": [
+      [
+        35.0,
+        3.9
+      ],
+      [
+        345.93,
+        10.5
+      ]
+    ],
+    "first_hole_min": 48.0,
+    "plain_g_high": true,
+    "g_high_pattern": "ooxooooo",
+    "g_high_note": "C' = o oxo oooo, as G' on the 16 pouces (balance finger).",
+    "hole_dia_fixed": {
+      "5": 7.5,
+      "6": 9.0
+    },
+    "hole_pos_nudge": {},
+    "overblown": [
+      {
+        "note": "D''",
+        "pattern": "xxxxxxoo",
+        "thumb": 0.2,
+        "semitones": 14,
+        "just_cents": 1404,
+        "_note": "D4 fingering, thumb pinched"
+      },
+      {
+        "note": "E''",
+        "pattern": "xxxxxooo",
+        "semitones": 16,
+        "just_cents": 1586,
+        "_note": "E4 fingering, thumb closed (pinched, it falls back)"
+      },
+      {
+        "note": "F''",
+        "pattern": "xxxxoooo",
+        "semitones": 17,
+        "just_cents": 1698,
+        "_note": "F4 fingering"
+      }
+    ],
+    "_note": "The 16 pouces (G) staple recipe x 3/2: throat widening in one straight cone to the reamer's middle line (10.5 mm at 345.9 mm); holes 5/6 held at 7.5/9.0 mm (x 3/2). Holes start from the finished 16 pouces x 3/2 (no nudges)."
+  }
+}

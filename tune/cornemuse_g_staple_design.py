@@ -18,10 +18,13 @@ import json
 import os
 from pathlib import Path
 
-os.environ["CORNEMUSE"], os.environ["CORNEMUSE_TEMPERAMENT"] = "cornemuse_g_staple", "just"
+MODEL = os.environ.get("STAPLE_MODEL", "cornemuse_g_staple")   # cornemuse_c_staple: the same recipe at C size (2026-12-03)
+SPEC = {"cornemuse_g_staple": dict(base="cornemuse_g", tonic="G", hz=391.9954, top="G'"),
+        "cornemuse_c_staple": dict(base="cornemuse_c", tonic="C", hz=261.6256, top="C'")}[MODEL]
+os.environ["CORNEMUSE"], os.environ["CORNEMUSE_TEMPERAMENT"] = MODEL, "just"
 ROOT = Path(__file__).resolve().parent.parent
-OUT_DIR = ROOT / "data/cornemuse_g_staple"
-G4 = 391.9954
+OUT_DIR = ROOT / "data" / MODEL
+G4 = SPEC["hz"]   # the tonic at A440 (G4, or C4 for the C pipe)
 
 from analysis.pitch import cents            # noqa: E402
 from render import cornemuse as cm          # noqa: E402
@@ -42,7 +45,7 @@ def with_stretch(g0, p0, s, vent_pos=None):
 
 
 def pitch_of(g, pre, pats):
-    tonic = next(r for r in g["chart"] if r["note"] == "G")
+    tonic = next(r for r in g["chart"] if r["note"] == SPEC["tonic"])
     sub = copy.deepcopy(g)
     sub["chart"] = [tonic] + [{"note": p, "pattern": p, "semitones": 0, "just_cents": 0} for p in pats]
     return cm.pitches(sub, pre, pre["playing_breath"])
@@ -59,14 +62,14 @@ def secant(f, x0, x1, tol, it=8):
 
 
 def main() -> None:
-    g0 = json.loads((ROOT / "data/cornemuse_g/geometry.json").read_text())   # always from the published pipe
+    g0 = json.loads((ROOT / "data" / SPEC["base"] / "geometry.json").read_text())   # always from the published pipe
     g0["_note"] = ("Staple model (2026-12-03, NEW; the published cornemuse_g is untouched): data/cornemuse_g with a real "
                    "reed staple in front of the bore instead of the lumped reed volume (preset 'staple_reed', "
                    "render/cornemuse.py apply_staple_reed). Earlier note: " + g0["_note"])
     FORKS = {  # forks only where the plain fingering fails (Norm: "don't keep my fork unless necessary").
                # Norm 2026-12-03: no forked D or E ("drop my D fork, that's an error"; "drop the E fork").
     }
-    p0 = json.loads((ROOT / "tune/presets/cornemuse_g_staple_copy.json").read_text())
+    p0 = json.loads((ROOT / "tune/presets" / f"{MODEL}_copy.json").read_text())
     design = p0.get("design", {})   # Norm's choices kept in the preset (2026-12-03); env vars still override
     if design.get("bore_top_points"):   # Norm 2026-12-03: one straight cone from the socket to the reamer's middle line
         cut = max(t for t, _ in design["bore_top_points"])
@@ -75,9 +78,9 @@ def main() -> None:
     if design.get("first_hole_min") and not os.environ.get("FIRST_HOLE_MIN"):
         os.environ["FIRST_HOLE_MIN"] = str(design["first_hole_min"])
     if not (os.environ.get("PLAIN_G_HIGH") or design.get("plain_g_high")):   # Norm 2026-12-03: "G without a fork is ok" (set PLAIN_G_HIGH=1)
-        FORKS["G'"] = ("oxxooooo", "Forked G' (o xxo oooo): plain oooooooo -11 dB vs G; fork -5 dB.")
+        FORKS[SPEC["top"]] = ("oxxooooo", "Forked G' (o xxo oooo): plain oooooooo -11 dB vs G; fork -5 dB.")
     if design.get("g_high_pattern"):   # Norm 2026-12-03: G' with the upper-hand middle finger down for balance
-        FORKS["G'"] = (design["g_high_pattern"], design.get("g_high_note", "G' with a balance finger down."))
+        FORKS[SPEC["top"]] = (design["g_high_pattern"], design.get("g_high_note", "G' with a balance finger down."))
     if design.get("overblown"):   # second-register notes (Norm 2026-12-03: up to x xxx oooo overblown), page keys
         g0["overblown"] = design["overblown"]
     for note, pat in design.get("patterns", {}).items():   # Norm 2026-12-03: balance finger on F# (x oxo oooo)
@@ -146,7 +149,7 @@ def main() -> None:
         importlib.reload(mod)
     g = gc.load_geometry()
     fork = next(r for r in g["chart"] if r.get("fork"))
-    tonic = next(r for r in g["chart"] if r["note"] == "G")
+    tonic = next(r for r in g["chart"] if r["note"] == SPEC["tonic"])
 
     def run_tuner(p):
         tmp = ROOT / "build/g_staple_start.json"; tmp.parent.mkdir(exist_ok=True)
