@@ -1,26 +1,26 @@
 {
   "hole_dia": [
-    1.97,
-    1.945,
-    2.922,
-    3.503,
-    4.907,
-    5.384,
-    6.0,
-    4.085
+    1.7,
+    3.087,
+    1.7,
+    2.118,
+    4.18,
+    4.528,
+    4.582,
+    3.416
   ],
   "hole_pos": [
-    54.5,
-    67.0,
-    86.5,
-    112.8,
-    175.0,
-    193.0,
-    226.4,
-    259.38
+    85.2,
+    107.2,
+    118.4,
+    143.46,
+    191.16,
+    207.53,
+    239.12,
+    270.69
   ],
   "vent_dia": [
-    4.427
+    4.239
   ],
   "reed_volume_cm3": 0.237,
   "playing_breath": 0.47,
@@ -42,7 +42,23 @@
     "round_from": -6.0,
     "socket": 8.667,
     "socket_taper": 2.667,
-    "blades_cm3": 0.1481,
-    "_note": "A staple like Norm's Irish one (30 mm, flattened to 1.2 mm at the reed end, 13 mm in the socket) but 4.0 mm inside, blades 0.5 cm3 at C size, x 2/3: the 3.2 mm staple let the low notes flip (tune/staple_reed_sweep.py)."
+    "blades_cm3": 0.1,
+    "_note": "A staple like Norm's Irish one (30 mm, flattened to 1.2 mm at the reed end, 13 mm in the socket) but 4.0 mm inside, blades 0.5 cm3 at C size, x 2/3: the 3.2 mm staple let the low notes flip (tune/staple_reed_sweep.py).",
+    "throat_d": 3.0
+  },
+  "design": {
+    "bore_top_points": [
+      [
+        23.33,
+        3.0
+      ],
+      [
+        229.48,
+        7.0
+      ]
+    ],
+    "first_hole_min": 32.0,
+    "plain_g_high": true,
+    "_note": "one straight cone from 3.0 mm at the socket bottom to the reamer's middle line (7.0 mm at G size), replacing the reamer's narrow half (Norm 2026-12-03); thumb hole may sit from 32 mm; G' unforked; blades 0.10 cm3."
   }
 }

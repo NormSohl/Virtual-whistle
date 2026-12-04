@@ -1,32 +1,24 @@
 {
-  "_note": "Staple model (2026-12-03, NEW; the published cornemuse_g is untouched): data/cornemuse_g with a real reed staple in front of the bore instead of the lumped reed volume (preset 'staple_reed', render/cornemuse.py apply_staple_reed). Earlier note: Cornemuse in modern G (tune/cornemuse_g_design.py): the modern-C cornemuse (data/cornemuse_c) x 2/3, then stretched below the socket so hole 7 open plays G4 at A440, and refitted. Stretch x0.9945. Staple design: stretch x0.9130 below the throat, vents at 319.0 mm.",
-  "length": 406.11,
+  "_note": "Staple model (2026-12-03, NEW; the published cornemuse_g is untouched): data/cornemuse_g with a real reed staple in front of the bore instead of the lumped reed volume (preset 'staple_reed', render/cornemuse.py apply_staple_reed). Earlier note: Cornemuse in modern G (tune/cornemuse_g_design.py): the modern-C cornemuse (data/cornemuse_c) x 2/3, then stretched below the socket so hole 7 open plays G4 at A440, and refitted. Stretch x0.9945. Top bore: one straight cone from 3.0 mm at the socket bottom to the reamer's middle line (7.0 mm at G size), replacing the reamer's narrow half (Norm 2026-12-03); thumb hole may sit from 32 mm; G' unforked; blades 0.10 cm3. Staple design: stretch x0.9567 below the throat, vents at 329.3 mm.",
+  "length": 424.46,
   "body_od": 18.667,
   "bore": {
     "throat_diameter": 2.667,
     "points": [
       [
         23.33,
-        2.667
-      ],
-      [
-        66.71,
         3.0
       ],
       [
-        162.41,
-        5.467
-      ],
-      [
-        211.54,
+        220.55,
         7.0
       ],
       [
-        367.84,
+        384.35,
         10.0
       ],
       [
-        406.11,
+        424.46,
         18.667
       ]
     ]
@@ -153,16 +145,15 @@
     },
     {
       "note": "G'",
-      "pattern": "oxxooooo",
+      "pattern": "oooooooo",
       "semitones": 12,
-      "just_cents": 1200,
-      "_note": "Forked G' (o xxo oooo): plain oooooooo -11 dB vs G; fork -5 dB."
+      "just_cents": 1200
     }
   ],
   "_chart_note": "The C pipe's chart a fifth up: F sub-tonic all closed, G = hole 7 open (tonic G4 at A440), one hole at a time, thumb = G'; fork xoxxoooo = F'. Targets just from G.",
   "vents": [
     {
-      "position": 318.98,
+      "position": 329.28,
       "diameter": 4.467,
       "count": 2,
       "_note": "Norm 2026-12-02: two vent holes on opposite sides, 6.7 mm, centreline 110 mm from the bell end; always open. Modelled as one hole of the combined area (9.5 mm)."
@@ -172,8 +163,8 @@
     "dmin": 1.7,
     "dcap": 6.0,
     "gap": 8.0,
-    "first_hole_min": 50.3,
-    "last_hole_max": 306.0,
+    "first_hole_min": 32.0,
+    "last_hole_max": 316.3,
     "_note": "tune/cornemuse_holes.py limits, the C pipe's x 2/3.",
     "_thumb": "Norm: the thumb hole may sit anywhere at or above hole 1 (it is on the back, so it can't clash), never below; its height matters for how well the octave speaks. 8 mm is the model's own limit at 96 kHz, not a physical one."
   },

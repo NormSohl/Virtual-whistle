@@ -66,12 +66,19 @@ def main() -> None:
     FORKS = {  # forks only where the plain fingering fails (Norm: "don't keep my fork unless necessary").
                # Norm 2026-12-03: no forked D or E ("drop my D fork, that's an error"; "drop the E fork").
     }
-    if not os.environ.get("PLAIN_G_HIGH"):   # Norm 2026-12-03: "G without a fork is ok" (set PLAIN_G_HIGH=1)
+    p0 = json.loads((ROOT / "tune/presets/cornemuse_g_staple_copy.json").read_text())
+    design = p0.get("design", {})   # Norm's choices kept in the preset (2026-12-03); env vars still override
+    if design.get("bore_top_points"):   # Norm 2026-12-03: one straight cone from the socket to the reamer's middle line
+        cut = max(t for t, _ in design["bore_top_points"])
+        g0["bore"]["points"] = design["bore_top_points"] + [pt for pt in g0["bore"]["points"] if pt[0] > cut]
+        g0["_note"] += " Top bore: " + design.get("_note", str(design["bore_top_points"]))
+    if design.get("first_hole_min") and not os.environ.get("FIRST_HOLE_MIN"):
+        os.environ["FIRST_HOLE_MIN"] = str(design["first_hole_min"])
+    if not (os.environ.get("PLAIN_G_HIGH") or design.get("plain_g_high")):   # Norm 2026-12-03: "G without a fork is ok" (set PLAIN_G_HIGH=1)
         FORKS["G'"] = ("oxxooooo", "Forked G' (o xxo oooo): plain oooooooo -11 dB vs G; fork -5 dB.")
     for row in g0["chart"]:
         if row["note"] in FORKS:
             row["pattern"], row["_note"] = FORKS[row["note"]]
-    p0 = json.loads((ROOT / "tune/presets/cornemuse_g_staple_copy.json").read_text())
     # 1. stretch for G4, vents for F
     s, vp = 1.0, None
     for _ in range(3):

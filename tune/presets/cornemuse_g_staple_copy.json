@@ -42,7 +42,23 @@
     "round_from": -6.0,
     "socket": 8.667,
     "socket_taper": 2.667,
-    "blades_cm3": 0.1481,
-    "_note": "A staple like Norm's Irish one (30 mm, flattened to 1.2 mm at the reed end, 13 mm in the socket) but 4.0 mm inside, blades 0.5 cm3 at C size, x 2/3: the 3.2 mm staple let the low notes flip (tune/staple_reed_sweep.py)."
+    "blades_cm3": 0.1,
+    "_note": "A staple like Norm's Irish one (30 mm, flattened to 1.2 mm at the reed end, 13 mm in the socket) but 4.0 mm inside, blades 0.5 cm3 at C size, x 2/3: the 3.2 mm staple let the low notes flip (tune/staple_reed_sweep.py).",
+    "throat_d": 3.0
+  },
+  "design": {
+    "bore_top_points": [
+      [
+        23.33,
+        3.0
+      ],
+      [
+        229.48,
+        7.0
+      ]
+    ],
+    "first_hole_min": 32.0,
+    "plain_g_high": true,
+    "_note": "one straight cone from 3.0 mm at the socket bottom to the reamer's middle line (7.0 mm at G size), replacing the reamer's narrow half (Norm 2026-12-03); thumb hole may sit from 32 mm; G' unforked; blades 0.10 cm3."
   }
 }
