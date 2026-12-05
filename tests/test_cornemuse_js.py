@@ -193,22 +193,29 @@ for (const [d, kh] of [[VW_DRONE_C, 16.5e3], [VW_DRONE_G, 11.0e3], [VW_DRONE_CP,
 
 
 def test_duduk_dam_plays_its_note():
-    """The dam (a second duduk on one fingering) sounds A3 on the tonic fingering, on both duduks."""
+    """The dam (a second duduk on one fingering) sounds A3 on the tonic fingering, on both duduks. Norm 2026-12-04,
+    as the cornemuse drones: silent until the melody sounds, then held until the melody has been quiet for 1 s."""
     from analysis.pitch import pitch_track
+    sr = 96000
     for geo in ("VW_DUDUK_A", "VW_DUDUK_X"):
         body = f"""
-const sr = 96000, w = new VwDuduk(sr, {geo}), y = [];
+const sr = {sr}, w = new VwDuduk(sr, {geo}), y = [];
 w.setDrone({{ on: true, level: 1, note: 'x1111100' }});
-for (let i = 0; i < 1.5 * sr; i++) {{
-  if (i % 128 === 0) w.setBreath(0);          // the melody player silent: only the dam sounds
-  const v = w.process();
-  if (i >= sr) y.push(v.toPrecision(6));
+for (let i = 0; i < 2.6 * sr; i++) {{
+  if (i % 128 === 0) w.setBreath(i >= 0.4 * sr && i < 0.8 * sr ? 0.6 : 0);   // the melody: 0.4 s of breath at 0.4 s
+  y.push(w.process().toPrecision(6));
 }}
 out(y.join('\\n'));
 """
         x = np.array([float(v) for v in run_js(body).split()])
-        f = float(np.nanmedian(pitch_track(x, 96000, fmin=100, fmax=600, frame_s=0.06).freqs))
+        seg = lambda a, b: x[int(a * sr):int(b * sr)]
+        rms = lambda v: float(np.sqrt(np.mean(v * v)))
+        assert rms(seg(0, 0.38)) < 1e-6, (geo, "dam sounded before the melody", rms(seg(0, 0.38)))
+        held = seg(1.1, 1.75)                     # melody stopped at 0.8 s: the dam alone, still held
+        assert rms(held) > 0.01, (geo, "dam not held after the melody stopped", rms(held))
+        f = float(np.nanmedian(pitch_track(held, sr, fmin=100, fmax=600, frame_s=0.06).freqs))
         assert abs(1200 * np.log2(f / 220.0)) < 40, (geo, f)
+        assert rms(seg(2.2, 2.6)) < 0.02 * rms(held), (geo, "dam still sounding 1.4 s after the melody", rms(seg(2.2, 2.6)))
 
 
 def test_drone_slider_reaches_1_5_on_cornemuses_only():

@@ -215,6 +215,7 @@ class VwDuduk {
     // Fork lip rows as [open flags per hole, row], matched without allocating (setLip runs every block)
     this.forks = Object.entries(p.lipFork || {}).map(([k, row]) => [Array.from(k, (c) => c === 'o'), row]);
     this.sampleRate = sampleRate; this.dam = null; this.damAmp = 0; this.damB = 0; this.damOn = false; this.dry = 0;
+    this.damHold = 0; this.damHoldN = Math.round(VW_DAM_HOLD_S * sampleRate);
   }
   forkRow() {
     const o = this.m.open;
@@ -229,7 +230,10 @@ class VwDuduk {
   setBreath(b) {
     this.modelBreath = vwDudukBreath(b); this.m.setBreath(this.modelBreath);
     if (this.dam) {   // the dam player: steady breath at the steadiest pitch, ramped in/out over ~70 ms of blocks
-      const t = this.damOn ? VW_DAM_BREATH : 0, d = t - this.damB;
+      // Norm 2026-12-04, as the cornemuse drones: no dam until the melody sounds, and it plays on until the
+      // melody has been quiet for VW_DAM_HOLD_S (counted in process()), then dies away.
+      if (this.modelBreath >= VW_DAM_START) this.damHold = this.damHoldN;
+      const t = this.damOn && this.damHold > 0 ? VW_DAM_BREATH : 0, d = t - this.damB;
       this.damB += Math.abs(d) <= 0.02 ? d : Math.sign(d) * 0.02;
       this.dam.m.setBreath(this.damB);
       if (!this.damOn && this.damB === 0) this.dam = null;
@@ -280,11 +284,15 @@ class VwDuduk {
   process() {
     const y = this.m.process();
     this.dry = y;                                      // the melody duduk alone, for the pitch tracker
-    return this.dam ? y + this.damAmp * this.dam.m.process() : y;
+    if (!this.dam) return y;
+    if (this.damHold > 0 && this.modelBreath < VW_DAM_START) this.damHold--;
+    return y + this.damAmp * this.dam.m.process();
   }
 }
 // The dam's breath: mid-way in the steadiest band (0.44-0.60 of the closing pressure).
 const VW_DAM_BREATH = 0.52;
+// The melody sounds from about a third of the closing pressure; the dam holds 1 s after it stops (as the drones).
+const VW_DAM_START = 0.31, VW_DAM_HOLD_S = 1.0;
 // Chart pattern -> the model's ten hole openings: thumb x covered / h back hole open / o both open; L1..R4
 // 1 = closed; the lower back hole (bell) closed.
 function vwDudukPatternOpen(pat) {

@@ -87,8 +87,9 @@ const drones = await ev(`(async () => {
   const allMuted = droneCfg();
   mutes[0].click(); mutes[1].click();
   const order = [...document.querySelector('.setup-grid').children].map((e) => e.id || e.className);
+  const top = [...document.querySelector('header .top-right').children].map((e) => e.className);   // Norm: buttons under the status chips
   const btns = [...document.querySelectorAll('.setup-btns .btn')].filter((b) => b.offsetParent).map((b) => b.id);
-  return { sliders: sliders.map((s) => s.max), mutesFirst: mutes.map((m) => m === m.parentElement.firstElementChild), before, petitOff, grandMuted, allMuted, label, after: droneCfg(), order, btns,
+  return { sliders: sliders.map((s) => s.max), mutesFirst: mutes.map((m) => m === m.parentElement.firstElementChild), before, petitOff, grandMuted, allMuted, label, after: droneCfg(), order, top, btns,
     lipShown: getComputedStyle(document.querySelector('.lip-only')).display !== 'none' };
 })()`);
 // Buttons (Norm 2026-12-04): sound lit only while on and then 'Sound off'; WARBL lit while connected, 'Disconnect WARBL'.
