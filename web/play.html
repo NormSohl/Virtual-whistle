@@ -102,14 +102,16 @@ body.reed .whistle-only { display: none; }
 .hole span { position: absolute; bottom: -18px; font-family: var(--mono); font-size: 0.7rem; color: var(--muted); }
 
 /* Controls */
-.setup-grid { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px 20px; align-items: end; }
+.setup-grid { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px 28px; align-items: end; }
 label.field.inst { font-size: 0.8rem; grid-column: 1 / -1; }
 body:not(.drones) .setup-btns { grid-column: 1 / -1; justify-content: flex-start; }
 label.field.inst select { font-family: var(--display); font-size: 1.4rem; font-weight: 700; padding: 8px 10px; }
 .drones-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.8rem; color: var(--muted); }
 .btn.small { font-size: 0.85rem; padding: 6px 12px; }
 .drone-sliders { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px 20px; }
-.setup-btns { justify-content: flex-end; }
+.setup-btns { justify-content: flex-start; }
+.drone-mute { flex: none; }
+.drone-mute.on { background: var(--covered); border-color: var(--covered); color: var(--panel); }
 .play-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 20px; }
 .play-grid .col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 @media (max-width: 720px) { .setup-grid, .play-grid { grid-template-columns: 1fr; } .setup-btns { justify-content: flex-start; } }
@@ -144,6 +146,7 @@ button.key:focus-visible, .btn:focus-visible { outline: 3px solid var(--covered)
 .note { color: var(--muted); font-size: 0.9rem; line-height: 1.45; max-width: 65ch; }
 .note b { color: var(--ink); font-weight: 600; }
 .btn.on { background: var(--covered); border-color: var(--covered); color: var(--panel); }
+.field.drone-part { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; color: var(--muted); min-width: 0; }
 label.field { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; color: var(--muted); min-width: 0; }
 select { font-family: var(--display); font-size: 1rem; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line);
   background: var(--bg); color: var(--ink); max-width: 100%; }
@@ -186,16 +189,16 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
   <section class="panel setup" aria-label="Instrument and drones">
     <div class="setup-grid">
       <label class="field inst">Instrument<select id="instSel"></select></label>
+      <div class="row setup-btns">
+        <button class="btn ghost" id="midiBtn" type="button">Connect WARBL</button>
+        <button class="btn" id="startBtn" type="button">Start sound</button>
+        <button class="btn ghost" id="recBtn" type="button">Record</button>
+      </div>
       <div class="drone-only drones" id="droneBox">
-        <div class="drones-head"><span>Drones</span><button class="btn ghost small" id="droneMute" type="button" aria-pressed="false">Mute drones</button></div>
+        <div class="drones-head"><span>Drones</span></div>
         <label class="field" id="droneSelWrap">Dam note<select id="droneSel"></select></label>
         <div class="drone-sliders" id="droneSliders"></div>
       </div>
-        <div class="row setup-btns">
-          <button class="btn" id="startBtn" type="button">Start sound</button>
-          <button class="btn ghost" id="midiBtn" type="button">Connect WARBL</button>
-          <button class="btn ghost" id="recBtn" type="button">Record</button>
-        </div>
     </div>
   </section>
 
@@ -250,7 +253,7 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
     </section>
     <section class="panel">
       <h2>How to play</h2>
-      <p class="note reed-only"><span>Green band: where the reed sounds (it starts at about a third of its closing pressure). Brass band: where the pitch is steadiest; softer goes sharp on the low notes, harder goes sharp on the high ones, as on a real duduk without lip correction. Thumb: half off opens the back hole, all the way off also opens the top front hole. Bell: covered closes the lower back hole. <b>Duduk (A), extended</b> has no bell hole: 7 fingers and the thumb, with forked fingerings for A#3, C4, D#4, F4 and G4 (see the note keys); below G#3, half-hole R4 (F3 a crack, F#3 a little, G3 about a third) or bend down with the lip. <b>Grande cornemuse bourbonnaise, 23 pouces (C)</b>: a bagpipe chanter (no lip; the pad is bag pressure, steadiest in the brass band), designed to overblow as the old pipes did. All 7 fingers down = B♭3, lift R4 for the tonic C4, then one finger at a time up to B4; C5 = thumb off with L2 down for balance; D5 = the D4 fingering with the thumb pinched (lifted a little); E5 and F5 = the E4 and F4 fingerings; all three squeezed into the top band of the pad, and they slur into each other. B♭4 is the fork thumb + L2 + L3. It has the same cone-shaped reed staple as the 16 pouces. Also <b>equal tempered</b>. <b>Cornemuse bourbonnaise, 16 pouces (G)</b>: a G chanter with a cone-shaped reed staple. F4, tonic G4 … F#5 one finger at a time, F5 the fork thumb + L2 + L3, G5 = thumb off with L2 down for balance; A5 and B5 = the A4 and B4 fingerings with the thumb pinched, C6 = the C5 fingering, all squeezed into the top band. It comes in its traditional tuning (just intervals against the drones) and <b>equal tempered</b>, to play with fixed-pitch instruments (there B5 needs no pinch). <b>Drones</b>: the cornemuses' grand bourdon (C2, or G2 on the 16 pouces) is a single reed on the measured bass drone. The drones sound steadily while you play, whatever the squeeze, and carry on for a second after the chanter stops, to fill a breath, then die away. Blanc's instruments also have a petit bourdon an octave up; both sound by default. Loudness 0.5 is the balance of a recorded Blanc cornemuse. The duduks' <b>dam</b> is a second duduk held on one note by its own player, steady whatever you do; the tonic (A3) is the tradition. Each drone has its own loudness slider (0 turns it off) and <b>Mute drones</b> silences them all; they set the mix only, and MIDI out follows the chanter only.</span></p>
+      <p class="note reed-only"><span>Green band: where the reed sounds (it starts at about a third of its closing pressure). Brass band: where the pitch is steadiest; softer goes sharp on the low notes, harder goes sharp on the high ones, as on a real duduk without lip correction. Thumb: half off opens the back hole, all the way off also opens the top front hole. Bell: covered closes the lower back hole. <b>Duduk (A), extended</b> has no bell hole: 7 fingers and the thumb, with forked fingerings for A#3, C4, D#4, F4 and G4 (see the note keys); below G#3, half-hole R4 (F3 a crack, F#3 a little, G3 about a third) or bend down with the lip. <b>Grande cornemuse bourbonnaise, 23 pouces (C)</b>: a bagpipe chanter (no lip; the pad is bag pressure, steadiest in the brass band), designed to overblow as the old pipes did. All 7 fingers down = B♭3, lift R4 for the tonic C4, then one finger at a time up to B4; C5 = thumb off with L2 down for balance; D5 = the D4 fingering with the thumb pinched (lifted a little); E5 and F5 = the E4 and F4 fingerings; all three squeezed into the top band of the pad, and they slur into each other. B♭4 is the fork thumb + L2 + L3. It has the same cone-shaped reed staple as the 16 pouces. Also <b>equal tempered</b>. <b>Cornemuse bourbonnaise, 16 pouces (G)</b>: a G chanter with a cone-shaped reed staple. F4, tonic G4 … F#5 one finger at a time, F5 the fork thumb + L2 + L3, G5 = thumb off with L2 down for balance; A5 and B5 = the A4 and B4 fingerings with the thumb pinched, C6 = the C5 fingering, all squeezed into the top band. It comes in its traditional tuning (just intervals against the drones) and <b>equal tempered</b>, to play with fixed-pitch instruments (there B5 needs no pinch). <b>Drones</b>: the cornemuses' grand bourdon (C2, or G2 on the 16 pouces) is a single reed on the measured bass drone. The drones sound steadily while you play, whatever the squeeze, and carry on for a second after the chanter stops, to fill a breath, then die away. Blanc's instruments also have a petit bourdon an octave up; both sound by default. Loudness 0.5 is the balance of a recorded Blanc cornemuse. The duduks' <b>dam</b> is a second duduk held on one note by its own player, steady whatever you do; the tonic (A3) is the tradition. Each drone has its own loudness slider (0 turns it off) with a <b>Mute</b> button at its start; they set the mix only, and MIDI out follows the chanter only.</span></p>
       <p class="note whistle-only">Green band: this fingering's first register. Brass band: its second register. Bands come from the model's own register map, so blowing into the brass band overblows the octave, as on the real whistle.</p>
     </section>
   </div>
@@ -2085,42 +2088,47 @@ function applyInstrument() {
 // Drones: shown for instruments that have them (VW_INSTRUMENTS[inst].drones: dam notes, or .droneParts); the settings
 // and loudness are kept per instrument in this browser. The loudness slider sets the drone's level in the
 // mix only; the drone's reed takes the bag pressure (cornemuse) or its own player's steady breath (duduk dam).
-const droneSel = document.getElementById('droneSel'), droneMute = document.getElementById('droneMute');
-// Norm 2026-12-04: one slider per drone and a mute. The cornemuses list their drones in droneParts (grand and
+const droneSel = document.getElementById('droneSel');
+// Norm 2026-12-04: one slider per drone, each with its own Mute button at its start. The cornemuses list their drones in droneParts (grand and
 // petit bourdon, each 0 = off); the duduks have one dam, with its note from the menu.
 const DRONE_KEY = 'vw.drone3.', OLD_DRONE_KEY = 'vw.drone2.';
-let droneState = { sel: 'off', level: 0.6, petitLevel: 0, muted: false };
+let droneState = { sel: 'off', level: 0.6, petitLevel: 0, mutes: {} };
 const hasDrones = () => !!(VW_INSTRUMENTS[inst].drones || VW_INSTRUMENTS[inst].droneParts);
 const droneParts = () => VW_INSTRUMENTS[inst].droneParts || [['level', 'Dam']];
 function droneCfg() {
   const I = VW_INSTRUMENTS[inst];
-  if (!hasDrones() || droneState.muted) return null;
-  if (I.drones) return droneState.sel === 'off' ? null : { on: true, level: droneState.level, note: droneState.sel };
-  return { on: true, level: droneState.level, petitLevel: droneState.petitLevel };
+  if (!hasDrones()) return null;
+  const lv = (k) => (droneState.mutes[k] ? 0 : droneState[k]);
+  if (I.drones) return droneState.sel === 'off' || !lv('level') ? null : { on: true, level: lv('level'), note: droneState.sel };
+  if (!lv('level') && !lv('petitLevel')) return null;
+  return { on: true, level: lv('level'), petitLevel: lv('petitLevel') };
 }
-function showMute() {
-  droneMute.setAttribute('aria-pressed', String(droneState.muted));
-  droneMute.classList.toggle('on', droneState.muted);
-  droneMute.textContent = droneState.muted ? 'Drones muted' : 'Mute drones';
+function showMute(btn, key, label) {
+  const m = !!droneState.mutes[key];
+  btn.setAttribute('aria-pressed', String(m));
+  btn.classList.toggle('on', m);
+  btn.textContent = m ? 'Muted' : 'Mute';
+  btn.title = (m ? 'Unmute ' : 'Mute ') + label;
 }
 function buildDrones() {
   const I = VW_INSTRUMENTS[inst];
   document.body.classList.toggle('drones', hasDrones());
   if (!hasDrones()) return;
   const max = I.droneMax || 1, def = I.droneLevel || 0.6, ok = (v) => typeof v === 'number' && v >= 0 && v <= max;
-  droneState = { sel: I.droneDefault || 'off', level: def, petitLevel: def, muted: false };
+  droneState = { sel: I.droneDefault || 'off', level: def, petitLevel: def, mutes: {} };
   let saved = null, old = null;
   try { saved = JSON.parse(localStorage.getItem(DRONE_KEY + inst)); } catch (e) {}
   if (!saved) try { old = JSON.parse(localStorage.getItem(OLD_DRONE_KEY + inst)); } catch (e) {}
   if (old) {   // the one-slider settings: carry the loudness over; 'off' becomes muted, grand only keeps the petit at 0
-    saved = { sel: old.sel, level: old.level, petitLevel: old.level, muted: false };
-    if (!I.drones) { saved.muted = old.sel === 'off'; if (old.sel === 'bourdon') saved.petitLevel = 0; }
+    saved = { sel: old.sel, level: old.level, petitLevel: old.level, mutes: {} };
+    if (!I.drones) { if (old.sel === 'off') saved.mutes = { level: true, petitLevel: true }; if (old.sel === 'bourdon') saved.petitLevel = 0; }
   }
   if (saved) {
     if (I.drones && I.drones.some(([v]) => v === saved.sel)) droneState.sel = saved.sel;
     if (ok(saved.level)) droneState.level = saved.level;
     if (ok(saved.petitLevel)) droneState.petitLevel = saved.petitLevel;
-    droneState.muted = !!saved.muted;
+    if (saved.mutes && typeof saved.mutes === 'object') for (const [k] of droneParts()) droneState.mutes[k] = !!saved.mutes[k];
+    else if (saved.muted) for (const [k] of droneParts()) droneState.mutes[k] = true;   // the one Mute drones button (earlier today)
   }
   document.getElementById('droneSelWrap').style.display = I.drones ? '' : 'none';
   droneSel.innerHTML = '';
@@ -2131,7 +2139,7 @@ function buildDrones() {
   const box = document.getElementById('droneSliders');
   box.innerHTML = '';
   for (const [key, label] of droneParts()) {
-    const f = document.createElement('label'); f.className = 'field';
+    const f = document.createElement('div'); f.className = 'field drone-part';   // a div: a label would pass clicks on the name to the Mute button
     f.append(label);
     const row = document.createElement('span'); row.className = 'lip';
     const r = document.createElement('input');
@@ -2139,13 +2147,14 @@ function buildDrones() {
     r.setAttribute('aria-label', label + ' loudness');
     const o = document.createElement('output'); o.textContent = droneState[key].toFixed(2);
     r.addEventListener('input', () => { droneState[key] = Number(r.value); o.textContent = droneState[key].toFixed(2); saveDrones(); });
-    row.append(r, o); f.append(row); box.append(f);
+    const m = document.createElement('button'); m.type = 'button'; m.className = 'btn ghost small drone-mute'; m.dataset.part = key;
+    showMute(m, key, label);
+    m.addEventListener('click', (e) => { e.preventDefault(); droneState.mutes[key] = !droneState.mutes[key]; showMute(m, key, label); saveDrones(); });
+    row.append(m, r, o); f.append(row); box.append(f);
   }
-  showMute();
 }
 function saveDrones() { try { localStorage.setItem(DRONE_KEY + inst, JSON.stringify(droneState)); } catch (e) {} send(); }
 droneSel.addEventListener('change', () => { droneState.sel = droneSel.value; saveDrones(); stat('drone', { instrument: inst, drone: droneState.sel }); });
-droneMute.addEventListener('click', () => { droneState.muted = !droneState.muted; showMute(); saveDrones(); });
 instSel.addEventListener('change', () => {
   if (rec) toggleRecord();   // a take keeps one instrument (and one CSV column count)
   inst = instSel.value;

@@ -68,18 +68,25 @@ for (const k of insts) {
     return { inst: ${JSON.stringify(k)}, selected: inst, rms: Math.sqrt(s / b.length), peak, nonfinite: bad };
   })()`));
 }
-// Drones box (Norm 2026-12-04): a slider per cornemuse drone and Mute drones, as the page sends them to the engine.
+// Drones box (Norm 2026-12-04): a slider per cornemuse drone, each with a Mute button at its start, as the page sends
+// them to the engine; and the row order under the instrument (Connect WARBL, Start sound, then the drones).
 const drones = await ev(`(async () => {
   instSel.value = 'cornemuseCOctave'; instSel.dispatchEvent(new Event('change'));
   const sliders = [...document.querySelectorAll('#droneSliders input[type=range]')];
+  const mutes = [...document.querySelectorAll('#droneSliders .drone-mute')];
   const before = droneCfg();
   sliders[1].value = '0'; sliders[1].dispatchEvent(new Event('input'));
   const petitOff = droneCfg();
-  document.getElementById('droneMute').click();
-  const muted = droneCfg(), label = document.getElementById('droneMute').textContent;
-  document.getElementById('droneMute').click();
   sliders[1].value = '0.5'; sliders[1].dispatchEvent(new Event('input'));
-  return { sliders: sliders.map((s) => s.max), before, petitOff, muted, label, lipShown: getComputedStyle(document.querySelector('.lip-only')).display !== 'none' };
+  mutes[0].click();
+  const grandMuted = droneCfg(), label = mutes[0].textContent;
+  mutes[1].click();
+  const allMuted = droneCfg();
+  mutes[0].click(); mutes[1].click();
+  const order = [...document.querySelector('.setup-grid').children].map((e) => e.id || e.className);
+  const btns = [...document.querySelectorAll('.setup-btns .btn')].filter((b) => b.offsetParent).map((b) => b.id);
+  return { sliders: sliders.map((s) => s.max), mutesFirst: mutes.map((m) => m === m.parentElement.firstElementChild), before, petitOff, grandMuted, allMuted, label, after: droneCfg(), order, btns,
+    lipShown: getComputedStyle(document.querySelector('.lip-only')).display !== 'none' };
 })()`);
 console.log(JSON.stringify({ engine, results, errors, drones }));
 done(0);

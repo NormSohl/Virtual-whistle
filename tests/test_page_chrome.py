@@ -66,9 +66,12 @@ def test_every_instrument_sounds_through_switches(page_url):
         assert r["nonfinite"] == 0, f"{where}: {r['nonfinite']} NaN samples"
         assert r["rms"] > 0.02, f"{where}: silent (rms {r['rms']:.4f})"
         prev = r["inst"]
-    d = rep["drones"]   # cornemuse drones box: two sliders to 1.5, each drone its own level, mute sends none
-    assert d["sliders"] == ["1.5", "1.5"], d
+    d = rep["drones"]   # cornemuse drones: two sliders to 1.5, a Mute at the start of each, each drone its own level
+    assert d["sliders"] == ["1.5", "1.5"] and d["mutesFirst"] == [True, True], d
     assert d["before"]["level"] > 0 and d["before"]["petitLevel"] > 0, d
     assert d["petitOff"]["petitLevel"] == 0 and d["petitOff"]["level"] > 0, d
-    assert d["muted"] is None and d["label"] == "Drones muted", d
+    assert d["grandMuted"]["level"] == 0 and d["grandMuted"]["petitLevel"] > 0 and d["label"] == "Muted", d
+    assert d["allMuted"] is None and d["after"] == d["before"], d
+    assert d["order"][0] == "field inst" and d["order"][1].startswith("row setup-btns") and d["order"][2] == "droneBox", d["order"]
+    assert d["btns"][:2] == ["midiBtn", "startBtn"], d["btns"]
     assert not d["lipShown"], "the cornemuse has no lip: the Lip control must be hidden"
