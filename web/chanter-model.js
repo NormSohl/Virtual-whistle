@@ -292,20 +292,23 @@ class VwCornemuse {
     this.bagPa = this.modelBreath * this.m.closingPressure();
   }
   setWallLoss() {}
-  // Drones: { on, level, note } (the page's Drones box); note 'bourdon' = grand bourdon, 'both' = grand +
-  // petit bourdon. The petit sits VW_PETIT_DB under the grand (fundamentals), as in a Blanc cornemuse recording.
+  // Drones: { on, level, petitLevel } (the page's Drones box: one slider per drone, 0 = that drone off). At equal
+  // settings the petit sits VW_PETIT_DB under the grand (fundamentals), as in a Blanc cornemuse recording.
+  // Older form { on, level, note }: note 'bourdon' = grand only, 'both' = both at the same setting.
   // Norm 2026-12-03: the drones sound steadily while the chanter sounds and for VW_DRONE_HOLD_S after it stops
   // (a breath), then fade. Their bag pressure is held in VW_DRONE_BAG (the drone reeds choke and burble above
   // ~0.85, and some flutter near 0.30, where the overblowing pipes' squeeze and the onset take the chanter).
   setDrone(cfg) {
+    const pl = !cfg ? 0 : cfg.petitLevel !== undefined ? cfg.petitLevel : cfg.note === 'both' ? cfg.level : 0;
     const on = !!(cfg && cfg.on && this.d.drone && cfg.level > 0);
-    const petit = on && cfg.note === 'both' && !!this.d.petit;
+    const petit = !!(cfg && cfg.on && this.d.petit && pl > 0);
     if (on && !this.drone) { this.drone = new VwDrone(this.sampleRate, this.d.drone); this.drone.setBag(this.dBag); }
     if (!on) this.drone = null;
     if (petit && !this.petit) { this.petit = new VwDrone(this.sampleRate, this.d.petit); this.petit.setBag(this.dBag); }
     if (!petit) this.petit = null;
-    this.droneAmp = on ? vwDroneGain(cfg.level, this.d.rawPeak, this.d.drone.rawPeak) : 0;
-    this.petitAmp = petit ? this.droneAmp * Math.pow(10, VW_PETIT_DB / 20) * this.d.drone.h1 / this.d.petit.h1 : 0;
+    const trim = this.d.droneTrim || 1;
+    this.droneAmp = on ? trim * vwDroneGain(cfg.level, this.d.rawPeak, this.d.drone.rawPeak) : 0;
+    this.petitAmp = petit ? trim * vwDroneGain(pl, this.d.rawPeak, this.d.drone.rawPeak) * Math.pow(10, VW_PETIT_DB / 20) * this.d.drone.h1 / this.d.petit.h1 : 0;
   }
   process() {
     const y = this.m.process();
@@ -356,6 +359,7 @@ class VwDrone {
 // Level slider (0..1) -> drone gain against the chanter. 0.5 = the drone-to-chanter balance of a Blanc
 // cornemuse recording (grand bourdon about 15-19 dB under the chanter, rms; VW_DRONE_REF = the old
 // "drone peak = chanter peak" amplitude that matched it, x0.21^2); every 0.25 is about 6 dB, 1 is +12 dB.
+// The slider reaches 1.5 (+19 dB, about +7 dB over 1; Norm 2026-12-04: louder drones blend better, 'perhaps 1.5').
 const VW_DRONE_REF = 0.21 * 0.21;
 const VW_PETIT_DB = -8;
 // Drone bag (chanter closing-pressure units): [chanter sounds from, held between lo, hi]; hold after the chanter
@@ -366,6 +370,10 @@ function vwDroneGain(level, chanterPeak, dronePeak) {
 }
 
 // The pipes on the page: the overblowing ones, each in just intonation against the drones and equal tempered.
+// droneTrimDb (2026-12-04, Norm: default to the Blanc balance): the staple pipes' chanters came out louder against
+// the drones than the pipes the slider was calibrated on, so 0.5 had drifted to 16-26 dB under the chanter. The trim
+// puts the grand bourdon at 0.5 back at -17 dB (rms, the middle of the recording's 15-19), averaged over each pipe's
+// first-register notes at bag 0.47 (tests/test_cornemuse_js.py::test_drone_default_is_the_blanc_balance).
 if (typeof VW_INSTRUMENTS !== 'undefined') {
   const pipes = [
     // Norm 2026-12-03: only the overblowing pipes stay on the page (the one-register cornemuse_c / cornemuse_g data
@@ -374,23 +382,25 @@ if (typeof VW_INSTRUMENTS !== 'undefined') {
     // below the throat x0.95, 2 mm thumb hole); it replaced cornemuse_c_octave under the same page keys, so a saved choice holds.
     // thumb: the hole follows the sensor (a slight lift = a pinch, for D5); a 'h' key sets it 40 % open (D5 needs that much)
     ['cornemuseCOctave', 'Grande cornemuse bourbonnaise, 23 pouces (C)', 60, typeof VW_CORNEMUSE_C_STAPLE !== 'undefined' ? VW_CORNEMUSE_C_STAPLE : null, { fmin: 200, fmax: 1200, window: 0.008 },
-      { breathMap: VW_CORNEMUSE_OCT_BREATH, breathFn: vwCornemuseOctBreath, thumbLinear: true, thumbHalf: 0.6 }],
+      { breathMap: VW_CORNEMUSE_OCT_BREATH, breathFn: vwCornemuseOctBreath, thumbLinear: true, thumbHalf: 0.6, droneTrimDb: 3.0 }],
     ['cornemuseCOctaveEqual', 'Grande cornemuse bourbonnaise, 23 pouces (C), equal tempered', 60, typeof VW_CORNEMUSE_C_STAPLE_EQUAL !== 'undefined' ? VW_CORNEMUSE_C_STAPLE_EQUAL : null, { fmin: 200, fmax: 1200, window: 0.008 },
-      { breathMap: VW_CORNEMUSE_OCT_BREATH, breathFn: vwCornemuseOctBreath, thumbLinear: true, thumbHalf: 0.6 }],
+      { breathMap: VW_CORNEMUSE_OCT_BREATH, breathFn: vwCornemuseOctBreath, thumbLinear: true, thumbHalf: 0.6, droneTrimDb: -0.9 }],
     // The 16 pouces with a cone-shaped reed staple (cornemuse_g_staple): A5, B5 (thumb pinched) and C6 overblown.
     ['cornemuseGStaple', 'Cornemuse bourbonnaise, 16 pouces (G)', 67, typeof VW_CORNEMUSE_G_STAPLE !== 'undefined' ? VW_CORNEMUSE_G_STAPLE : null, { fmin: 300, fmax: 1800, window: 0.006 },
-      { breathMap: VW_CORNEMUSE_G_OCT_BREATH, breathFn: vwCornemuseOctBreath, thumbLinear: true, thumbHalf: 0.8 }],
+      { breathMap: VW_CORNEMUSE_G_OCT_BREATH, breathFn: vwCornemuseOctBreath, thumbLinear: true, thumbHalf: 0.8, droneTrimDb: 8.7 }],
     ['cornemuseGStapleEqual', 'Cornemuse bourbonnaise, 16 pouces (G), equal tempered', 67, typeof VW_CORNEMUSE_G_STAPLE_EQUAL !== 'undefined' ? VW_CORNEMUSE_G_STAPLE_EQUAL : null, { fmin: 300, fmax: 1800, window: 0.006 },
-      { breathMap: VW_CORNEMUSE_G_OCT_BREATH, breathFn: vwCornemuseOctBreath, thumbLinear: true, thumbHalf: 0.8 }],
+      { breathMap: VW_CORNEMUSE_G_OCT_BREATH, breathFn: vwCornemuseOctBreath, thumbLinear: true, thumbHalf: 0.8, droneTrimDb: 5.7 }],
   ];
   for (const [key, name, midiNote, d, tracker, opt = {}] of pipes) {
     if (!d) continue;
     const droneData = midiNote === 67 ? VW_DRONE_G : VW_DRONE_C, petitData = midiNote === 67 ? VW_DRONE_GP : VW_DRONE_CP;
-    const dd = Object.assign({}, d, { drone: droneData, petit: petitData }, opt.breathFn ? { breathFn: opt.breathFn } : {});
+    const dd = Object.assign({}, d, { drone: droneData, petit: petitData, droneTrim: Math.pow(10, (opt.droneTrimDb || 0) / 20) }, opt.breathFn ? { breathFn: opt.breathFn } : {});
     VW_INSTRUMENTS[key] = {
       name, holes: 7, reed: true, bell: false, midiNote, chart: d.chart, breathMap: opt.breathMap || VW_CORNEMUSE_BREATH,
       thumbLinear: !!opt.thumbLinear, thumbHalf: opt.thumbHalf,
-      drones: [['off', 'Off'], ['bourdon', 'Grand bourdon (' + droneData.note + ')'], ['both', 'Grand + petit bourdon (' + droneData.note + ' + ' + petitData.note + ')']], droneDefault: 'both', droneLevel: 0.5,
+      // One slider per drone (Norm 2026-12-04), each 0..1.5; 0 = that drone off.
+      droneParts: [['level', 'Grand bourdon (' + droneData.note + ')'], ['petitLevel', 'Petit bourdon (' + petitData.note + ')']],
+      droneLevel: 0.5, droneMax: 1.5,
       make: (sampleRate) => ({ w: new VwCornemuse(sampleRate, dd), rawGain: 1100 / d.rawPeak }), tracker,
     };
   }

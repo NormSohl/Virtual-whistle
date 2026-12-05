@@ -47,7 +47,7 @@ body {
   touch-action: manipulation;
 }
 .wrap { max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
-header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; }
+header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 16px; }
 h1 { font-size: 1.75rem; font-weight: 700; letter-spacing: 0.01em; margin: 0; text-wrap: balance; }
 .sub { color: var(--muted); font-size: 0.95rem; }
 .chips { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -91,6 +91,10 @@ h1 { font-size: 1.75rem; font-weight: 700; letter-spacing: 0.01em; margin: 0; te
 .sensor.played { pointer-events: auto; cursor: pointer; border-style: solid; width: 24px; height: 24px; }
 .sensor.played:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 .reed-only { display: none; }
+.lip-only { display: none; }
+body.has-lip .lip-only { display: flex; }   /* the duduks only: the cornemuse model has no lip */
+.setup .lip-only { flex-wrap: wrap; align-items: flex-end; gap: 8px 20px; font-size: 0.8rem; color: var(--muted); }
+.lip-play { flex-direction: column; gap: 4px; font-size: 0.8rem; color: var(--muted); }
 .drone-only { display: none; }
 body.drones .drone-only { display: flex; flex-direction: column; gap: 4px; }
 body.reed .reed-only { display: flex; }
@@ -100,10 +104,25 @@ body.reed .whistle-only { display: none; }
 .hole span { position: absolute; bottom: -18px; font-family: var(--mono); font-size: 0.7rem; color: var(--muted); }
 
 /* Controls */
+.setup-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+/* Norm 2026-12-04: Connect WARBL, Sound and Record at the top, under the status chips */
+.top-right { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+.top-right .setup-btns { justify-content: flex-end; }
+label.field.inst { font-size: 0.8rem; grid-column: 1 / -1; }
+label.field.inst select { font-family: var(--display); font-size: 1.4rem; font-weight: 700; padding: 8px 10px; }
+.drones-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.8rem; color: var(--muted); }
+.btn.small { font-size: 0.85rem; padding: 6px 12px; }
+.drone-sliders { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px 20px; }
+.drone-mute { flex: none; }
+.drone-mute.on { background: var(--covered); border-color: var(--covered); color: var(--panel); }
+.play-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 20px; }
+.play-grid .col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+@media (max-width: 720px) { .play-grid { grid-template-columns: 1fr; } .top-right { align-items: flex-start; } .top-right .setup-btns { justify-content: flex-start; } }
 .bench { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 16px; }
 @media (max-width: 720px) { .bench { grid-template-columns: 1fr; } .whistle { grid-template-columns: 14% 1fr; } .hole { width: 44px; height: 44px; } }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .panel h2 { margin: 0; font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.panel h2.panel-title { font-size: 0.95rem; color: var(--ink); margin-bottom: 14px; }
 .notes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 button.key { font-family: var(--display); font-size: 1.1rem; font-weight: 600; padding: 10px 0; border-radius: 8px;
   border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer; }
@@ -130,7 +149,10 @@ button.key:focus-visible, .btn:focus-visible { outline: 3px solid var(--covered)
 .pad.blowing .hint { opacity: 0; }
 .note { color: var(--muted); font-size: 0.9rem; line-height: 1.45; max-width: 65ch; }
 .note b { color: var(--ink); font-weight: 600; }
+.note.how { display: none; }   /* Norm 2026-12-04: only the blocks for the chosen instrument */
+.note.how.show { display: block; }
 .btn.on { background: var(--covered); border-color: var(--covered); color: var(--panel); }
+.field.drone-part { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; color: var(--muted); min-width: 0; }
 label.field { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; color: var(--muted); min-width: 0; }
 select { font-family: var(--display); font-size: 1rem; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line);
   background: var(--bg); color: var(--ink); max-width: 100%; }
@@ -143,6 +165,10 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
 .meter i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--covered); border-radius: 3px; }
 .meter.mid::after { content: ""; position: absolute; left: calc(50% - 1px); top: 0; bottom: 0; width: 2px; background: var(--muted); }
 .meter.idle i { background: var(--muted); }
+.setup .lip-only { align-items: flex-end; gap: 8px 24px; }
+.lip-tilt { flex: 1 1 240px; display: flex; flex-direction: column; gap: 10px; font-size: 0.8rem; color: var(--muted); padding-bottom: 12px; }
+.lip-tilt .meter { height: 10px; }
+#lipCenterBtn { margin-bottom: 4px; }
 .inline-check { display: flex; align-items: center; gap: 6px; font-size: 0.8rem; color: var(--muted); }
 @media (max-width: 720px) { .midi-grid, .midi-grid.motion { grid-template-columns: 1fr 1fr; } .midi-grid .wide { grid-column: 1 / -1; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
@@ -154,10 +180,17 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
       <h1>Virtual Woodwind</h1>
       <div class="sub">Physical model. Tuned from actual measurements and audio recordings</div>
     </div>
-    <div class="chips">
-      <span class="chip" id="audioChip">Audio off</span>
-      <span class="chip" id="midiChip">WARBL not connected</span>
-      <span class="chip" id="midiOutChip">MIDI out off</span>
+    <div class="top-right">
+      <div class="chips">
+        <span class="chip" id="audioChip">Audio off</span>
+        <span class="chip" id="midiChip">WARBL not connected</span>
+        <span class="chip" id="midiOutChip">MIDI out off</span>
+      </div>
+      <div class="row setup-btns">
+        <button class="btn ghost" id="midiBtn" type="button" aria-pressed="false">Connect WARBL</button>
+        <button class="btn ghost" id="startBtn" type="button" aria-pressed="false">Start sound</button>
+        <button class="btn ghost" id="recBtn" type="button">Record</button>
+      </div>
     </div>
   </header>
 
@@ -170,28 +203,55 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
     </div>
   </div>
 
-  <div class="bench">
-    <section class="panel">
-      <h2>Fingering</h2>
-      <label class="field">Instrument<select id="instSel"></select></label>
-      <div class="field drone-only" id="droneBox">Drones
-        <label class="field"><select id="droneSel" aria-label="Drone"></select></label>
-        <span class="lip"><input type="range" id="droneLevel" min="0" max="1" step="0.01" value="0.6" aria-label="Drone loudness"><output id="droneLevelOut">0.60</output></span>
-      </div>
-      <div class="field reed-only">Lip (bend: down flattens up to 2 semitones, up tightens a little sharp)
-        <span class="lip"><input type="range" id="lipIn" min="-1" max="1" step="0.01" value="0" aria-label="Lip: drag down to bend the note down, springs back to the middle"><output id="lipOut">0</output></span>
+  <section class="panel setup" aria-labelledby="instTitle">
+    <h2 class="panel-title" id="instTitle">Instrument</h2>   <!-- Norm 2026-12-04: matches Mouse control -->
+    <div class="setup-grid">
+      <label class="field inst"><select id="instSel" aria-labelledby="instTitle"></select></label>
+      <!-- Norm 2026-12-04: the WARBL's lip setting under the instrument; the lip slider is with the notes and breath -->
+      <div class="field lip-only">
         <label class="field">Lip from the WARBL<select id="lipSrc">
           <option value="tilt">Tilt (Y): end down bends down</option>
           <option value="tilt-inv">Tilt (Y), inverted</option>
           <option value="off">Off (slider only)</option>
         </select></label>
+        <!-- Norm 2026-12-04: a bar (not a slider) showing what the WARBL's tilt is doing to the lip -->
+        <span class="field lip-tilt">Bend from the WARBL<span class="meter mid idle" id="lipTiltMeter" role="meter" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0"><i></i></span></span>
+        <button class="btn ghost small" id="lipCenterBtn" type="button" title="Take the WARBL's current tilt as no bend (also centres MIDI out's X, Y and roll)">Center</button>
       </div>
-      <div class="notes" id="notes"></div>
-      <div class="row">
-        <button class="btn" id="startBtn" type="button">Start sound</button>
-        <button class="btn ghost" id="midiBtn" type="button">Connect WARBL</button>
-        <button class="btn ghost" id="recBtn" type="button">Record</button>
+      <div class="drone-only drones" id="droneBox">
+        <div class="drones-head"><span>Drones</span></div>
+        <label class="field" id="droneSelWrap">Dam note<select id="droneSel"></select></label>
+        <div class="drone-sliders" id="droneSliders"></div>
       </div>
+    </div>
+  </section>
+
+  <section class="panel play" aria-labelledby="playTitle">
+    <h2 class="panel-title" id="playTitle">Mouse control</h2>   <!-- Norm 2026-12-04 -->
+    <div class="play-grid">
+      <div class="col">
+        <h2>Notes</h2>
+        <div class="notes" id="notes"></div>
+        <div class="field lip-only lip-play">Lip bend (down flattens up to 2 semitones, up tightens a little sharp)
+          <span class="lip"><input type="range" id="lipIn" min="-1" max="1" step="0.01" value="0" aria-label="Lip: drag down to bend the note down, springs back to the middle"><output id="lipOut">0</output></span>
+        </div>
+      </div>
+      <div class="col">
+        <div class="row" style="justify-content: space-between;">
+          <h2>Breath</h2>
+          <div class="big" id="noteOut" aria-live="polite">D</div>
+        </div>
+        <div class="pad" id="pad" role="slider" aria-label="Breath pressure: press and hold, higher is harder" aria-valuemin="0" aria-valuemax="1800" aria-valuenow="0" tabindex="0">
+          <div class="hint">Press and hold to blow.<br>Higher on the pad is harder.</div>
+          <div class="level" id="level"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="bench">
+    <section class="panel">
+      <h2 class="panel-title">Settings</h2>
       <label class="field">Blowing effort (WARBL)<select id="effortSel" title="How hard you blow on the WARBL to reach the same breath in the model. Lower is easier; the model's own pressures, tuning and register breaks stay as they are.">
         <option value="1">100 % (as tuned)</option>
         <option value="0.85">85 %</option>
@@ -211,23 +271,23 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
       </dl>
       <p class="note" id="midiNote"><b>WARBL:</b> needs a browser with Web MIDI, such as Chrome or Edge on a computer, or a Web MIDI browser on iPad. Safari has none; there, play with touch or the mouse.</p>
     </section>
-
     <section class="panel">
-      <div class="row" style="justify-content: space-between;">
-        <h2>Breath</h2>
-        <div class="big" id="noteOut" aria-live="polite">D</div>
-      </div>
-      <div class="pad" id="pad" role="slider" aria-label="Breath pressure: press and hold, higher is harder" aria-valuemin="0" aria-valuemax="1800" aria-valuenow="0" tabindex="0">
-        <div class="hint">Press and hold to blow.<br>Higher on the pad is harder.</div>
-        <div class="level" id="level"></div>
-      </div>
-      <p class="note reed-only"><span>Green band: where the reed sounds (it starts at about a third of its closing pressure). Brass band: where the pitch is steadiest; softer goes sharp on the low notes, harder goes sharp on the high ones, as on a real duduk without lip correction. Thumb: half off opens the back hole, all the way off also opens the top front hole. Bell: covered closes the lower back hole. <b>Duduk (A), extended</b> has no bell hole: 7 fingers and the thumb, with forked fingerings for A#3, C4, D#4, F4 and G4 (see the note keys); below G#3, half-hole R4 (F3 a crack, F#3 a little, G3 about a third) or bend down with the lip. <b>Grande cornemuse bourbonnaise, 23 pouces (C)</b>: a bagpipe chanter (no lip; the pad is bag pressure, steadiest in the brass band), designed to overblow as the old pipes did. All 7 fingers down = B♭3, lift R4 for the tonic C4, then one finger at a time up to B4; C5 = thumb off with L2 down for balance; D5 = the D4 fingering with the thumb pinched (lifted a little); E5 and F5 = the E4 and F4 fingerings; all three squeezed into the top band of the pad, and they slur into each other. B♭4 is the fork thumb + L2 + L3. It has the same cone-shaped reed staple as the 16 pouces. Also <b>equal tempered</b>. <b>Cornemuse bourbonnaise, 16 pouces (G)</b>: a G chanter with a cone-shaped reed staple. F4, tonic G4 … F#5 one finger at a time, F5 the fork thumb + L2 + L3, G5 = thumb off with L2 down for balance; A5 and B5 = the A4 and B4 fingerings with the thumb pinched, C6 = the C5 fingering, all squeezed into the top band. It comes in its traditional tuning (just intervals against the drones) and <b>equal tempered</b>, to play with fixed-pitch instruments (there B5 needs no pinch). <b>Drones</b>: the cornemuses' grand bourdon (C2, or G2 on the 16 pouces) is a single reed on the measured bass drone. The drones sound steadily while you play, whatever the squeeze, and carry on for a second after the chanter stops, to fill a breath, then die away. Blanc's instruments also have a petit bourdon an octave up; both sound by default. Loudness 0.5 is the balance of a recorded Blanc cornemuse. The duduks' <b>dam</b> is a second duduk held on one note by its own player, steady whatever you do; the tonic (A3) is the tradition. The slider sets their loudness in the mix; MIDI out follows the chanter only.</span></p>
-      <p class="note whistle-only">Green band: this fingering's first register. Brass band: its second register. Bands come from the model's own register map, so blowing into the brass band overblows the octave, as on the real whistle.</p>
+      <h2 class="panel-title">How to play</h2>
+      <p class="note how" data-for="generationD generationDLowC">Green band: this fingering's first register. Brass band: its second register. Bands come from the model's own register map, so blowing into the brass band overblows the octave, as on the real whistle.</p>
+      <p class="note how" data-for="duduk dudukX cornemuseCOctave cornemuseCOctaveEqual cornemuseGStaple cornemuseGStapleEqual">Green band: where the reed sounds (it starts at about a third of its closing pressure). Brass band: where the pitch is steadiest.</p>
+      <p class="note how" data-for="duduk dudukX"><b>Duduk</b>: in the brass band, softer goes sharp on the low notes, harder goes sharp on the high ones, as on a real duduk without lip correction; bend with the lip. Thumb: half off opens the back hole, all the way off also opens the top front hole.</p>
+      <p class="note how" data-for="duduk">Bell: covered closes the lower back hole.</p>
+      <p class="note how" data-for="dudukX"><b>Duduk (A), extended</b> has no bell hole: 7 fingers and the thumb, with forked fingerings for A#3, C4, D#4, F4 and G4 (see the note keys); below G#3, half-hole R4 (F3 a crack, F#3 a little, G3 about a third) or bend down with the lip.</p>
+      <p class="note how" data-for="duduk dudukX"><b>Dam</b>: a second duduk held on one note by its own player, steady whatever you do; it starts when you start and plays on for a second after you stop, then dies away. The tonic (A3) is the tradition. Its slider sets the loudness (0 turns it off), with a <b>Mute</b> button at its start; it sets the mix only, and MIDI out follows the melody only.</p>
+      <p class="note how" data-for="cornemuseCOctave cornemuseCOctaveEqual cornemuseGStaple cornemuseGStapleEqual">A bagpipe chanter (no lip; the pad is bag pressure, steadiest in the brass band), designed to overblow as the old pipes did: the overblown notes are squeezed into the top band of the pad, and they slur into each other.</p>
+      <p class="note how" data-for="cornemuseCOctave cornemuseCOctaveEqual"><b>Grande cornemuse bourbonnaise, 23 pouces (C)</b>: all 7 fingers down = B♭3, lift R4 for the tonic C4, then one finger at a time up to B4; C5 = thumb off with L2 down for balance; D5 = the D4 fingering with the thumb pinched (lifted a little); E5 and F5 = the E4 and F4 fingerings. B♭4 is the fork thumb + L2 + L3. It has the same cone-shaped reed staple as the 16 pouces. Also <b>equal tempered</b>.</p>
+      <p class="note how" data-for="cornemuseGStaple cornemuseGStapleEqual"><b>Cornemuse bourbonnaise, 16 pouces (G)</b>: a G chanter with a cone-shaped reed staple. F4, tonic G4 … F#5 one finger at a time, F5 the fork thumb + L2 + L3, G5 = thumb off with L2 down for balance; A5 and B5 = the A4 and B4 fingerings with the thumb pinched, C6 = the C5 fingering. It comes in its traditional tuning (just intervals against the drones) and <b>equal tempered</b>, to play with fixed-pitch instruments (there B5 needs no pinch).</p>
+      <p class="note how" data-for="cornemuseCOctave cornemuseCOctaveEqual cornemuseGStaple cornemuseGStapleEqual"><b>Drones</b>: the grand bourdon (C2, or G2 on the 16 pouces) is a single reed on the measured bass drone, and the petit bourdon sounds an octave up; both sound by default. They sound steadily while you play, whatever the squeeze, and carry on for a second after the chanter stops, to fill a breath, then die away. Loudness 0.5 is the balance of a recorded Blanc cornemuse. Each drone has its own slider (0 turns it off) with a <b>Mute</b> button at its start; they set the mix only, and MIDI out follows the chanter only.</p>
     </section>
   </div>
 
   <section class="panel" aria-labelledby="midiOutTitle">
-    <h2 id="midiOutTitle">MIDI out</h2>
+    <h2 class="panel-title" id="midiOutTitle">MIDI out</h2>
     <div class="midi-grid">
       <button class="btn ghost" id="midiOutBtn" type="button" aria-pressed="false">Enable MIDI</button>
       <button class="btn ghost" id="muteBtn" type="button" aria-pressed="false">Mute audio</button>
@@ -944,6 +1004,7 @@ class VwDuduk {
     // Fork lip rows as [open flags per hole, row], matched without allocating (setLip runs every block)
     this.forks = Object.entries(p.lipFork || {}).map(([k, row]) => [Array.from(k, (c) => c === 'o'), row]);
     this.sampleRate = sampleRate; this.dam = null; this.damAmp = 0; this.damB = 0; this.damOn = false; this.dry = 0;
+    this.damHold = 0; this.damHoldN = Math.round(VW_DAM_HOLD_S * sampleRate);
   }
   forkRow() {
     const o = this.m.open;
@@ -958,7 +1019,10 @@ class VwDuduk {
   setBreath(b) {
     this.modelBreath = vwDudukBreath(b); this.m.setBreath(this.modelBreath);
     if (this.dam) {   // the dam player: steady breath at the steadiest pitch, ramped in/out over ~70 ms of blocks
-      const t = this.damOn ? VW_DAM_BREATH : 0, d = t - this.damB;
+      // Norm 2026-12-04, as the cornemuse drones: no dam until the melody sounds, and it plays on until the
+      // melody has been quiet for VW_DAM_HOLD_S (counted in process()), then dies away.
+      if (this.modelBreath >= VW_DAM_START) this.damHold = this.damHoldN;
+      const t = this.damOn && this.damHold > 0 ? VW_DAM_BREATH : 0, d = t - this.damB;
       this.damB += Math.abs(d) <= 0.02 ? d : Math.sign(d) * 0.02;
       this.dam.m.setBreath(this.damB);
       if (!this.damOn && this.damB === 0) this.dam = null;
@@ -1009,11 +1073,15 @@ class VwDuduk {
   process() {
     const y = this.m.process();
     this.dry = y;                                      // the melody duduk alone, for the pitch tracker
-    return this.dam ? y + this.damAmp * this.dam.m.process() : y;
+    if (!this.dam) return y;
+    if (this.damHold > 0 && this.modelBreath < VW_DAM_START) this.damHold--;
+    return y + this.damAmp * this.dam.m.process();
   }
 }
 // The dam's breath: mid-way in the steadiest band (0.44-0.60 of the closing pressure).
 const VW_DAM_BREATH = 0.52;
+// The melody sounds from about a third of the closing pressure; the dam holds 1 s after it stops (as the drones).
+const VW_DAM_START = 0.31, VW_DAM_HOLD_S = 1.0;
 // Chart pattern -> the model's ten hole openings: thumb x covered / h back hole open / o both open; L1..R4
 // 1 = closed; the lower back hole (bell) closed.
 function vwDudukPatternOpen(pat) {
@@ -1032,13 +1100,13 @@ const VW_DAM_NOTES = [['off', 'Off']].concat(VW_DUDUK_X.chart
 // MIDI out centred on C4.
 if (typeof VW_INSTRUMENTS !== 'undefined') {
   VW_INSTRUMENTS.duduk = {
-    name: 'Duduk (A)', holes: 7, reed: true, midiNote: 60, drones: VW_DAM_NOTES, droneDefault: 'x1111100',
+    name: 'Duduk (A)', holes: 7, reed: true, lip: true, midiNote: 60, drones: VW_DAM_NOTES, droneDefault: 'x1111100',
     make: (sampleRate) => ({ w: new VwDuduk(sampleRate), rawGain: 1100 / VW_DUDUK_A.rawPeak }),
     tracker: { fmin: 140, fmax: 1000, window: 0.008 },
   };
   // 7 front fingers + thumb, no bell: chart drives the note keys and names; the bell sensor isn't played.
   VW_INSTRUMENTS.dudukX = {
-    name: 'Duduk (A), extended', holes: 7, reed: true, bell: false, midiNote: 60, chart: VW_DUDUK_X.chart,
+    name: 'Duduk (A), extended', holes: 7, reed: true, lip: true, bell: false, midiNote: 60, chart: VW_DUDUK_X.chart,
     drones: VW_DAM_NOTES, droneDefault: 'x1111100',
     make: (sampleRate) => ({ w: new VwDuduk(sampleRate, VW_DUDUK_X), rawGain: 1100 / VW_DUDUK_X.rawPeak }),
     tracker: { fmin: 140, fmax: 1000, window: 0.008 },
@@ -1341,20 +1409,23 @@ class VwCornemuse {
     this.bagPa = this.modelBreath * this.m.closingPressure();
   }
   setWallLoss() {}
-  // Drones: { on, level, note } (the page's Drones box); note 'bourdon' = grand bourdon, 'both' = grand +
-  // petit bourdon. The petit sits VW_PETIT_DB under the grand (fundamentals), as in a Blanc cornemuse recording.
+  // Drones: { on, level, petitLevel } (the page's Drones box: one slider per drone, 0 = that drone off). At equal
+  // settings the petit sits VW_PETIT_DB under the grand (fundamentals), as in a Blanc cornemuse recording.
+  // Older form { on, level, note }: note 'bourdon' = grand only, 'both' = both at the same setting.
   // Norm 2026-12-03: the drones sound steadily while the chanter sounds and for VW_DRONE_HOLD_S after it stops
   // (a breath), then fade. Their bag pressure is held in VW_DRONE_BAG (the drone reeds choke and burble above
   // ~0.85, and some flutter near 0.30, where the overblowing pipes' squeeze and the onset take the chanter).
   setDrone(cfg) {
+    const pl = !cfg ? 0 : cfg.petitLevel !== undefined ? cfg.petitLevel : cfg.note === 'both' ? cfg.level : 0;
     const on = !!(cfg && cfg.on && this.d.drone && cfg.level > 0);
-    const petit = on && cfg.note === 'both' && !!this.d.petit;
+    const petit = !!(cfg && cfg.on && this.d.petit && pl > 0);
     if (on && !this.drone) { this.drone = new VwDrone(this.sampleRate, this.d.drone); this.drone.setBag(this.dBag); }
     if (!on) this.drone = null;
     if (petit && !this.petit) { this.petit = new VwDrone(this.sampleRate, this.d.petit); this.petit.setBag(this.dBag); }
     if (!petit) this.petit = null;
-    this.droneAmp = on ? vwDroneGain(cfg.level, this.d.rawPeak, this.d.drone.rawPeak) : 0;
-    this.petitAmp = petit ? this.droneAmp * Math.pow(10, VW_PETIT_DB / 20) * this.d.drone.h1 / this.d.petit.h1 : 0;
+    const trim = this.d.droneTrim || 1;
+    this.droneAmp = on ? trim * vwDroneGain(cfg.level, this.d.rawPeak, this.d.drone.rawPeak) : 0;
+    this.petitAmp = petit ? trim * vwDroneGain(pl, this.d.rawPeak, this.d.drone.rawPeak) * Math.pow(10, VW_PETIT_DB / 20) * this.d.drone.h1 / this.d.petit.h1 : 0;
   }
   process() {
     const y = this.m.process();
@@ -1405,6 +1476,7 @@ class VwDrone {
 // Level slider (0..1) -> drone gain against the chanter. 0.5 = the drone-to-chanter balance of a Blanc
 // cornemuse recording (grand bourdon about 15-19 dB under the chanter, rms; VW_DRONE_REF = the old
 // "drone peak = chanter peak" amplitude that matched it, x0.21^2); every 0.25 is about 6 dB, 1 is +12 dB.
+// The slider reaches 1.5 (+19 dB, about +7 dB over 1; Norm 2026-12-04: louder drones blend better, 'perhaps 1.5').
 const VW_DRONE_REF = 0.21 * 0.21;
 const VW_PETIT_DB = -8;
 // Drone bag (chanter closing-pressure units): [chanter sounds from, held between lo, hi]; hold after the chanter
@@ -1415,6 +1487,10 @@ function vwDroneGain(level, chanterPeak, dronePeak) {
 }
 
 // The pipes on the page: the overblowing ones, each in just intonation against the drones and equal tempered.
+// droneTrimDb (2026-12-04, Norm: default to the Blanc balance): the staple pipes' chanters came out louder against
+// the drones than the pipes the slider was calibrated on, so 0.5 had drifted to 16-26 dB under the chanter. The trim
+// puts the grand bourdon at 0.5 back at -17 dB (rms, the middle of the recording's 15-19), averaged over each pipe's
+// first-register notes at bag 0.47 (tests/test_cornemuse_js.py::test_drone_default_is_the_blanc_balance).
 if (typeof VW_INSTRUMENTS !== 'undefined') {
   const pipes = [
     // Norm 2026-12-03: only the overblowing pipes stay on the page (the one-register cornemuse_c / cornemuse_g data
@@ -1423,23 +1499,25 @@ if (typeof VW_INSTRUMENTS !== 'undefined') {
     // below the throat x0.95, 2 mm thumb hole); it replaced cornemuse_c_octave under the same page keys, so a saved choice holds.
     // thumb: the hole follows the sensor (a slight lift = a pinch, for D5); a 'h' key sets it 40 % open (D5 needs that much)
     ['cornemuseCOctave', 'Grande cornemuse bourbonnaise, 23 pouces (C)', 60, typeof VW_CORNEMUSE_C_STAPLE !== 'undefined' ? VW_CORNEMUSE_C_STAPLE : null, { fmin: 200, fmax: 1200, window: 0.008 },
-      { breathMap: VW_CORNEMUSE_OCT_BREATH, breathFn: vwCornemuseOctBreath, thumbLinear: true, thumbHalf: 0.6 }],
+      { breathMap: VW_CORNEMUSE_OCT_BREATH, breathFn: vwCornemuseOctBreath, thumbLinear: true, thumbHalf: 0.6, droneTrimDb: 3.0 }],
     ['cornemuseCOctaveEqual', 'Grande cornemuse bourbonnaise, 23 pouces (C), equal tempered', 60, typeof VW_CORNEMUSE_C_STAPLE_EQUAL !== 'undefined' ? VW_CORNEMUSE_C_STAPLE_EQUAL : null, { fmin: 200, fmax: 1200, window: 0.008 },
-      { breathMap: VW_CORNEMUSE_OCT_BREATH, breathFn: vwCornemuseOctBreath, thumbLinear: true, thumbHalf: 0.6 }],
+      { breathMap: VW_CORNEMUSE_OCT_BREATH, breathFn: vwCornemuseOctBreath, thumbLinear: true, thumbHalf: 0.6, droneTrimDb: -0.9 }],
     // The 16 pouces with a cone-shaped reed staple (cornemuse_g_staple): A5, B5 (thumb pinched) and C6 overblown.
     ['cornemuseGStaple', 'Cornemuse bourbonnaise, 16 pouces (G)', 67, typeof VW_CORNEMUSE_G_STAPLE !== 'undefined' ? VW_CORNEMUSE_G_STAPLE : null, { fmin: 300, fmax: 1800, window: 0.006 },
-      { breathMap: VW_CORNEMUSE_G_OCT_BREATH, breathFn: vwCornemuseOctBreath, thumbLinear: true, thumbHalf: 0.8 }],
+      { breathMap: VW_CORNEMUSE_G_OCT_BREATH, breathFn: vwCornemuseOctBreath, thumbLinear: true, thumbHalf: 0.8, droneTrimDb: 8.7 }],
     ['cornemuseGStapleEqual', 'Cornemuse bourbonnaise, 16 pouces (G), equal tempered', 67, typeof VW_CORNEMUSE_G_STAPLE_EQUAL !== 'undefined' ? VW_CORNEMUSE_G_STAPLE_EQUAL : null, { fmin: 300, fmax: 1800, window: 0.006 },
-      { breathMap: VW_CORNEMUSE_G_OCT_BREATH, breathFn: vwCornemuseOctBreath, thumbLinear: true, thumbHalf: 0.8 }],
+      { breathMap: VW_CORNEMUSE_G_OCT_BREATH, breathFn: vwCornemuseOctBreath, thumbLinear: true, thumbHalf: 0.8, droneTrimDb: 5.7 }],
   ];
   for (const [key, name, midiNote, d, tracker, opt = {}] of pipes) {
     if (!d) continue;
     const droneData = midiNote === 67 ? VW_DRONE_G : VW_DRONE_C, petitData = midiNote === 67 ? VW_DRONE_GP : VW_DRONE_CP;
-    const dd = Object.assign({}, d, { drone: droneData, petit: petitData }, opt.breathFn ? { breathFn: opt.breathFn } : {});
+    const dd = Object.assign({}, d, { drone: droneData, petit: petitData, droneTrim: Math.pow(10, (opt.droneTrimDb || 0) / 20) }, opt.breathFn ? { breathFn: opt.breathFn } : {});
     VW_INSTRUMENTS[key] = {
       name, holes: 7, reed: true, bell: false, midiNote, chart: d.chart, breathMap: opt.breathMap || VW_CORNEMUSE_BREATH,
       thumbLinear: !!opt.thumbLinear, thumbHalf: opt.thumbHalf,
-      drones: [['off', 'Off'], ['bourdon', 'Grand bourdon (' + droneData.note + ')'], ['both', 'Grand + petit bourdon (' + droneData.note + ' + ' + petitData.note + ')']], droneDefault: 'both', droneLevel: 0.5,
+      // One slider per drone (Norm 2026-12-04), each 0..1.5; 0 = that drone off.
+      droneParts: [['level', 'Grand bourdon (' + droneData.note + ')'], ['petitLevel', 'Petit bourdon (' + petitData.note + ')']],
+      droneLevel: 0.5, droneMax: 1.5,
       make: (sampleRate) => ({ w: new VwCornemuse(sampleRate, dd), rawGain: 1100 / d.rawPeak }), tracker,
     };
   }
@@ -1771,7 +1849,7 @@ function padAt(e) {
 }
 pad.addEventListener('pointerdown', (e) => {
   e.preventDefault();
-  if (!ctx) start();
+  if (!ctx || ctx.state === 'suspended') start();
   padPointer = e.pointerId; pad.setPointerCapture(e.pointerId); pad.classList.add('blowing'); padAt(e);
 });
 pad.addEventListener('pointermove', (e) => { if (e.pointerId === padPointer) padAt(e); });
@@ -1779,7 +1857,7 @@ const endPad = (e) => { if (e.pointerId === padPointer) { padPointer = null; pad
 pad.addEventListener('pointerup', endPad);
 pad.addEventListener('pointercancel', endPad);
 pad.addEventListener('keydown', (e) => {
-  if (e.key === 'ArrowUp') { if (!ctx) start(); pad.classList.add('blowing'); setBreath(breath + 0.05); e.preventDefault(); }
+  if (e.key === 'ArrowUp') { if (!ctx || ctx.state === 'suspended') start(); pad.classList.add('blowing'); setBreath(breath + 0.05); e.preventDefault(); }
   if (e.key === 'ArrowDown') { setBreath(breath - 0.05); if (breath === 0) pad.classList.remove('blowing'); e.preventDefault(); }
 });
 
@@ -1889,8 +1967,19 @@ function showLatency() {
   if (!showLatency.timer) showLatency.timer = setInterval(tick, 2000);
 }
 
+// Norm 2026-12-04: the sound button is lit only while sound is on, and then reads 'Sound off' (it pauses the audio).
+function showSound() {
+  const on = !!ctx && ctx.state === 'running', b = document.getElementById('startBtn'), chip = document.getElementById('audioChip');
+  b.textContent = on ? 'Sound off' : 'Start sound';
+  b.classList.toggle('on', on); b.classList.toggle('ghost', !on); b.setAttribute('aria-pressed', String(on));
+  chip.textContent = !on ? 'Audio off' : muted ? 'Audio muted' : 'Audio on'; chip.className = on ? 'chip on' : 'chip';
+}
+async function toggleSound() {
+  if (ctx && ctx.state === 'running') { breath = 0; send(); midiAllOff(); await ctx.suspend(); showSound(); return; }
+  await start();
+}
 async function start() {
-  if (ctx) { if (ctx.state === 'suspended') await ctx.resume(); return; }
+  if (ctx) { if (ctx.state === 'suspended') await ctx.resume(); showSound(); return; }
   const chip = document.getElementById('audioChip');
   // iPhone/iPad: web audio is silenced by the silent switch unless the page asks to play like a music app
   // (Safari 17+; elsewhere navigator.audioSession doesn't exist and this does nothing).
@@ -1950,12 +2039,12 @@ async function start() {
   }
   sendWall();
   if (node) { node.port.postMessage({ mute: muted }); node.port.postMessage({ track: midiOn }); }
-  chip.textContent = muted ? 'Audio muted' : 'Audio on'; chip.className = 'chip on';
-  document.getElementById('startBtn').textContent = 'Sound on';
+  ctx.onstatechange = showSound;
+  showSound();
   send();
   stat('sound-start', { engine: node ? 'worklet' : 'script-processor', rate: ctx.sampleRate });
 }
-document.getElementById('startBtn').addEventListener('click', start);
+document.getElementById('startBtn').addEventListener('click', toggleSound);
 
 // ---------------------------------------------------------------- Recording
 // Record saves two files to Downloads: the model's audio (32-bit float WAV, mono) and the
@@ -2021,6 +2110,8 @@ let builtFor = null;
 function applyInstrument() {
   instSel.value = inst;
   document.body.classList.toggle('reed', isReed());
+  document.querySelectorAll('.note.how').forEach((n) => n.classList.toggle('show', n.dataset.for.split(' ').includes(inst)));
+  document.body.classList.toggle('has-lip', !!VW_INSTRUMENTS[inst].lip);   // not 'lip': .lip is the slider-row class
   for (const [el, on] of [[thumbEl, isReed()], [bellEl, bellPlayed()]]) {
     el.classList.toggle('played', on);
     el.setAttribute('aria-hidden', String(!on));
@@ -2042,39 +2133,76 @@ function applyInstrument() {
   if (ctx) sendWall();
   update();
 }
-// Drones: shown for instruments that have them (VW_INSTRUMENTS[inst].drones: [[value, label], ...]); the choice
+// Drones: shown for instruments that have them (VW_INSTRUMENTS[inst].drones: dam notes, or .droneParts); the settings
 // and loudness are kept per instrument in this browser. The loudness slider sets the drone's level in the
 // mix only; the drone's reed takes the bag pressure (cornemuse) or its own player's steady breath (duduk dam).
-const droneSel = document.getElementById('droneSel'), droneLevel = document.getElementById('droneLevel');
-const DRONE_KEY = 'vw.drone2.';   // 2: drones refitted 2026-12-02 (new slider scale)
-let droneState = { sel: 'off', level: 0.6 };
+const droneSel = document.getElementById('droneSel');
+// Norm 2026-12-04: one slider per drone, each with its own Mute button at its start. The cornemuses list their drones in droneParts (grand and
+// petit bourdon, each 0 = off); the duduks have one dam, with its note from the menu.
+const DRONE_KEY = 'vw.drone3.', OLD_DRONE_KEY = 'vw.drone2.';
+let droneState = { sel: 'off', level: 0.6, petitLevel: 0, mutes: {} };
+const hasDrones = () => !!(VW_INSTRUMENTS[inst].drones || VW_INSTRUMENTS[inst].droneParts);
+const droneParts = () => VW_INSTRUMENTS[inst].droneParts || [['level', 'Dam volume']];   // Norm 2026-12-04: 'volume' over the slider
 function droneCfg() {
-  const d = VW_INSTRUMENTS[inst].drones;
-  if (!d || droneState.sel === 'off') return null;
-  return { on: true, level: droneState.level, note: droneState.sel };
+  const I = VW_INSTRUMENTS[inst];
+  if (!hasDrones()) return null;
+  const lv = (k) => (droneState.mutes[k] ? 0 : droneState[k]);
+  if (I.drones) return droneState.sel === 'off' || !lv('level') ? null : { on: true, level: lv('level'), note: droneState.sel };
+  if (!lv('level') && !lv('petitLevel')) return null;
+  return { on: true, level: lv('level'), petitLevel: lv('petitLevel') };
+}
+function showMute(btn, key, label) {
+  const m = !!droneState.mutes[key];
+  btn.setAttribute('aria-pressed', String(m));
+  btn.classList.toggle('on', m);
+  btn.textContent = m ? 'Muted' : 'Mute';
+  btn.title = (m ? 'Unmute ' : 'Mute ') + label;
 }
 function buildDrones() {
-  const d = VW_INSTRUMENTS[inst].drones;
-  document.body.classList.toggle('drones', !!d);
-  if (!d) return;
-  let saved = null;
+  const I = VW_INSTRUMENTS[inst];
+  document.body.classList.toggle('drones', hasDrones());
+  if (!hasDrones()) return;
+  const max = I.droneMax || 1, def = I.droneLevel || 0.6, ok = (v) => typeof v === 'number' && v >= 0 && v <= max;
+  droneState = { sel: I.droneDefault || 'off', level: def, petitLevel: def, mutes: {} };
+  let saved = null, old = null;
   try { saved = JSON.parse(localStorage.getItem(DRONE_KEY + inst)); } catch (e) {}
-  droneState = { sel: VW_INSTRUMENTS[inst].droneDefault || 'off', level: VW_INSTRUMENTS[inst].droneLevel || 0.6 };
-  if (saved && d.some(([v]) => v === saved.sel)) droneState.sel = saved.sel;
-  if (saved && saved.level >= 0 && saved.level <= 1) droneState.level = saved.level;
+  if (!saved) try { old = JSON.parse(localStorage.getItem(OLD_DRONE_KEY + inst)); } catch (e) {}
+  if (old) {   // the one-slider settings: carry the loudness over; 'off' becomes muted, grand only keeps the petit at 0
+    saved = { sel: old.sel, level: old.level, petitLevel: old.level, mutes: {} };
+    if (!I.drones) { if (old.sel === 'off') saved.mutes = { level: true, petitLevel: true }; if (old.sel === 'bourdon') saved.petitLevel = 0; }
+  }
+  if (saved) {
+    if (I.drones && I.drones.some(([v]) => v === saved.sel)) droneState.sel = saved.sel;
+    if (ok(saved.level)) droneState.level = saved.level;
+    if (ok(saved.petitLevel)) droneState.petitLevel = saved.petitLevel;
+    if (saved.mutes && typeof saved.mutes === 'object') for (const [k] of droneParts()) droneState.mutes[k] = !!saved.mutes[k];
+    else if (saved.muted) for (const [k] of droneParts()) droneState.mutes[k] = true;   // the one Mute drones button (earlier today)
+  }
+  document.getElementById('droneSelWrap').style.display = I.drones ? '' : 'none';
   droneSel.innerHTML = '';
-  for (const [v, label] of d) { const o = document.createElement('option'); o.value = v; o.textContent = label; droneSel.appendChild(o); }
-  droneSel.value = droneState.sel;
-  droneLevel.value = String(droneState.level);
-  document.getElementById('droneLevelOut').textContent = droneState.level.toFixed(2);
+  if (I.drones) {
+    for (const [v, label] of I.drones) { const o = document.createElement('option'); o.value = v; o.textContent = label; droneSel.appendChild(o); }
+    droneSel.value = droneState.sel;
+  }
+  const box = document.getElementById('droneSliders');
+  box.innerHTML = '';
+  for (const [key, label] of droneParts()) {
+    const f = document.createElement('div'); f.className = 'field drone-part';   // a div: a label would pass clicks on the name to the Mute button
+    f.append(label);
+    const row = document.createElement('span'); row.className = 'lip';
+    const r = document.createElement('input');
+    Object.assign(r, { type: 'range', min: '0', max: String(max), step: '0.01', value: String(droneState[key]) });
+    r.setAttribute('aria-label', label + ' loudness');
+    const o = document.createElement('output'); o.textContent = droneState[key].toFixed(2);
+    r.addEventListener('input', () => { droneState[key] = Number(r.value); o.textContent = droneState[key].toFixed(2); saveDrones(); });
+    const m = document.createElement('button'); m.type = 'button'; m.className = 'btn ghost small drone-mute'; m.dataset.part = key;
+    showMute(m, key, label);
+    m.addEventListener('click', (e) => { e.preventDefault(); droneState.mutes[key] = !droneState.mutes[key]; showMute(m, key, label); saveDrones(); });
+    row.append(m, r, o); f.append(row); box.append(f);
+  }
 }
 function saveDrones() { try { localStorage.setItem(DRONE_KEY + inst, JSON.stringify(droneState)); } catch (e) {} send(); }
 droneSel.addEventListener('change', () => { droneState.sel = droneSel.value; saveDrones(); stat('drone', { instrument: inst, drone: droneState.sel }); });
-droneLevel.addEventListener('input', () => {
-  droneState.level = Number(droneLevel.value);
-  document.getElementById('droneLevelOut').textContent = droneState.level.toFixed(2);
-  saveDrones();
-});
 instSel.addEventListener('change', () => {
   if (rec) toggleRecord();   // a take keeps one instrument (and one CSV column count)
   inst = instSel.value;
@@ -2109,7 +2237,7 @@ function sendWall() {
 const WHISTLE_BITS = [7, 6, 5, 4, 3, 2, 1];   // whistle holes 1-7 = L1 L2 L3 R1 R2 R3 R4 (R4: low C instrument only)
 const WS = WarblStream;
 let midiOuts = [], ambient = null, msb114 = 0, lsbPressure = 0;
-let streamInfo = null, rawSeen = false, uiPending = false, keepalive = null;
+let streamInfo = null, rawSeen = false, uiPending = false, keepalive = null, rawTimer = null, warblOn = false, midiIns = [];
 // WARBL mouthpiece pressure -> model breath. A control-layer choice, not acoustics: the model keeps its
 // own pressures (and so its tuning and register breaks) while the player picks how hard to blow.
 // 0.75 means it takes a third more real pressure than the model's own to play a note: Norm's choice by ear
@@ -2214,6 +2342,7 @@ async function connectMidi() {
     const ins = [...access.inputs.values()];
     if (!ins.length) { chip.textContent = 'No MIDI device found'; chip.className = 'chip err'; stat('warbl-connect', { input: 'none' }); return; }
     ins.forEach((inp) => { inp.onmidimessage = onMidi; });
+    midiIns = ins; showWarbl(true);
     if (midiSysex) {
       const ask = () => warblOuts().forEach((o) => { try { o.send(streamConfig(true)); } catch (e) {} });
       ask(); warblOuts().forEach((o) => o.send(WS.requestInfo()));
@@ -2222,13 +2351,13 @@ async function connectMidi() {
     }
     chip.textContent = 'WARBL: waiting'; chip.className = 'chip';
     setTimeout(() => {
-      if (rawSeen) return;
+      if (rawSeen || !warblOn) return;   // got the stream, or disconnected meanwhile
       stopStream();
       warblOuts().forEach((o) => o.send([0xB6, 102, 126]));    // older firmware: Config Tool mode
       chip.textContent = 'WARBL: no sensor stream (on/off holes; firmware 4.8+ streams)'; chip.className = 'chip on';
       stat('warbl-connect', { input: 'on-off' });
     }, 600);
-    if (!ctx) start();
+    if (!ctx || ctx.state === 'suspended') start();
   } catch (e) { chip.textContent = 'MIDI blocked'; chip.className = 'chip err'; stat('warbl-connect', { input: 'blocked' }); }
 }
 // Stream health, shown on the MIDI chip once a second: samples/s, lost (sequence gaps),
@@ -2271,7 +2400,7 @@ function onStreamMessage(d, type) {
   if (!rawSeen) {
     rawSeen = true;
     const chip = document.getElementById('midiChip'); chip.textContent = 'WARBL: sensor stream'; chip.className = 'chip on';
-    setInterval(showRawStats, 1000);
+    clearInterval(rawTimer); rawTimer = setInterval(showRawStats, 1000);
     stat('warbl-connect', { input: 'sensor-stream' });
   }
   const bell = fresh && streamInfo ? WS.coverage(streamInfo, fresh.holes[0], 0) : null;   // firmware hole 0 = bell
@@ -2313,7 +2442,25 @@ function onMidi(ev) {
     setBreath(pa / 1500);
   }
 }
-document.getElementById('midiBtn').addEventListener('click', connectMidi);
+// Norm 2026-12-04: lit while connected, and then reads 'Disconnect WARBL'.
+function showWarbl(on) {
+  warblOn = on;
+  const b = document.getElementById('midiBtn');
+  b.textContent = on ? 'Disconnect WARBL' : 'Connect WARBL';
+  b.classList.toggle('on', on); b.classList.toggle('ghost', !on); b.setAttribute('aria-pressed', String(on));
+}
+function disconnectWarbl() {
+  stopStream();
+  warblOuts().forEach((o) => { try { o.send([0xB6, 106, 80]); o.send([0xB6, 102, 104]); } catch (e) {} });   // as on leaving the page
+  midiIns.forEach((inp) => { inp.onmidimessage = null; });
+  midiIns = [];
+  clearInterval(rawTimer); rawTimer = null;
+  rawSeen = false; rawInputId = null; streamInfo = null; rawStats.lastSeq = -1; rawStats.lastTs = -1;
+  breath = 0; send();                                           // no note left hanging from the last breath
+  const chip = document.getElementById('midiChip'); chip.textContent = 'WARBL not connected'; chip.className = 'chip'; chip.title = '';
+  showWarbl(false);
+}
+document.getElementById('midiBtn').addEventListener('click', () => (warblOn ? disconnectWarbl() : connectMidi()));
 addEventListener('pagehide', () => {
   midiAllOff();
   warblOuts().forEach((o) => { try { o.send([0xB6, 106, 80]); o.send([0xB6, 102, 104]); } catch (e) {} });
@@ -2343,6 +2490,11 @@ let lipSrc = 'tilt';
 // Lip = slider + tilt, clamped. The slider springs back to the middle when released.
 function setLip() {
   lip = Math.max(-1, Math.min(1, lipSlider + lipTilt));
+  // The tilt bar: centred, grows left for a bend down, right for tighter; grey when the WARBL's lip is off.
+  const m = document.getElementById('lipTiltMeter');
+  m.firstElementChild.style.left = (50 + Math.min(0, lipTilt) * 50) + '%';
+  m.firstElementChild.style.width = (Math.abs(lipTilt) * 50) + '%';
+  m.classList.toggle('idle', lipSrc === 'off'); m.setAttribute('aria-valuenow', lipTilt.toFixed(2));
   document.getElementById('lipOut').textContent = (lip >= 0 ? '+' : '') + lip.toFixed(2);
   send();
 }
@@ -2383,7 +2535,7 @@ function onMotion(msg, bell) {
   if (!motionZero) motionZero = a;          // bars run whenever the stream does; CCs only while MIDI out is on
   // Duduk lip from tilt (Y = elevation): LIP_SPAN degrees gives a full bend. Sign: elevation up is positive,
   // so tilting the end down bends down (unless inverted).
-  if (isReed() && lipSrc !== 'off') {
+  if (VW_INSTRUMENTS[inst].lip && lipSrc !== 'off') {
     const t = wrap180(a.y - motionZero.y) / LIP_SPAN;
     lipTilt = Math.max(-1, Math.min(1, lipSrc === 'tilt-inv' ? -t : t));
     setLip();
@@ -2419,7 +2571,9 @@ for (const sel of document.querySelectorAll('.motion select')) {
     motionCc[k] = sel.value; motionLast[k] = -1; savePrefs();
   });
 }
-document.getElementById('motionCenterBtn').addEventListener('click', () => { motionZero = null; motionLast = { x: -1, y: -1, r: -1, b: -1 }; });
+const centerMotion = () => { motionZero = null; motionLast = { x: -1, y: -1, r: -1, b: -1 }; lipTilt = 0; setLip(); };
+document.getElementById('motionCenterBtn').addEventListener('click', centerMotion);
+document.getElementById('lipCenterBtn').addEventListener('click', centerMotion);   // Norm 2026-12-04
 const bellInvertEl = document.getElementById('bellInvert');
 bellInvertEl.checked = bellInvert;
 bellInvertEl.addEventListener('change', () => { bellInvert = bellInvertEl.checked; motionLast.b = -1; savePrefs(); });
@@ -3149,6 +3303,7 @@ class VwDuduk {
     // Fork lip rows as [open flags per hole, row], matched without allocating (setLip runs every block)
     this.forks = Object.entries(p.lipFork || {}).map(([k, row]) => [Array.from(k, (c) => c === 'o'), row]);
     this.sampleRate = sampleRate; this.dam = null; this.damAmp = 0; this.damB = 0; this.damOn = false; this.dry = 0;
+    this.damHold = 0; this.damHoldN = Math.round(VW_DAM_HOLD_S * sampleRate);
   }
   forkRow() {
     const o = this.m.open;
@@ -3163,7 +3318,10 @@ class VwDuduk {
   setBreath(b) {
     this.modelBreath = vwDudukBreath(b); this.m.setBreath(this.modelBreath);
     if (this.dam) {   // the dam player: steady breath at the steadiest pitch, ramped in/out over ~70 ms of blocks
-      const t = this.damOn ? VW_DAM_BREATH : 0, d = t - this.damB;
+      // Norm 2026-12-04, as the cornemuse drones: no dam until the melody sounds, and it plays on until the
+      // melody has been quiet for VW_DAM_HOLD_S (counted in process()), then dies away.
+      if (this.modelBreath >= VW_DAM_START) this.damHold = this.damHoldN;
+      const t = this.damOn && this.damHold > 0 ? VW_DAM_BREATH : 0, d = t - this.damB;
       this.damB += Math.abs(d) <= 0.02 ? d : Math.sign(d) * 0.02;
       this.dam.m.setBreath(this.damB);
       if (!this.damOn && this.damB === 0) this.dam = null;
@@ -3214,11 +3372,15 @@ class VwDuduk {
   process() {
     const y = this.m.process();
     this.dry = y;                                      // the melody duduk alone, for the pitch tracker
-    return this.dam ? y + this.damAmp * this.dam.m.process() : y;
+    if (!this.dam) return y;
+    if (this.damHold > 0 && this.modelBreath < VW_DAM_START) this.damHold--;
+    return y + this.damAmp * this.dam.m.process();
   }
 }
 // The dam's breath: mid-way in the steadiest band (0.44-0.60 of the closing pressure).
 const VW_DAM_BREATH = 0.52;
+// The melody sounds from about a third of the closing pressure; the dam holds 1 s after it stops (as the drones).
+const VW_DAM_START = 0.31, VW_DAM_HOLD_S = 1.0;
 // Chart pattern -> the model's ten hole openings: thumb x covered / h back hole open / o both open; L1..R4
 // 1 = closed; the lower back hole (bell) closed.
 function vwDudukPatternOpen(pat) {
@@ -3237,13 +3399,13 @@ const VW_DAM_NOTES = [['off', 'Off']].concat(VW_DUDUK_X.chart
 // MIDI out centred on C4.
 if (typeof VW_INSTRUMENTS !== 'undefined') {
   VW_INSTRUMENTS.duduk = {
-    name: 'Duduk (A)', holes: 7, reed: true, midiNote: 60, drones: VW_DAM_NOTES, droneDefault: 'x1111100',
+    name: 'Duduk (A)', holes: 7, reed: true, lip: true, midiNote: 60, drones: VW_DAM_NOTES, droneDefault: 'x1111100',
     make: (sampleRate) => ({ w: new VwDuduk(sampleRate), rawGain: 1100 / VW_DUDUK_A.rawPeak }),
     tracker: { fmin: 140, fmax: 1000, window: 0.008 },
   };
   // 7 front fingers + thumb, no bell: chart drives the note keys and names; the bell sensor isn't played.
   VW_INSTRUMENTS.dudukX = {
-    name: 'Duduk (A), extended', holes: 7, reed: true, bell: false, midiNote: 60, chart: VW_DUDUK_X.chart,
+    name: 'Duduk (A), extended', holes: 7, reed: true, lip: true, bell: false, midiNote: 60, chart: VW_DUDUK_X.chart,
     drones: VW_DAM_NOTES, droneDefault: 'x1111100',
     make: (sampleRate) => ({ w: new VwDuduk(sampleRate, VW_DUDUK_X), rawGain: 1100 / VW_DUDUK_X.rawPeak }),
     tracker: { fmin: 140, fmax: 1000, window: 0.008 },
@@ -3546,20 +3708,23 @@ class VwCornemuse {
     this.bagPa = this.modelBreath * this.m.closingPressure();
   }
   setWallLoss() {}
-  // Drones: { on, level, note } (the page's Drones box); note 'bourdon' = grand bourdon, 'both' = grand +
-  // petit bourdon. The petit sits VW_PETIT_DB under the grand (fundamentals), as in a Blanc cornemuse recording.
+  // Drones: { on, level, petitLevel } (the page's Drones box: one slider per drone, 0 = that drone off). At equal
+  // settings the petit sits VW_PETIT_DB under the grand (fundamentals), as in a Blanc cornemuse recording.
+  // Older form { on, level, note }: note 'bourdon' = grand only, 'both' = both at the same setting.
   // Norm 2026-12-03: the drones sound steadily while the chanter sounds and for VW_DRONE_HOLD_S after it stops
   // (a breath), then fade. Their bag pressure is held in VW_DRONE_BAG (the drone reeds choke and burble above
   // ~0.85, and some flutter near 0.30, where the overblowing pipes' squeeze and the onset take the chanter).
   setDrone(cfg) {
+    const pl = !cfg ? 0 : cfg.petitLevel !== undefined ? cfg.petitLevel : cfg.note === 'both' ? cfg.level : 0;
     const on = !!(cfg && cfg.on && this.d.drone && cfg.level > 0);
-    const petit = on && cfg.note === 'both' && !!this.d.petit;
+    const petit = !!(cfg && cfg.on && this.d.petit && pl > 0);
     if (on && !this.drone) { this.drone = new VwDrone(this.sampleRate, this.d.drone); this.drone.setBag(this.dBag); }
     if (!on) this.drone = null;
     if (petit && !this.petit) { this.petit = new VwDrone(this.sampleRate, this.d.petit); this.petit.setBag(this.dBag); }
     if (!petit) this.petit = null;
-    this.droneAmp = on ? vwDroneGain(cfg.level, this.d.rawPeak, this.d.drone.rawPeak) : 0;
-    this.petitAmp = petit ? this.droneAmp * Math.pow(10, VW_PETIT_DB / 20) * this.d.drone.h1 / this.d.petit.h1 : 0;
+    const trim = this.d.droneTrim || 1;
+    this.droneAmp = on ? trim * vwDroneGain(cfg.level, this.d.rawPeak, this.d.drone.rawPeak) : 0;
+    this.petitAmp = petit ? trim * vwDroneGain(pl, this.d.rawPeak, this.d.drone.rawPeak) * Math.pow(10, VW_PETIT_DB / 20) * this.d.drone.h1 / this.d.petit.h1 : 0;
   }
   process() {
     const y = this.m.process();
@@ -3610,6 +3775,7 @@ class VwDrone {
 // Level slider (0..1) -> drone gain against the chanter. 0.5 = the drone-to-chanter balance of a Blanc
 // cornemuse recording (grand bourdon about 15-19 dB under the chanter, rms; VW_DRONE_REF = the old
 // "drone peak = chanter peak" amplitude that matched it, x0.21^2); every 0.25 is about 6 dB, 1 is +12 dB.
+// The slider reaches 1.5 (+19 dB, about +7 dB over 1; Norm 2026-12-04: louder drones blend better, 'perhaps 1.5').
 const VW_DRONE_REF = 0.21 * 0.21;
 const VW_PETIT_DB = -8;
 // Drone bag (chanter closing-pressure units): [chanter sounds from, held between lo, hi]; hold after the chanter
@@ -3620,6 +3786,10 @@ function vwDroneGain(level, chanterPeak, dronePeak) {
 }
 
 // The pipes on the page: the overblowing ones, each in just intonation against the drones and equal tempered.
+// droneTrimDb (2026-12-04, Norm: default to the Blanc balance): the staple pipes' chanters came out louder against
+// the drones than the pipes the slider was calibrated on, so 0.5 had drifted to 16-26 dB under the chanter. The trim
+// puts the grand bourdon at 0.5 back at -17 dB (rms, the middle of the recording's 15-19), averaged over each pipe's
+// first-register notes at bag 0.47 (tests/test_cornemuse_js.py::test_drone_default_is_the_blanc_balance).
 if (typeof VW_INSTRUMENTS !== 'undefined') {
   const pipes = [
     // Norm 2026-12-03: only the overblowing pipes stay on the page (the one-register cornemuse_c / cornemuse_g data
@@ -3628,23 +3798,25 @@ if (typeof VW_INSTRUMENTS !== 'undefined') {
     // below the throat x0.95, 2 mm thumb hole); it replaced cornemuse_c_octave under the same page keys, so a saved choice holds.
     // thumb: the hole follows the sensor (a slight lift = a pinch, for D5); a 'h' key sets it 40 % open (D5 needs that much)
     ['cornemuseCOctave', 'Grande cornemuse bourbonnaise, 23 pouces (C)', 60, typeof VW_CORNEMUSE_C_STAPLE !== 'undefined' ? VW_CORNEMUSE_C_STAPLE : null, { fmin: 200, fmax: 1200, window: 0.008 },
-      { breathMap: VW_CORNEMUSE_OCT_BREATH, breathFn: vwCornemuseOctBreath, thumbLinear: true, thumbHalf: 0.6 }],
+      { breathMap: VW_CORNEMUSE_OCT_BREATH, breathFn: vwCornemuseOctBreath, thumbLinear: true, thumbHalf: 0.6, droneTrimDb: 3.0 }],
     ['cornemuseCOctaveEqual', 'Grande cornemuse bourbonnaise, 23 pouces (C), equal tempered', 60, typeof VW_CORNEMUSE_C_STAPLE_EQUAL !== 'undefined' ? VW_CORNEMUSE_C_STAPLE_EQUAL : null, { fmin: 200, fmax: 1200, window: 0.008 },
-      { breathMap: VW_CORNEMUSE_OCT_BREATH, breathFn: vwCornemuseOctBreath, thumbLinear: true, thumbHalf: 0.6 }],
+      { breathMap: VW_CORNEMUSE_OCT_BREATH, breathFn: vwCornemuseOctBreath, thumbLinear: true, thumbHalf: 0.6, droneTrimDb: -0.9 }],
     // The 16 pouces with a cone-shaped reed staple (cornemuse_g_staple): A5, B5 (thumb pinched) and C6 overblown.
     ['cornemuseGStaple', 'Cornemuse bourbonnaise, 16 pouces (G)', 67, typeof VW_CORNEMUSE_G_STAPLE !== 'undefined' ? VW_CORNEMUSE_G_STAPLE : null, { fmin: 300, fmax: 1800, window: 0.006 },
-      { breathMap: VW_CORNEMUSE_G_OCT_BREATH, breathFn: vwCornemuseOctBreath, thumbLinear: true, thumbHalf: 0.8 }],
+      { breathMap: VW_CORNEMUSE_G_OCT_BREATH, breathFn: vwCornemuseOctBreath, thumbLinear: true, thumbHalf: 0.8, droneTrimDb: 8.7 }],
     ['cornemuseGStapleEqual', 'Cornemuse bourbonnaise, 16 pouces (G), equal tempered', 67, typeof VW_CORNEMUSE_G_STAPLE_EQUAL !== 'undefined' ? VW_CORNEMUSE_G_STAPLE_EQUAL : null, { fmin: 300, fmax: 1800, window: 0.006 },
-      { breathMap: VW_CORNEMUSE_G_OCT_BREATH, breathFn: vwCornemuseOctBreath, thumbLinear: true, thumbHalf: 0.8 }],
+      { breathMap: VW_CORNEMUSE_G_OCT_BREATH, breathFn: vwCornemuseOctBreath, thumbLinear: true, thumbHalf: 0.8, droneTrimDb: 5.7 }],
   ];
   for (const [key, name, midiNote, d, tracker, opt = {}] of pipes) {
     if (!d) continue;
     const droneData = midiNote === 67 ? VW_DRONE_G : VW_DRONE_C, petitData = midiNote === 67 ? VW_DRONE_GP : VW_DRONE_CP;
-    const dd = Object.assign({}, d, { drone: droneData, petit: petitData }, opt.breathFn ? { breathFn: opt.breathFn } : {});
+    const dd = Object.assign({}, d, { drone: droneData, petit: petitData, droneTrim: Math.pow(10, (opt.droneTrimDb || 0) / 20) }, opt.breathFn ? { breathFn: opt.breathFn } : {});
     VW_INSTRUMENTS[key] = {
       name, holes: 7, reed: true, bell: false, midiNote, chart: d.chart, breathMap: opt.breathMap || VW_CORNEMUSE_BREATH,
       thumbLinear: !!opt.thumbLinear, thumbHalf: opt.thumbHalf,
-      drones: [['off', 'Off'], ['bourdon', 'Grand bourdon (' + droneData.note + ')'], ['both', 'Grand + petit bourdon (' + droneData.note + ' + ' + petitData.note + ')']], droneDefault: 'both', droneLevel: 0.5,
+      // One slider per drone (Norm 2026-12-04), each 0..1.5; 0 = that drone off.
+      droneParts: [['level', 'Grand bourdon (' + droneData.note + ')'], ['petitLevel', 'Petit bourdon (' + petitData.note + ')']],
+      droneLevel: 0.5, droneMax: 1.5,
       make: (sampleRate) => ({ w: new VwCornemuse(sampleRate, dd), rawGain: 1100 / d.rawPeak }), tracker,
     };
   }

@@ -193,19 +193,83 @@ for (const [d, kh] of [[VW_DRONE_C, 16.5e3], [VW_DRONE_G, 11.0e3], [VW_DRONE_CP,
 
 
 def test_duduk_dam_plays_its_note():
-    """The dam (a second duduk on one fingering) sounds A3 on the tonic fingering, on both duduks."""
+    """The dam (a second duduk on one fingering) sounds A3 on the tonic fingering, on both duduks. Norm 2026-12-04,
+    as the cornemuse drones: silent until the melody sounds, then held until the melody has been quiet for 1 s."""
     from analysis.pitch import pitch_track
+    sr = 96000
     for geo in ("VW_DUDUK_A", "VW_DUDUK_X"):
         body = f"""
-const sr = 96000, w = new VwDuduk(sr, {geo}), y = [];
+const sr = {sr}, w = new VwDuduk(sr, {geo}), y = [];
 w.setDrone({{ on: true, level: 1, note: 'x1111100' }});
-for (let i = 0; i < 1.5 * sr; i++) {{
-  if (i % 128 === 0) w.setBreath(0);          // the melody player silent: only the dam sounds
-  const v = w.process();
-  if (i >= sr) y.push(v.toPrecision(6));
+for (let i = 0; i < 2.6 * sr; i++) {{
+  if (i % 128 === 0) w.setBreath(i >= 0.4 * sr && i < 0.8 * sr ? 0.6 : 0);   // the melody: 0.4 s of breath at 0.4 s
+  y.push(w.process().toPrecision(6));
 }}
 out(y.join('\\n'));
 """
         x = np.array([float(v) for v in run_js(body).split()])
-        f = float(np.nanmedian(pitch_track(x, 96000, fmin=100, fmax=600, frame_s=0.06).freqs))
+        seg = lambda a, b: x[int(a * sr):int(b * sr)]
+        rms = lambda v: float(np.sqrt(np.mean(v * v)))
+        assert rms(seg(0, 0.38)) < 1e-6, (geo, "dam sounded before the melody", rms(seg(0, 0.38)))
+        held = seg(1.1, 1.75)                     # melody stopped at 0.8 s: the dam alone, still held
+        assert rms(held) > 0.01, (geo, "dam not held after the melody stopped", rms(held))
+        f = float(np.nanmedian(pitch_track(held, sr, fmin=100, fmax=600, frame_s=0.06).freqs))
         assert abs(1200 * np.log2(f / 220.0)) < 40, (geo, f)
+        assert rms(seg(2.2, 2.6)) < 0.02 * rms(held), (geo, "dam still sounding 1.4 s after the melody", rms(seg(2.2, 2.6)))
+
+
+def test_drone_slider_reaches_1_5_on_cornemuses_only():
+    """Norm 2026-12-04: louder drones. Cornemuse sliders go to 1.5 (+7 dB over 1); the duduk dam stays at 1."""
+    out = json.loads(run_js("""
+const r = {};
+for (const [k, v] of Object.entries(VW_INSTRUMENTS)) if (v.drones || v.droneParts) r[k] = v.droneMax || 1;
+out(JSON.stringify([r, vwDroneGain(1.5, 1, 1) / vwDroneGain(1, 1, 1)]));
+"""))
+    maxes, ratio = out
+    assert maxes and all(m == (1.5 if k.startswith("cornemuse") else 1) for k, m in maxes.items()), maxes
+    assert 20 * np.log10(ratio) == pytest.approx(7.04, abs=0.01)
+
+
+def test_each_drone_has_its_own_level():
+    """Norm 2026-12-04: a slider per drone. Equal settings keep the old 'both' balance (petit VW_PETIT_DB under
+    the grand); either drone at 0 is off; the old { note } form still works."""
+    out = json.loads(run_js("""
+const d = Object.assign({}, VW_CORNEMUSE_C_STAPLE, { drone: VW_DRONE_C, petit: VW_DRONE_CP });
+const w = new VwCornemuse(96000, d), st = (c) => { w.setDrone(c); return [!!w.drone, !!w.petit, w.droneAmp, w.petitAmp]; };
+out(JSON.stringify({
+  both: st({ on: true, level: 0.7, petitLevel: 0.7 }), old: st({ on: true, level: 0.7, note: 'both' }),
+  grand: st({ on: true, level: 0.7, petitLevel: 0 }), petit: st({ on: true, level: 0, petitLevel: 0.7 }),
+  oldGrand: st({ on: true, level: 0.7, note: 'bourdon' }), louder: st({ on: true, level: 0.7, petitLevel: 1.4 }), off: st(null) }));
+"""))
+    assert out["both"] == pytest.approx(out["old"])
+    assert out["grand"][:2] == [True, False] and out["oldGrand"][:2] == [True, False]
+    assert out["petit"][:2] == [False, True] and out["petit"][3] == pytest.approx(out["both"][3])
+    assert out["louder"][3] == pytest.approx(4 * out["both"][3])   # square law: twice the setting, +12 dB
+    assert out["off"][:2] == [False, False]
+
+
+def test_drone_default_is_the_blanc_balance():
+    """Norm 2026-12-04: the default (0.5) is the Blanc recording's balance: grand bourdon 15-19 dB under the chanter
+    (rms; docs/results/2026-12-02-drones-bright.md). Each page pipe, averaged over its first-register notes at bag
+    0.47, must sit within 1 dB of -17 (the per-pipe droneTrimDb in web/chanter-model.js puts it there)."""
+    out = json.loads(run_js("""
+function slots(pat) { const o = new Array(10).fill(0); o[1] = pat[0] === 'x' ? 0 : 1; for (let i = 0; i < 7; i++) o[2 + i] = pat[1 + i] === '1' ? 0 : 1; return o; }
+const r = {};
+for (const [k, I] of Object.entries(VW_INSTRUMENTS)) {
+  if (!I.droneParts) continue;
+  let pc = 0, pd = 0;
+  for (const [n, pat] of I.chart.slice(0, I.chart.length - 3)) {   // the last three are overblown
+    const w = I.make(96000).w, s = slots(pat);
+    for (let i = 0; i < 10; i++) w.setOpenness(i, s[i], true);
+    w.setDrone({ on: true, level: I.droneLevel, petitLevel: 0 });
+    const pb = I.breathMap.page(0.47);
+    for (let i = 0; i < 96000; i++) { if (i % 32 === 0) w.setBreath(Math.min(pb, pb * i / 4800)); const x = w.process(); if (i >= 48000) { pc += w.dry * w.dry; pd += (x - w.dry) ** 2; } }
+  }
+  r[k] = [I.droneLevel, 10 * Math.log10(pd / pc)];
+}
+out(JSON.stringify(r));
+"""))
+    assert len(out) == 4, out
+    for k, (default, db) in out.items():
+        assert default == 0.5, k
+        assert abs(db + 17) < 1, f"{k}: grand bourdon {db:+.1f} dB vs chanter at the default"
