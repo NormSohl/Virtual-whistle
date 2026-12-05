@@ -50,9 +50,10 @@ await cmd('Page.enable');
 await cmd('Page.navigate', { url });
 for (let i = 0; i < 100; i++) { if (await ev("document.readyState === 'complete' && typeof start === 'function'")) break; await sleep(100); }
 const engine = await ev(`(async () => {
+  const before = [document.getElementById('startBtn').textContent, document.getElementById('startBtn').classList.contains('on')];
   await start();
   window.__an = ctx.createAnalyser(); __an.fftSize = 4096; roomBus.connect(__an);
-  return { state: ctx.state, engine: document.getElementById('engineOut').textContent };
+  return { state: ctx.state, engine: document.getElementById('engineOut').textContent, before };
 })()`);
 const results = [];
 for (const k of insts) {
@@ -90,5 +91,15 @@ const drones = await ev(`(async () => {
   return { sliders: sliders.map((s) => s.max), mutesFirst: mutes.map((m) => m === m.parentElement.firstElementChild), before, petitOff, grandMuted, allMuted, label, after: droneCfg(), order, btns,
     lipShown: getComputedStyle(document.querySelector('.lip-only')).display !== 'none' };
 })()`);
-console.log(JSON.stringify({ engine, results, errors, drones }));
+// Buttons (Norm 2026-12-04): sound lit only while on and then 'Sound off'; WARBL lit while connected, 'Disconnect WARBL'.
+const buttons = await ev(`(async () => {
+  const st = (id) => { const b = document.getElementById(id); return [b.textContent, b.classList.contains('on')]; };
+  const r = { soundOn: st('startBtn'), chipOn: document.getElementById('audioChip').textContent };
+  await toggleSound(); r.soundOff = st('startBtn'); r.ctxOff = ctx.state; r.chipOff = document.getElementById('audioChip').textContent;
+  await toggleSound(); r.soundAgain = st('startBtn'); r.ctxAgain = ctx.state;
+  r.warblOff = st('midiBtn'); showWarbl(true); r.warblOn = st('midiBtn');
+  disconnectWarbl(); r.warblAfter = st('midiBtn'); r.chipAfter = document.getElementById('midiChip').textContent;
+  return r;
+})()`);
+console.log(JSON.stringify({ engine, results, errors, drones, buttons }));
 done(0);

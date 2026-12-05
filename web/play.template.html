@@ -190,8 +190,8 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
     <div class="setup-grid">
       <label class="field inst">Instrument<select id="instSel"></select></label>
       <div class="row setup-btns">
-        <button class="btn ghost" id="midiBtn" type="button">Connect WARBL</button>
-        <button class="btn" id="startBtn" type="button">Start sound</button>
+        <button class="btn ghost" id="midiBtn" type="button" aria-pressed="false">Connect WARBL</button>
+        <button class="btn ghost" id="startBtn" type="button" aria-pressed="false">Start sound</button>
         <button class="btn ghost" id="recBtn" type="button">Record</button>
       </div>
       <div class="drone-only drones" id="droneBox">
@@ -527,7 +527,7 @@ function padAt(e) {
 }
 pad.addEventListener('pointerdown', (e) => {
   e.preventDefault();
-  if (!ctx) start();
+  if (!ctx || ctx.state === 'suspended') start();
   padPointer = e.pointerId; pad.setPointerCapture(e.pointerId); pad.classList.add('blowing'); padAt(e);
 });
 pad.addEventListener('pointermove', (e) => { if (e.pointerId === padPointer) padAt(e); });
@@ -535,7 +535,7 @@ const endPad = (e) => { if (e.pointerId === padPointer) { padPointer = null; pad
 pad.addEventListener('pointerup', endPad);
 pad.addEventListener('pointercancel', endPad);
 pad.addEventListener('keydown', (e) => {
-  if (e.key === 'ArrowUp') { if (!ctx) start(); pad.classList.add('blowing'); setBreath(breath + 0.05); e.preventDefault(); }
+  if (e.key === 'ArrowUp') { if (!ctx || ctx.state === 'suspended') start(); pad.classList.add('blowing'); setBreath(breath + 0.05); e.preventDefault(); }
   if (e.key === 'ArrowDown') { setBreath(breath - 0.05); if (breath === 0) pad.classList.remove('blowing'); e.preventDefault(); }
 });
 
@@ -645,8 +645,19 @@ function showLatency() {
   if (!showLatency.timer) showLatency.timer = setInterval(tick, 2000);
 }
 
+// Norm 2026-12-04: the sound button is lit only while sound is on, and then reads 'Sound off' (it pauses the audio).
+function showSound() {
+  const on = !!ctx && ctx.state === 'running', b = document.getElementById('startBtn'), chip = document.getElementById('audioChip');
+  b.textContent = on ? 'Sound off' : 'Start sound';
+  b.classList.toggle('on', on); b.classList.toggle('ghost', !on); b.setAttribute('aria-pressed', String(on));
+  chip.textContent = !on ? 'Audio off' : muted ? 'Audio muted' : 'Audio on'; chip.className = on ? 'chip on' : 'chip';
+}
+async function toggleSound() {
+  if (ctx && ctx.state === 'running') { breath = 0; send(); midiAllOff(); await ctx.suspend(); showSound(); return; }
+  await start();
+}
 async function start() {
-  if (ctx) { if (ctx.state === 'suspended') await ctx.resume(); return; }
+  if (ctx) { if (ctx.state === 'suspended') await ctx.resume(); showSound(); return; }
   const chip = document.getElementById('audioChip');
   // iPhone/iPad: web audio is silenced by the silent switch unless the page asks to play like a music app
   // (Safari 17+; elsewhere navigator.audioSession doesn't exist and this does nothing).
@@ -706,12 +717,12 @@ async function start() {
   }
   sendWall();
   if (node) { node.port.postMessage({ mute: muted }); node.port.postMessage({ track: midiOn }); }
-  chip.textContent = muted ? 'Audio muted' : 'Audio on'; chip.className = 'chip on';
-  document.getElementById('startBtn').textContent = 'Sound on';
+  ctx.onstatechange = showSound;
+  showSound();
   send();
   stat('sound-start', { engine: node ? 'worklet' : 'script-processor', rate: ctx.sampleRate });
 }
-document.getElementById('startBtn').addEventListener('click', start);
+document.getElementById('startBtn').addEventListener('click', toggleSound);
 
 // ---------------------------------------------------------------- Recording
 // Record saves two files to Downloads: the model's audio (32-bit float WAV, mono) and the
@@ -903,7 +914,7 @@ function sendWall() {
 const WHISTLE_BITS = [7, 6, 5, 4, 3, 2, 1];   // whistle holes 1-7 = L1 L2 L3 R1 R2 R3 R4 (R4: low C instrument only)
 const WS = WarblStream;
 let midiOuts = [], ambient = null, msb114 = 0, lsbPressure = 0;
-let streamInfo = null, rawSeen = false, uiPending = false, keepalive = null;
+let streamInfo = null, rawSeen = false, uiPending = false, keepalive = null, rawTimer = null, warblOn = false, midiIns = [];
 // WARBL mouthpiece pressure -> model breath. A control-layer choice, not acoustics: the model keeps its
 // own pressures (and so its tuning and register breaks) while the player picks how hard to blow.
 // 0.75 means it takes a third more real pressure than the model's own to play a note: Norm's choice by ear
@@ -1008,6 +1019,7 @@ async function connectMidi() {
     const ins = [...access.inputs.values()];
     if (!ins.length) { chip.textContent = 'No MIDI device found'; chip.className = 'chip err'; stat('warbl-connect', { input: 'none' }); return; }
     ins.forEach((inp) => { inp.onmidimessage = onMidi; });
+    midiIns = ins; showWarbl(true);
     if (midiSysex) {
       const ask = () => warblOuts().forEach((o) => { try { o.send(streamConfig(true)); } catch (e) {} });
       ask(); warblOuts().forEach((o) => o.send(WS.requestInfo()));
@@ -1016,13 +1028,13 @@ async function connectMidi() {
     }
     chip.textContent = 'WARBL: waiting'; chip.className = 'chip';
     setTimeout(() => {
-      if (rawSeen) return;
+      if (rawSeen || !warblOn) return;   // got the stream, or disconnected meanwhile
       stopStream();
       warblOuts().forEach((o) => o.send([0xB6, 102, 126]));    // older firmware: Config Tool mode
       chip.textContent = 'WARBL: no sensor stream (on/off holes; firmware 4.8+ streams)'; chip.className = 'chip on';
       stat('warbl-connect', { input: 'on-off' });
     }, 600);
-    if (!ctx) start();
+    if (!ctx || ctx.state === 'suspended') start();
   } catch (e) { chip.textContent = 'MIDI blocked'; chip.className = 'chip err'; stat('warbl-connect', { input: 'blocked' }); }
 }
 // Stream health, shown on the MIDI chip once a second: samples/s, lost (sequence gaps),
@@ -1065,7 +1077,7 @@ function onStreamMessage(d, type) {
   if (!rawSeen) {
     rawSeen = true;
     const chip = document.getElementById('midiChip'); chip.textContent = 'WARBL: sensor stream'; chip.className = 'chip on';
-    setInterval(showRawStats, 1000);
+    clearInterval(rawTimer); rawTimer = setInterval(showRawStats, 1000);
     stat('warbl-connect', { input: 'sensor-stream' });
   }
   const bell = fresh && streamInfo ? WS.coverage(streamInfo, fresh.holes[0], 0) : null;   // firmware hole 0 = bell
@@ -1107,7 +1119,25 @@ function onMidi(ev) {
     setBreath(pa / 1500);
   }
 }
-document.getElementById('midiBtn').addEventListener('click', connectMidi);
+// Norm 2026-12-04: lit while connected, and then reads 'Disconnect WARBL'.
+function showWarbl(on) {
+  warblOn = on;
+  const b = document.getElementById('midiBtn');
+  b.textContent = on ? 'Disconnect WARBL' : 'Connect WARBL';
+  b.classList.toggle('on', on); b.classList.toggle('ghost', !on); b.setAttribute('aria-pressed', String(on));
+}
+function disconnectWarbl() {
+  stopStream();
+  warblOuts().forEach((o) => { try { o.send([0xB6, 106, 80]); o.send([0xB6, 102, 104]); } catch (e) {} });   // as on leaving the page
+  midiIns.forEach((inp) => { inp.onmidimessage = null; });
+  midiIns = [];
+  clearInterval(rawTimer); rawTimer = null;
+  rawSeen = false; rawInputId = null; streamInfo = null; rawStats.lastSeq = -1; rawStats.lastTs = -1;
+  breath = 0; send();                                           // no note left hanging from the last breath
+  const chip = document.getElementById('midiChip'); chip.textContent = 'WARBL not connected'; chip.className = 'chip'; chip.title = '';
+  showWarbl(false);
+}
+document.getElementById('midiBtn').addEventListener('click', () => (warblOn ? disconnectWarbl() : connectMidi()));
 addEventListener('pagehide', () => {
   midiAllOff();
   warblOuts().forEach((o) => { try { o.send([0xB6, 106, 80]); o.send([0xB6, 102, 104]); } catch (e) {} });

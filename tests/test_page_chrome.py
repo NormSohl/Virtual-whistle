@@ -76,3 +76,10 @@ def test_every_instrument_sounds_through_switches(page_url):
     assert d["order"][0] == "field inst" and d["order"][1].startswith("row setup-btns") and d["order"][2] == "droneBox", d["order"]
     assert d["btns"][:2] == ["midiBtn", "startBtn"], d["btns"]
     assert not d["lipShown"], "the cornemuse has no lip: the Lip control must be hidden"
+    b = rep["buttons"]   # sound: unlit 'Start sound' until on, then lit 'Sound off'; WARBL: lit 'Disconnect WARBL'
+    assert rep["engine"]["before"] == ["Start sound", False], rep["engine"]
+    assert b["soundOn"] == ["Sound off", True] and b["chipOn"] == "Audio on", b
+    assert b["soundOff"] == ["Start sound", False] and b["ctxOff"] == "suspended" and b["chipOff"] == "Audio off", b
+    assert b["soundAgain"] == ["Sound off", True] and b["ctxAgain"] == "running", b
+    assert b["warblOff"] == ["Connect WARBL", False] and b["warblOn"] == ["Disconnect WARBL", True], b
+    assert b["warblAfter"] == ["Connect WARBL", False] and b["chipAfter"] == "WARBL not connected", b
