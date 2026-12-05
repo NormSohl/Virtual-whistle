@@ -66,3 +66,9 @@ def test_every_instrument_sounds_through_switches(page_url):
         assert r["nonfinite"] == 0, f"{where}: {r['nonfinite']} NaN samples"
         assert r["rms"] > 0.02, f"{where}: silent (rms {r['rms']:.4f})"
         prev = r["inst"]
+    d = rep["drones"]   # cornemuse drones box: two sliders to 1.5, each drone its own level, mute sends none
+    assert d["sliders"] == ["1.5", "1.5"], d
+    assert d["before"]["level"] > 0 and d["before"]["petitLevel"] > 0, d
+    assert d["petitOff"]["petitLevel"] == 0 and d["petitOff"]["level"] > 0, d
+    assert d["muted"] is None and d["label"] == "Drones muted", d
+    assert not d["lipShown"], "the cornemuse has no lip: the Lip control must be hidden"

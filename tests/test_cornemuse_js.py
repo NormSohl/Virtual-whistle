@@ -215,9 +215,27 @@ def test_drone_slider_reaches_1_5_on_cornemuses_only():
     """Norm 2026-12-04: louder drones. Cornemuse sliders go to 1.5 (+7 dB over 1); the duduk dam stays at 1."""
     out = json.loads(run_js("""
 const r = {};
-for (const [k, v] of Object.entries(VW_INSTRUMENTS)) if (v.drones) r[k] = v.droneMax || 1;
+for (const [k, v] of Object.entries(VW_INSTRUMENTS)) if (v.drones || v.droneParts) r[k] = v.droneMax || 1;
 out(JSON.stringify([r, vwDroneGain(1.5, 1, 1) / vwDroneGain(1, 1, 1)]));
 """))
     maxes, ratio = out
     assert maxes and all(m == (1.5 if k.startswith("cornemuse") else 1) for k, m in maxes.items()), maxes
     assert 20 * np.log10(ratio) == pytest.approx(7.04, abs=0.01)
+
+
+def test_each_drone_has_its_own_level():
+    """Norm 2026-12-04: a slider per drone. Equal settings keep the old 'both' balance (petit VW_PETIT_DB under
+    the grand); either drone at 0 is off; the old { note } form still works."""
+    out = json.loads(run_js("""
+const d = Object.assign({}, VW_CORNEMUSE_C_STAPLE, { drone: VW_DRONE_C, petit: VW_DRONE_CP });
+const w = new VwCornemuse(96000, d), st = (c) => { w.setDrone(c); return [!!w.drone, !!w.petit, w.droneAmp, w.petitAmp]; };
+out(JSON.stringify({
+  both: st({ on: true, level: 0.7, petitLevel: 0.7 }), old: st({ on: true, level: 0.7, note: 'both' }),
+  grand: st({ on: true, level: 0.7, petitLevel: 0 }), petit: st({ on: true, level: 0, petitLevel: 0.7 }),
+  oldGrand: st({ on: true, level: 0.7, note: 'bourdon' }), louder: st({ on: true, level: 0.7, petitLevel: 1.4 }), off: st(null) }));
+"""))
+    assert out["both"] == pytest.approx(out["old"])
+    assert out["grand"][:2] == [True, False] and out["oldGrand"][:2] == [True, False]
+    assert out["petit"][:2] == [False, True] and out["petit"][3] == pytest.approx(out["both"][3])
+    assert out["louder"][3] == pytest.approx(4 * out["both"][3])   # square law: twice the setting, +12 dB
+    assert out["off"][:2] == [False, False]

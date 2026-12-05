@@ -303,13 +303,13 @@ const VW_DAM_NOTES = [['off', 'Off']].concat(VW_DUDUK_X.chart
 // MIDI out centred on C4.
 if (typeof VW_INSTRUMENTS !== 'undefined') {
   VW_INSTRUMENTS.duduk = {
-    name: 'Duduk (A)', holes: 7, reed: true, midiNote: 60, drones: VW_DAM_NOTES, droneDefault: 'x1111100',
+    name: 'Duduk (A)', holes: 7, reed: true, lip: true, midiNote: 60, drones: VW_DAM_NOTES, droneDefault: 'x1111100',
     make: (sampleRate) => ({ w: new VwDuduk(sampleRate), rawGain: 1100 / VW_DUDUK_A.rawPeak }),
     tracker: { fmin: 140, fmax: 1000, window: 0.008 },
   };
   // 7 front fingers + thumb, no bell: chart drives the note keys and names; the bell sensor isn't played.
   VW_INSTRUMENTS.dudukX = {
-    name: 'Duduk (A), extended', holes: 7, reed: true, bell: false, midiNote: 60, chart: VW_DUDUK_X.chart,
+    name: 'Duduk (A), extended', holes: 7, reed: true, lip: true, bell: false, midiNote: 60, chart: VW_DUDUK_X.chart,
     drones: VW_DAM_NOTES, droneDefault: 'x1111100',
     make: (sampleRate) => ({ w: new VwDuduk(sampleRate, VW_DUDUK_X), rawGain: 1100 / VW_DUDUK_X.rawPeak }),
     tracker: { fmin: 140, fmax: 1000, window: 0.008 },
