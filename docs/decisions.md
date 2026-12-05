@@ -143,3 +143,4 @@ One line each: date, decision, reason.
 - 2026-12-04 (Norm): How to play links to the sohl.com article Playing Virtual Woodwinds (new tab).
 - 2026-12-04 (Norm): 'orange band' is 'gold band', to match its colour.
 - 2026-12-04 (Norm): the subtitle also links to the article (Read the article: Playing Virtual Woodwinds).
+- 2026-12-04: Phones: page gets a viewport meta (was laid out 980 px wide and shrunk to ~0.4 in portrait); under 480 px the WARBL drawing has smaller holes and room for the bell, thumb label to the right. Pad hint moved out of the pad to a caption above it, and a band label that would overlap the one above moves down under it (Norm: labels overlapped). Checked all 8 instruments at 1280, 852x393, 667x375, 393x852, 375x667: nothing overlaps or runs off the side.

@@ -3,6 +3,7 @@
 <!-- Umami analytics (stats.sohl.com), as on grue.sohl.com. data-domains: only the public host counts,
      so local and media.sohl.com copies don't. -->
 <script defer src="https://stats.sohl.com/insight" data-website-id="830d3a7b-bfba-4495-90cb-dd88c686b6b9" data-domains="woodwind.sohl.com"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@400;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
@@ -121,6 +122,13 @@ label.field.inst select { font-family: var(--display); font-size: 1.4rem; font-w
 @media (max-width: 720px) { .play-grid { grid-template-columns: 1fr; } .top-right { align-items: flex-start; } .top-right .setup-btns { justify-content: flex-start; } }
 .bench { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 16px; }
 @media (max-width: 720px) { .bench { grid-template-columns: 1fr; } .whistle { grid-template-columns: 14% 1fr; } .hole { width: 44px; height: 44px; } }
+/* Phones in portrait (Norm 2026-12-04): smaller holes, and room at the end of the body for the bell so it doesn't sit on R4 */
+@media (max-width: 480px) { .whistle { grid-template-columns: 11% 1fr; }
+  .tube { grid-template-columns: minmax(4px, 1fr) repeat(6, minmax(0, 76px)) minmax(34px, 1fr); }
+  .tube.seven { grid-template-columns: minmax(4px, 1fr) repeat(7, minmax(0, 76px)) minmax(34px, 1fr); }
+  .hole { width: 36px; height: 36px; } .hole::before { width: 22px; height: 22px; } .sensor.bell { right: 8px; }
+  .sensor.thumb span { right: auto; left: 24px; }   /* label right of the thumb, off the screen edge */
+  label.field.inst select { font-size: 1.1rem; } }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .panel h2 { margin: 0; font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
 .panel h2.panel-title { font-size: 0.95rem; color: var(--ink); margin-bottom: 14px; }
@@ -143,11 +151,11 @@ button.key:focus-visible, .btn:focus-visible { outline: 3px solid var(--covered)
 .pad .band { position: absolute; left: 0; right: 0; }
 .pad .band.r1 { background: color-mix(in srgb, var(--reg1) 22%, transparent); }
 .pad .band.r2 { background: color-mix(in srgb, var(--reg2) 26%, transparent); }
-.pad .lbl { position: absolute; left: 8px; font-family: var(--mono); font-size: 0.7rem; color: var(--muted); }
+.pad .lbl { position: absolute; left: 8px; right: 8px; line-height: 1.25; font-family: var(--mono); font-size: 0.7rem; color: var(--muted); }
 .pad .level { position: absolute; left: 0; right: 0; height: 2px; background: var(--ink); opacity: 0; transition: opacity .1s; }
 .pad.blowing .level { opacity: 1; }
-.pad .hint { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 0.95rem; pointer-events: none; text-align: center; padding: 16px; }
-.pad.blowing .hint { opacity: 0; }
+/* Norm 2026-12-04: the hint sat on the band labels inside the pad; it is a caption above the pad now */
+.pad-hint { margin: 0; color: var(--muted); font-size: 0.9rem; }
 .note { color: var(--muted); font-size: 0.9rem; line-height: 1.45; max-width: 65ch; }
 .note b { color: var(--ink); font-weight: 600; }
 .note a, .sub a { color: var(--covered); text-underline-offset: 2px; }
@@ -244,8 +252,8 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
           <h2>Breath</h2>
           <div class="big" id="noteOut" aria-live="polite">D</div>
         </div>
+        <p class="pad-hint">Press and hold to blow. Higher on the pad is harder.</p>
         <div class="pad" id="pad" role="slider" aria-label="Breath pressure: press and hold, higher is harder" aria-valuemin="0" aria-valuemax="1800" aria-valuenow="0" tabindex="0">
-          <div class="hint">Press and hold to blow.<br>Higher on the pad is harder.</div>
           <div class="level" id="level"></div>
         </div>
       </div>
@@ -481,7 +489,17 @@ const DUDUK_BREATH = { model: vwDudukBreath, page: vwDudukPageBreath, kPa: 4.5,
   // pitch 0.44-0.60 (docs/results/2026-12-01-duduk-holes.md).
   bands: [[0.31, 1.0, 'sounds'], [0.44, 0.60, 'steadiest pitch']] };
 const reedBreath = () => VW_INSTRUMENTS[inst].breathMap || DUDUK_BREATH;
-function drawBands() {
+function drawBands() { drawBandsOnly(); spreadLabels(); }
+addEventListener('resize', () => spreadLabels.pending || (spreadLabels.pending = requestAnimationFrame(() => { spreadLabels.pending = 0; drawBands(); })));
+// A label that would overlap the one above it moves down to just under it (Norm 2026-12-04: labels overlapped).
+function spreadLabels() {
+  const ls = [...pad.querySelectorAll('.lbl')].sort((a, b) => a.offsetTop - b.offsetTop);
+  for (let i = 1; i < ls.length; i++) {
+    const min = ls[i - 1].offsetTop + ls[i - 1].offsetHeight + 2;
+    if (ls[i].offsetTop < min) ls[i].style.top = min + 'px';
+  }
+}
+function drawBandsOnly() {
   pad.querySelectorAll('.band, .lbl').forEach((e) => e.remove());
   if (isReed()) {
     const bm = reedBreath();   // labels in the model's mouth/bag pressure
