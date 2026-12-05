@@ -239,3 +239,30 @@ out(JSON.stringify({
     assert out["petit"][:2] == [False, True] and out["petit"][3] == pytest.approx(out["both"][3])
     assert out["louder"][3] == pytest.approx(4 * out["both"][3])   # square law: twice the setting, +12 dB
     assert out["off"][:2] == [False, False]
+
+
+def test_drone_default_is_the_blanc_balance():
+    """Norm 2026-12-04: the default (0.5) is the Blanc recording's balance: grand bourdon 15-19 dB under the chanter
+    (rms; docs/results/2026-12-02-drones-bright.md). Each page pipe, averaged over its first-register notes at bag
+    0.47, must sit within 1 dB of -17 (the per-pipe droneTrimDb in web/chanter-model.js puts it there)."""
+    out = json.loads(run_js("""
+function slots(pat) { const o = new Array(10).fill(0); o[1] = pat[0] === 'x' ? 0 : 1; for (let i = 0; i < 7; i++) o[2 + i] = pat[1 + i] === '1' ? 0 : 1; return o; }
+const r = {};
+for (const [k, I] of Object.entries(VW_INSTRUMENTS)) {
+  if (!I.droneParts) continue;
+  let pc = 0, pd = 0;
+  for (const [n, pat] of I.chart.slice(0, I.chart.length - 3)) {   // the last three are overblown
+    const w = I.make(96000).w, s = slots(pat);
+    for (let i = 0; i < 10; i++) w.setOpenness(i, s[i], true);
+    w.setDrone({ on: true, level: I.droneLevel, petitLevel: 0 });
+    const pb = I.breathMap.page(0.47);
+    for (let i = 0; i < 96000; i++) { if (i % 32 === 0) w.setBreath(Math.min(pb, pb * i / 4800)); const x = w.process(); if (i >= 48000) { pc += w.dry * w.dry; pd += (x - w.dry) ** 2; } }
+  }
+  r[k] = [I.droneLevel, 10 * Math.log10(pd / pc)];
+}
+out(JSON.stringify(r));
+"""))
+    assert len(out) == 4, out
+    for k, (default, db) in out.items():
+        assert default == 0.5, k
+        assert abs(db + 17) < 1, f"{k}: grand bourdon {db:+.1f} dB vs chanter at the default"
