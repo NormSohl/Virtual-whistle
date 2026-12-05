@@ -122,6 +122,7 @@ label.field.inst select { font-family: var(--display); font-size: 1.4rem; font-w
 @media (max-width: 720px) { .bench { grid-template-columns: 1fr; } .whistle { grid-template-columns: 14% 1fr; } .hole { width: 44px; height: 44px; } }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .panel h2 { margin: 0; font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.panel h2.panel-title { font-size: 0.95rem; color: var(--ink); margin-bottom: 14px; }
 .notes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 button.key { font-family: var(--display); font-size: 1.1rem; font-weight: 600; padding: 10px 0; border-radius: 8px;
   border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer; }
@@ -217,7 +218,8 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
     </div>
   </section>
 
-  <section class="panel play" aria-label="Notes and breath">
+  <section class="panel play" aria-labelledby="playTitle">
+    <h2 class="panel-title" id="playTitle">Mouse control</h2>   <!-- Norm 2026-12-04 -->
     <div class="play-grid">
       <div class="col">
         <h2>Notes</h2>
