@@ -65,6 +65,7 @@ def test_every_instrument_sounds_through_switches(page_url):
         assert r["selected"] == r["inst"], where
         assert r["nonfinite"] == 0, f"{where}: {r['nonfinite']} NaN samples"
         assert r["rms"] > 0.02, f"{where}: silent (rms {r['rms']:.4f})"
+        assert r["headerTop"] >= 0, f"{where}: page top is {r['headerTop']:.0f} px above the window and can't be scrolled to"
         prev = r["inst"]
     d = rep["drones"]   # cornemuse drones: two sliders to 1.5, a Mute at the start of each, each drone its own level
     assert d["sliders"] == ["1.5", "1.5"] and d["mutesFirst"] == [True, True], d

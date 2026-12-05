@@ -92,7 +92,7 @@ h1 { font-size: 1.75rem; font-weight: 700; letter-spacing: 0.01em; margin: 0; te
 .sensor.played:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 .reed-only { display: none; }
 .lip-only { display: none; }
-body.lip .lip-only { display: flex; }   /* the duduks only: the cornemuse model has no lip */
+body.has-lip .lip-only { display: flex; }   /* the duduks only: the cornemuse model has no lip */
 .drone-only { display: none; }
 body.drones .drone-only { display: flex; flex-direction: column; gap: 4px; }
 body.reed .reed-only { display: flex; }
@@ -777,7 +777,7 @@ let builtFor = null;
 function applyInstrument() {
   instSel.value = inst;
   document.body.classList.toggle('reed', isReed());
-  document.body.classList.toggle('lip', !!VW_INSTRUMENTS[inst].lip);
+  document.body.classList.toggle('has-lip', !!VW_INSTRUMENTS[inst].lip);   // not 'lip': .lip is the slider-row class
   for (const [el, on] of [[thumbEl, isReed()], [bellEl, bellPlayed()]]) {
     el.classList.toggle('played', on);
     el.setAttribute('aria-hidden', String(!on));
