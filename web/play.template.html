@@ -149,6 +149,8 @@ button.key:focus-visible, .btn:focus-visible { outline: 3px solid var(--covered)
 .pad.blowing .hint { opacity: 0; }
 .note { color: var(--muted); font-size: 0.9rem; line-height: 1.45; max-width: 65ch; }
 .note b { color: var(--ink); font-weight: 600; }
+.note a { color: var(--covered); text-underline-offset: 2px; }
+.note a:hover { color: var(--ink); }
 .note.how { display: none; }   /* Norm 2026-12-04: only the blocks for the chosen instrument */
 .note.how.show { display: block; }
 .btn.on { background: var(--covered); border-color: var(--covered); color: var(--panel); }
@@ -273,6 +275,7 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
     </section>
     <section class="panel">
       <h2 class="panel-title">How to play</h2>
+      <p class="note article-link">The full guide, with pictures: <a href="https://www.sohl.com/2026/11/30/playing-virtual-woodwind/" target="_blank" rel="noopener">Playing Virtual Woodwinds</a> (opens in a new tab)</p>   <!-- Norm 2026-12-04 -->
       <p class="note how" data-for="generationD generationDLowC">Green band: this fingering's first register. Orange band: its second register. Bands come from the model's own register map, so blowing into the orange band overblows the octave, as on the real whistle. Further overblowing reaches higher harmonics, like a real whistle does.</p>
       <p class="note how" data-for="duduk dudukX cornemuseCOctave cornemuseCOctaveEqual cornemuseGStaple cornemuseGStapleEqual">Green band: where the reed sounds (it starts at about a third of its closing pressure). Orange band: where the pitch is steadiest.</p>
       <p class="note how" data-for="duduk dudukX"><b>Duduk</b>: in the orange band, softer goes sharp on the low notes, harder goes sharp on the high ones, as on a real duduk without lip correction; bend with the lip. Thumb: half off opens the back hole, all the way off also opens the top front hole.</p>

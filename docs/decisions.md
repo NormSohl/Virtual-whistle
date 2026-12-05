@@ -140,3 +140,4 @@ One line each: date, decision, reason.
 - 2026-12-04 (Norm): a Center button on the Lip from the WARBL line takes the WARBL's current tilt as no bend; it shares the zero with MIDI out's Center (one WARBL position).
 - 2026-12-04 (Norm): the app is Virtual Woodwinds (plural). docs/app-text.md lists every word on the page for Norm to edit; changes there are put into the page by hand.
 - 2026-12-04 (Norm): page text edited by Norm in a Claude Doc and copied in: 'brass band' is now 'orange band' (a brass band is something else), new subtitle, Room reverb, shorter cornemuse blocks, MIDI out text rewritten (How it plays, Pitch bend, Sensors).
+- 2026-12-04 (Norm): How to play links to the sohl.com article Playing Virtual Woodwinds (new tab).
