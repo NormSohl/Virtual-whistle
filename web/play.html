@@ -2130,7 +2130,7 @@ const droneSel = document.getElementById('droneSel');
 const DRONE_KEY = 'vw.drone3.', OLD_DRONE_KEY = 'vw.drone2.';
 let droneState = { sel: 'off', level: 0.6, petitLevel: 0, mutes: {} };
 const hasDrones = () => !!(VW_INSTRUMENTS[inst].drones || VW_INSTRUMENTS[inst].droneParts);
-const droneParts = () => VW_INSTRUMENTS[inst].droneParts || [['level', 'Dam']];
+const droneParts = () => VW_INSTRUMENTS[inst].droneParts || [['level', 'Dam volume']];   // Norm 2026-12-04: 'volume' over the slider
 function droneCfg() {
   const I = VW_INSTRUMENTS[inst];
   if (!hasDrones()) return null;
