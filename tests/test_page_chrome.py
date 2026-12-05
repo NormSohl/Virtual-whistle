@@ -83,7 +83,7 @@ def test_every_instrument_sounds_through_switches(page_url):
     assert d["petitOff"]["petitLevel"] == 0 and d["petitOff"]["level"] > 0, d
     assert d["grandMuted"]["level"] == 0 and d["grandMuted"]["petitLevel"] > 0 and d["label"] == "Muted", d
     assert d["allMuted"] is None and d["after"] == d["before"], d
-    assert d["order"][:2] == ["field inst", "droneBox"], d["order"]
+    assert d["order"][:3] == ["field inst", "field lip-only", "droneBox"], d["order"]   # instrument, its WARBL lip setting, drones
     assert d["top"] == ["chips", "row setup-btns"], d["top"]   # Connect WARBL, Sound, Record under the status chips
     assert d["btns"][:2] == ["midiBtn", "startBtn"], d["btns"]
     assert not d["lipShown"], "the cornemuse has no lip: the Lip control must be hidden"
