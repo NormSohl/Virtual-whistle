@@ -149,8 +149,8 @@ button.key:focus-visible, .btn:focus-visible { outline: 3px solid var(--covered)
 .pad.blowing .hint { opacity: 0; }
 .note { color: var(--muted); font-size: 0.9rem; line-height: 1.45; max-width: 65ch; }
 .note b { color: var(--ink); font-weight: 600; }
-.note a { color: var(--covered); text-underline-offset: 2px; }
-.note a:hover { color: var(--ink); }
+.note a, .sub a { color: var(--covered); text-underline-offset: 2px; }
+.note a:hover, .sub a:hover { color: var(--ink); }
 .note.how { display: none; }   /* Norm 2026-12-04: only the blocks for the chosen instrument */
 .note.how.show { display: block; }
 .btn.on { background: var(--covered); border-color: var(--covered); color: var(--panel); }
@@ -180,7 +180,7 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
   <header>
     <div>
       <h1>Virtual Woodwinds</h1>
-      <div class="sub">Physically modeled instruments. Tuned from actual measurements of instruments and audio recordings</div>
+      <div class="sub">Physically modeled instruments. Tuned from actual measurements of instruments and audio recordings. <a href="https://www.sohl.com/2026/11/30/playing-virtual-woodwind/" target="_blank" rel="noopener">Read the article: Playing Virtual Woodwinds</a></div>
     </div>
     <div class="top-right">
       <div class="chips">

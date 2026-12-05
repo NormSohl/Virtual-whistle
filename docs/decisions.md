@@ -142,3 +142,4 @@ One line each: date, decision, reason.
 - 2026-12-04 (Norm): page text edited by Norm in a Claude Doc and copied in: 'brass band' is now 'orange band' (a brass band is something else), new subtitle, Room reverb, shorter cornemuse blocks, MIDI out text rewritten (How it plays, Pitch bend, Sensors).
 - 2026-12-04 (Norm): How to play links to the sohl.com article Playing Virtual Woodwinds (new tab).
 - 2026-12-04 (Norm): 'orange band' is 'gold band', to match its colour.
+- 2026-12-04 (Norm): the subtitle also links to the article (Read the article: Playing Virtual Woodwinds).

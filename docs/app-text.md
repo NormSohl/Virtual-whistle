@@ -9,7 +9,7 @@ When you're done, save it (or commit it on GitHub) and tell me; I'll put the cha
 ## Top of the page
 
 - **Title (browser tab and heading):** Virtual Woodwinds
-- **Subtitle:** Physically modeled instruments. Tuned from actual measurements of instruments and audio recordings
+- **Subtitle:** Physically modeled instruments. Tuned from actual measurements of instruments and audio recordings. Read the article: Playing Virtual Woodwinds
 
 ### Status chips (top right)
 
