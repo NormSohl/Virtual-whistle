@@ -199,9 +199,10 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
     </div>
   </div>
 
-  <section class="panel setup" aria-label="Instrument and drones">
+  <section class="panel setup" aria-labelledby="instTitle">
+    <h2 class="panel-title" id="instTitle">Instrument</h2>   <!-- Norm 2026-12-04: matches Mouse control -->
     <div class="setup-grid">
-      <label class="field inst">Instrument<select id="instSel"></select></label>
+      <label class="field inst"><select id="instSel" aria-labelledby="instTitle"></select></label>
       <!-- Norm 2026-12-04: the WARBL's lip setting under the instrument; the lip slider is with the notes and breath -->
       <div class="field lip-only">
         <label class="field">Lip from the WARBL<select id="lipSrc">
