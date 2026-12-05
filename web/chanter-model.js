@@ -356,6 +356,7 @@ class VwDrone {
 // Level slider (0..1) -> drone gain against the chanter. 0.5 = the drone-to-chanter balance of a Blanc
 // cornemuse recording (grand bourdon about 15-19 dB under the chanter, rms; VW_DRONE_REF = the old
 // "drone peak = chanter peak" amplitude that matched it, x0.21^2); every 0.25 is about 6 dB, 1 is +12 dB.
+// The slider reaches 1.5 (+19 dB, about +7 dB over 1; Norm 2026-12-04: louder drones blend better, 'perhaps 1.5').
 const VW_DRONE_REF = 0.21 * 0.21;
 const VW_PETIT_DB = -8;
 // Drone bag (chanter closing-pressure units): [chanter sounds from, held between lo, hi]; hold after the chanter
@@ -390,7 +391,7 @@ if (typeof VW_INSTRUMENTS !== 'undefined') {
     VW_INSTRUMENTS[key] = {
       name, holes: 7, reed: true, bell: false, midiNote, chart: d.chart, breathMap: opt.breathMap || VW_CORNEMUSE_BREATH,
       thumbLinear: !!opt.thumbLinear, thumbHalf: opt.thumbHalf,
-      drones: [['off', 'Off'], ['bourdon', 'Grand bourdon (' + droneData.note + ')'], ['both', 'Grand + petit bourdon (' + droneData.note + ' + ' + petitData.note + ')']], droneDefault: 'both', droneLevel: 0.5,
+      drones: [['off', 'Off'], ['bourdon', 'Grand bourdon (' + droneData.note + ')'], ['both', 'Grand + petit bourdon (' + droneData.note + ' + ' + petitData.note + ')']], droneDefault: 'both', droneLevel: 0.5, droneMax: 1.5,
       make: (sampleRate) => ({ w: new VwCornemuse(sampleRate, dd), rawGain: 1100 / d.rawPeak }), tracker,
     };
   }

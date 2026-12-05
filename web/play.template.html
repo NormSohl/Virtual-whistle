@@ -785,7 +785,9 @@ function buildDrones() {
   try { saved = JSON.parse(localStorage.getItem(DRONE_KEY + inst)); } catch (e) {}
   droneState = { sel: VW_INSTRUMENTS[inst].droneDefault || 'off', level: VW_INSTRUMENTS[inst].droneLevel || 0.6 };
   if (saved && d.some(([v]) => v === saved.sel)) droneState.sel = saved.sel;
-  if (saved && saved.level >= 0 && saved.level <= 1) droneState.level = saved.level;
+  const max = VW_INSTRUMENTS[inst].droneMax || 1;   // cornemuses: 1.5 (louder drones), duduk dam: 1
+  droneLevel.max = String(max);
+  if (saved && saved.level >= 0 && saved.level <= max) droneState.level = saved.level;
   droneSel.innerHTML = '';
   for (const [v, label] of d) { const o = document.createElement('option'); o.value = v; o.textContent = label; droneSel.appendChild(o); }
   droneSel.value = droneState.sel;

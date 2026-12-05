@@ -209,3 +209,15 @@ out(y.join('\\n'));
         x = np.array([float(v) for v in run_js(body).split()])
         f = float(np.nanmedian(pitch_track(x, 96000, fmin=100, fmax=600, frame_s=0.06).freqs))
         assert abs(1200 * np.log2(f / 220.0)) < 40, (geo, f)
+
+
+def test_drone_slider_reaches_1_5_on_cornemuses_only():
+    """Norm 2026-12-04: louder drones. Cornemuse sliders go to 1.5 (+7 dB over 1); the duduk dam stays at 1."""
+    out = json.loads(run_js("""
+const r = {};
+for (const [k, v] of Object.entries(VW_INSTRUMENTS)) if (v.drones) r[k] = v.droneMax || 1;
+out(JSON.stringify([r, vwDroneGain(1.5, 1, 1) / vwDroneGain(1, 1, 1)]));
+"""))
+    maxes, ratio = out
+    assert maxes and all(m == (1.5 if k.startswith("cornemuse") else 1) for k, m in maxes.items()), maxes
+    assert 20 * np.log10(ratio) == pytest.approx(7.04, abs=0.01)
