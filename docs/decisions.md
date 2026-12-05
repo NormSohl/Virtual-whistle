@@ -122,3 +122,4 @@ One line each: date, decision, reason.
 - VwChanter joins segments across hole-less nodes with equal bore on both sides (drones: 24 -> 4 segments); wall loss fitted
   to the joined length. Drones moved < 0.1 cent and < 0.05 dB (C2, C3, G2, G3 at bag 0.42 and 0.56).
 - Result (model at 96 kHz, one core): cornemuse C + drones 102 -> 14 %, duduk + dam 28 -> 9 %, Generation D 15 -> 5 %.
+- 2026-12-04: play page worklet skips holes the current finger message doesn't cover, and clears non-numeric hole values on an instrument switch: whistle (7 holes) -> reed (10 holes) ran a block with the old message, made NaN and silenced every instrument until reload (tests/test_instrument_switch.py).

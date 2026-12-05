@@ -528,6 +528,9 @@ class WhistleProc extends AudioWorkletProcessor {
       if ('track' in e.data) { this.track = e.data.track; return; }
       if ('wall' in e.data) {
         const v = vwMakeVariant(e.data.wall, sampleRate * this.factor, e.data.inst);
+        // The new instrument's finger message comes a block or so later: until then holes the old message
+        // doesn't cover keep their current value (a missing target made NaN, which silenced every model after).
+        for (let i = 0; i < this.cHoles.length; i++) if (!Number.isFinite(this.cHoles[i])) this.cHoles[i] = 0;
         for (let i = 0; i < v.w.nh; i++) v.w.setOpenness(i, this.cHoles[i], true);
         this.w = v.w; this.gain = 0.0006 * v.rawGain;
         if (this.w.setDrone) this.w.setDrone(this.droneCfg || null);
@@ -557,7 +560,9 @@ class WhistleProc extends AudioWorkletProcessor {
       let acc = 0, dry = 0;
       for (let j = 0; j < this.factor; j++) {
         for (let i = 0; i < this.w.nh; i++) {
-          const d = this.tHoles[i] - this.cHoles[i];
+          const t = this.tHoles[i];
+          if (t === undefined) continue;   // old instrument's message, fewer holes (see 'wall' above)
+          const d = t - this.cHoles[i];
           if (d !== 0) { this.cHoles[i] = vwFingerStep(this.cHoles[i], this.tHoles[i], fSteps); this.w.setOpenness(i, this.cHoles[i]); }
         }
         const v = this.w.process();
@@ -648,7 +653,7 @@ async function start() {
         for (let k = b; k < b + 32; k++) {
           let a = 0, dry = 0;
           for (let j = 0; j < factor; j++) {
-            for (let i = 0; i < w.nh; i++) { const dh = sp.target.holes[i] - cur.holes[i]; if (dh !== 0) { cur.holes[i] = vwFingerStep(cur.holes[i], sp.target.holes[i], f); w.setOpenness(i, cur.holes[i]); } }
+            for (let i = 0; i < w.nh; i++) { if (sp.target.holes[i] === undefined) continue; const dh = sp.target.holes[i] - cur.holes[i]; if (dh !== 0) { cur.holes[i] = vwFingerStep(cur.holes[i], sp.target.holes[i], f); w.setOpenness(i, cur.holes[i]); } }
             const v = w.process(); a += v; dry += w.dry === undefined ? v : w.dry;
           }
           sp.lin[k] = gain * dry / factor;
@@ -809,6 +814,7 @@ function sendWall() {
   if (node) node.port.postMessage({ wall: wallMode, inst });
   if (sp && sp.whistle) {
     const v = vwMakeVariant(wallMode, ctx.sampleRate * sp.factor, inst);
+    for (let i = 0; i < sp.cur.holes.length; i++) if (!Number.isFinite(sp.cur.holes[i])) sp.cur.holes[i] = 0;
     for (let i = 0; i < v.w.nh; i++) v.w.setOpenness(i, sp.cur.holes[i], true);
     sp.whistle = v.w; sp.gain = 0.0006 * v.rawGain;
     sp.tracker = new VwPitchTracker(ctx.sampleRate, VW_INSTRUMENTS[inst].tracker || {});
