@@ -136,3 +136,4 @@ One line each: date, decision, reason.
 - 2026-12-04 (Norm): Connect WARBL, Sound and Record moved to the top, under the status chips; the setup panel is now the instrument and the drones.
 - 2026-12-04 (Norm): How to play is split into blocks (whistles, reed bands, duduk, duduk bell, extended duduk, dam, cornemuse chanter, 23 pouces, 16 pouces, drones), each tagged with its instruments; only the chosen instrument's blocks show.
 - 2026-12-04 (Norm): the lip control (slider + Lip from the WARBL) split: Lip from the WARBL (a setting) under the instrument name; the lip bend slider (mouse play) under the note keys.
+- 2026-12-04 (Norm): a centred bar (not a slider) beside Lip from the WARBL shows the bend the WARBL's tilt is adding (left = down, right = tighter; grey when off).
