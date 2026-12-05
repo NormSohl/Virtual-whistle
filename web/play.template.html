@@ -94,7 +94,7 @@ h1 { font-size: 1.75rem; font-weight: 700; letter-spacing: 0.01em; margin: 0; te
 .lip-only { display: none; }
 body.has-lip .lip-only { display: flex; }   /* the duduks only: the cornemuse model has no lip */
 .setup .lip-only { flex-wrap: wrap; align-items: flex-end; gap: 8px 20px; font-size: 0.8rem; color: var(--muted); }
-.setup .lip-only .lip { flex: 1 1 320px; }   /* the lip slider as wide as the dam's */
+.lip-play { flex-direction: column; gap: 4px; font-size: 0.8rem; color: var(--muted); }
 .drone-only { display: none; }
 body.drones .drone-only { display: flex; flex-direction: column; gap: 4px; }
 body.reed .reed-only { display: flex; }
@@ -201,9 +201,8 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
   <section class="panel setup" aria-label="Instrument and drones">
     <div class="setup-grid">
       <label class="field inst">Instrument<select id="instSel"></select></label>
-      <!-- Norm 2026-12-04: the lip, under the instrument (it bends the melody, not the dam) -->
-      <div class="field lip-only">Lip (bend: down flattens up to 2 semitones, up tightens a little sharp)
-        <span class="lip"><input type="range" id="lipIn" min="-1" max="1" step="0.01" value="0" aria-label="Lip: drag down to bend the note down, springs back to the middle"><output id="lipOut">0</output></span>
+      <!-- Norm 2026-12-04: the WARBL's lip setting under the instrument; the lip slider is with the notes and breath -->
+      <div class="field lip-only">
         <label class="field">Lip from the WARBL<select id="lipSrc">
           <option value="tilt">Tilt (Y): end down bends down</option>
           <option value="tilt-inv">Tilt (Y), inverted</option>
@@ -223,6 +222,9 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
       <div class="col">
         <h2>Notes</h2>
         <div class="notes" id="notes"></div>
+        <div class="field lip-only lip-play">Lip bend (down flattens up to 2 semitones, up tightens a little sharp)
+          <span class="lip"><input type="range" id="lipIn" min="-1" max="1" step="0.01" value="0" aria-label="Lip: drag down to bend the note down, springs back to the middle"><output id="lipOut">0</output></span>
+        </div>
       </div>
       <div class="col">
         <div class="row" style="justify-content: space-between;">
