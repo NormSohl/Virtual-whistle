@@ -24,6 +24,9 @@ Spec: [WARBL_sensor_stream_protocol_v3.md](https://github.com/amowry/WARBL2/blob
 ## Spec note for Andrew
 The spec says covered thresholds are "relative to baseline" and gives coverage = (raw - baseline) / coveredThreshold. In the firmware, `toneholeCovered` is an absolute reading (calibration takes the highest raw reading, then subtracts 20 % of the span as a feel offset; `Functions.ino` compares `toneholeRead - baseline` against `toneholeCovered - baseline`). So the full-cover span is covered - baseline, which is what the page uses. Worth confirming with him.
 
+## Hardware test, official firmware 4.8.2, 2026-12-04
+Norm's WARBL2 flashed with the official `WARBL2_firmware_4.8.2.uf2` (2026-12-03, Terminal `cp -X` to WARBLBOOT), USB, https://woodwind.sohl.com/ (build 47ba4ee) in Chrome on the Mac Studio: Connect WARBL, sensor stream connected, health chip 500 samples/s, 0 lost (Norm's reading).
+
 ## Superseded: our firmware fork
 Branch `warbl2-raw-stream` of this repo, patches in `firmware/patches/`, test build `firmware/WARBL2_firmware_4.8.0_rawstream1.uf2`. Kept for the record; flash the official 4.8.1 instead.
 
@@ -36,4 +39,3 @@ Norm's WARBL2 on the Mac Studio, flashed with `rawstream1.uf2` (Terminal `cp -X`
 
 ## Open questions
 - Optical reading vs actual coverage is not linear; a per-hole curve may be needed.
-- First hardware test of the v3 stream on the play page still to do.
