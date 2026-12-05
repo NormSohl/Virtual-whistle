@@ -1,0 +1,68 @@
+"""The built play page makes sound in a real browser, through every instrument switch.
+
+Regression for 2026-12-04 (Norm heard nothing in Chrome while the model tests passed): switching from a whistle
+to a reed instrument after sound had played silenced the page until reload. This test builds web/play.html,
+serves it on localhost, opens it in headless Chrome (tests/page_audio_check.mjs, Chrome DevTools protocol),
+presses Start sound and plays each instrument in an order that has every kind of switch. Each must be audible
+and free of NaN, and the page must throw no errors.
+
+Needs node and Chrome (or Chromium); skips without them. CHROME=/path/to/chrome overrides the search.
+"""
+import functools
+import http.server
+import json
+import os
+import shutil
+import subprocess
+import sys
+import threading
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+
+# whistle -> reed, reed -> reed, reed -> whistle, whistle -> whistle, both cornemuses, both temperaments
+ORDER = ["generationD", "duduk", "generationDLowC", "cornemuseGStaple", "generationD", "dudukX",
+         "cornemuseCOctave", "cornemuseCOctaveEqual", "duduk", "cornemuseGStapleEqual", "generationD"]
+
+
+def find_chrome():
+    cands = [os.environ.get("CHROME"),
+             "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+             "/Applications/Chromium.app/Contents/MacOS/Chromium",
+             shutil.which("google-chrome"), shutil.which("chromium"), shutil.which("chromium-browser")]
+    return next((c for c in cands if c and Path(c).exists()), None)
+
+
+@pytest.fixture(scope="module")
+def page_url(tmp_path_factory):
+    out = tmp_path_factory.mktemp("site")
+    subprocess.run([sys.executable, str(ROOT / "web/build.py")], check=True, capture_output=True)
+    shutil.copy(ROOT / "web/play.html", out / "index.html")
+    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(out))
+    handler.log_message = lambda *a: None
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{srv.server_address[1]}/"
+    srv.shutdown()
+
+
+def test_every_instrument_sounds_through_switches(page_url):
+    chrome = find_chrome()
+    if not shutil.which("node") or not chrome:
+        pytest.skip("needs node and Chrome")
+    run = subprocess.run(["node", str(ROOT / "tests/page_audio_check.mjs"), chrome, page_url, ",".join(ORDER)],
+                         capture_output=True, text=True, timeout=180)
+    assert run.returncode == 0, run.stderr
+    rep = json.loads(run.stdout)
+    assert rep["engine"]["state"] == "running", rep["engine"]
+    assert "AudioWorklet" in rep["engine"]["engine"], rep["engine"]
+    assert not rep["errors"], rep["errors"]
+    prev = None
+    for r in rep["results"]:
+        where = f"{r['inst']} (after {prev})"
+        assert r["selected"] == r["inst"], where
+        assert r["nonfinite"] == 0, f"{where}: {r['nonfinite']} NaN samples"
+        assert r["rms"] > 0.02, f"{where}: silent (rms {r['rms']:.4f})"
+        prev = r["inst"]
