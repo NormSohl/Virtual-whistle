@@ -244,7 +244,7 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
 
   <div class="bench">
     <section class="panel">
-      <h2>Settings</h2>
+      <h2 class="panel-title">Settings</h2>
       <label class="field">Blowing effort (WARBL)<select id="effortSel" title="How hard you blow on the WARBL to reach the same breath in the model. Lower is easier; the model's own pressures, tuning and register breaks stay as they are.">
         <option value="1">100 % (as tuned)</option>
         <option value="0.85">85 %</option>
@@ -265,7 +265,7 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
       <p class="note" id="midiNote"><b>WARBL:</b> needs a browser with Web MIDI, such as Chrome or Edge on a computer, or a Web MIDI browser on iPad. Safari has none; there, play with touch or the mouse.</p>
     </section>
     <section class="panel">
-      <h2>How to play</h2>
+      <h2 class="panel-title">How to play</h2>
       <p class="note how" data-for="generationD generationDLowC">Green band: this fingering's first register. Brass band: its second register. Bands come from the model's own register map, so blowing into the brass band overblows the octave, as on the real whistle.</p>
       <p class="note how" data-for="duduk dudukX cornemuseCOctave cornemuseCOctaveEqual cornemuseGStaple cornemuseGStapleEqual">Green band: where the reed sounds (it starts at about a third of its closing pressure). Brass band: where the pitch is steadiest.</p>
       <p class="note how" data-for="duduk dudukX"><b>Duduk</b>: in the brass band, softer goes sharp on the low notes, harder goes sharp on the high ones, as on a real duduk without lip correction; bend with the lip. Thumb: half off opens the back hole, all the way off also opens the top front hole.</p>
