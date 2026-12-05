@@ -201,12 +201,7 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
   <section class="panel setup" aria-label="Instrument and drones">
     <div class="setup-grid">
       <label class="field inst">Instrument<select id="instSel"></select></label>
-      <div class="drone-only drones" id="droneBox">
-        <div class="drones-head"><span>Drones</span></div>
-        <label class="field" id="droneSelWrap">Dam note<select id="droneSel"></select></label>
-        <div class="drone-sliders" id="droneSliders"></div>
-      </div>
-      <!-- Norm 2026-12-04: the lip, under the dam slider -->
+      <!-- Norm 2026-12-04: the lip, under the instrument (it bends the melody, not the dam) -->
       <div class="field lip-only">Lip (bend: down flattens up to 2 semitones, up tightens a little sharp)
         <span class="lip"><input type="range" id="lipIn" min="-1" max="1" step="0.01" value="0" aria-label="Lip: drag down to bend the note down, springs back to the middle"><output id="lipOut">0</output></span>
         <label class="field">Lip from the WARBL<select id="lipSrc">
@@ -214,6 +209,11 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
           <option value="tilt-inv">Tilt (Y), inverted</option>
           <option value="off">Off (slider only)</option>
         </select></label>
+      </div>
+      <div class="drone-only drones" id="droneBox">
+        <div class="drones-head"><span>Drones</span></div>
+        <label class="field" id="droneSelWrap">Dam note<select id="droneSel"></select></label>
+        <div class="drone-sliders" id="droneSliders"></div>
       </div>
     </div>
   </section>
