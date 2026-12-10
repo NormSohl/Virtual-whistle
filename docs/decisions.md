@@ -144,3 +144,7 @@ One line each: date, decision, reason.
 - 2026-12-04 (Norm): 'orange band' is 'gold band', to match its colour.
 - 2026-12-04 (Norm): the subtitle also links to the article (Read the article: Playing Virtual Woodwinds).
 - 2026-12-04: Phones: page gets a viewport meta (was laid out 980 px wide and shrunk to ~0.4 in portrait); under 480 px the WARBL drawing has smaller holes and room for the bell, thumb label to the right. Pad hint moved out of the pad to a caption above it, and a band label that would overlap the one above moves down under it (Norm: labels overlapped). Checked all 8 instruments at 1280, 852x393, 667x375, 393x852, 375x667: nothing overlaps or runs off the side.
+
+## 2026-12-10: three-hole pipe prototype (branch three-hole-pipe, not on the page)
+- Norm: add a three-hole pipe with French and English fingering. French = galoubet tone-tone-tone (thumb a whole step), English = tabor pipe tone-tone-semitone (thumb a semitone); both played from the 2nd harmonic. Prototype pipes: galoubet in B♭ and English pipe in D, on the whistle engine unchanged (tune/three_hole_pipe.js; docs/results/2026-12-10-three-hole-pipe.md).
+- Proposed WARBL mapping: thumb = thumb hole, L1 = index, L2 = middle (left hand, as on a real pipe); other sensors ignored.
