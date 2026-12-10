@@ -357,7 +357,8 @@ const VW_INSTRUMENTS = {
 function vwMakeVariant(mode, sampleRate, inst = 'generationD') {
   if (VW_INSTRUMENTS[inst].make) return VW_INSTRUMENTS[inst].make(sampleRate);   // other engines (web/reed-model.js)
   const p = mode === 'retuned' ? VW_PRESETS.generationDWall : VW_PRESETS.generationD;
-  const w = new VwWhistle(VW_INSTRUMENTS[inst].geometry(), Object.assign({ sampleRate }, p.settings));
+  // settings: the instrument file's air and jet values (web/instrument-loader.js); the preset's refit overrides them.
+  const w = new VwWhistle(VW_INSTRUMENTS[inst].geometry(), Object.assign({ sampleRate }, VW_INSTRUMENTS[inst].settings, p.settings));
   if (mode === 'release') w.setWallLoss(1, true);
   return { w, rawGain: p.rawGain };
 }

@@ -1,114 +1,97 @@
-// Parity check: does each format file rebuild today's instrument exactly?
+// Parity check: do the instrument files rebuild today's instruments exactly?
 //   node tools/instruments/check.js . data/instruments
+// Two copies of the page's models: one with the model files' own hand-written VW_INSTRUMENTS entries, one with the
+// entries web/instrument-loader.js builds from the files (as the page now does). Every field the page reads must match,
+// and the same control script must render bit-identical audio. tools/instruments/null-test.js runs the built page's
+// own audio worklet the same way.
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const repo = process.argv[2], dir = process.argv[3];
-const E = require('./engine.js')(repo);
-const LD = require('../../web/instrument-loader.js');
-const files = Object.fromEntries(fs.readdirSync(dir).filter((f) => f.endsWith('.json') && f !== 'index.json')
-  .map((f) => { const o = JSON.parse(fs.readFileSync(path.join(dir, f))); return [o.id, o]; }));
-const PAGE = { 'generation-d': 'generationD', 'generation-d-low-c': 'generationDLowC', 'duduk-a': 'duduk', 'duduk-a-extended': 'dudukX',
-  'cornemuse-23-c': 'cornemuseCOctave', 'cornemuse-23-c-equal': 'cornemuseCOctaveEqual', 'cornemuse-16-g': 'cornemuseGStaple', 'cornemuse-16-g-equal': 'cornemuseGStapleEqual' };
-const DATA = { duduk: E.VW_DUDUK_A, dudukX: E.VW_DUDUK_X, cornemuseCOctave: E.VW_CORNEMUSE_C_STAPLE, cornemuseCOctaveEqual: E.VW_CORNEMUSE_C_STAPLE_EQUAL,
-  cornemuseGStaple: E.VW_CORNEMUSE_G_STAPLE, cornemuseGStapleEqual: E.VW_CORNEMUSE_G_STAPLE_EQUAL };
-const TRIM = { cornemuseCOctave: 3.0, cornemuseCOctaveEqual: -0.9, cornemuseGStaple: 8.7, cornemuseGStapleEqual: 5.7 };
+const engine = require('./engine.js');
+const E0 = engine(repo), E1 = engine(repo, dir);
+const files = Object.fromEntries(E1.VW_BUILTIN_FILES.map((f) => [f.id, f]));
 let fails = 0;
 const say = (ok, msg) => { if (!ok) fails++; console.log((ok ? 'ok   ' : 'FAIL ') + msg); };
-// Largest relative difference between two values of the same shape (numbers compared, keys of a taken).
-function relDiff(a, b, where = '') {
-  if (typeof a === 'number') { if (typeof b !== 'number') throw new Error('missing ' + where); return a === b ? 0 : Math.abs(a - b) / Math.max(Math.abs(a), Math.abs(b)); }
-  if (typeof a === 'function' || a === undefined || a === null || typeof a !== 'object') return 0;
-  let m = 0;
-  for (const k of Object.keys(a)) if (k !== 'note' && k !== 'chart' && k !== 'breathFn' && k !== 'drone' && k !== 'petit') m = Math.max(m, relDiff(a[k], b[k], where + '.' + k));
-  return m;
-}
+// Exact equality of data (numbers compared as doubles: JSON keeps every double exactly).
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-// The page's own sensor -> slot mapping (dudukOpen) and the cornemuse's slot -> model hole mapping, from the template.
-const tpl = fs.readFileSync(path.join(repo, 'web/play.template.html'), 'utf8');
-const src = tpl.match(/function dudukOpen\(\) \{[\s\S]*?\n\}/)[0];
-function pageSlots(key, thumbCov, fingerCov, bellCov) {
-  const c = { VW_INSTRUMENTS: E.VW_INSTRUMENTS, inst: key, thumb: thumbCov, holes: fingerCov, bellCov, Math, Array,
-    clamp01: (x) => Math.max(0, Math.min(1, x)), isReed: () => true, bellPlayed: () => E.VW_INSTRUMENTS[key].bell !== false };
-  return vm.runInNewContext(src + '; dudukOpen()', c);
-}
-
+// 1. Every file passes the loader's checks at the page's lowest model rate (44.1 kHz x 2) and at 96 kHz.
 for (const [id, f] of Object.entries(files)) {
-  const probs = LD.check(f, 96000);
-  say(!probs.length, `${id}: valid at 96 kHz (the page runs models at 2x a 48 kHz card)${probs.length ? ' -- ' + probs.join('; ') : ''}`);
+  const p = [...E1.vwCheckInstrument(f, files, 88200), ...E1.vwCheckInstrument(f, files, 96000)];
+  say(!p.length, `${id}: passes the loader's checks at 88.2 and 96 kHz${p.length ? ' -- ' + p.join('; ') : ''}`);
 }
-console.log('88.2 kHz:', Object.entries(files).map(([id, f]) => [id, LD.check(f, 88200)]).filter(([, p]) => p.length).map(([id, p]) => id + ': ' + p.join('; ')).join(' | ') || 'all valid');
 
-const FS = 96000, N = Math.round(0.6 * FS);
-for (const [id, key] of Object.entries(PAGE)) {
-  const f = files[id], b = LD.build(f, files), I = E.VW_INSTRUMENTS[key];
-  // 1. engine inputs
-  if (b.model === 'flue') {
-    say(relDiff(I.geometry(), b.geometry) < 1e-12, `${id}: geometry matches (to rounding) ${key}.geometry()`);
-    const s0 = Object.assign({}, E.VW_DEFAULT_SETTINGS); delete s0.sampleRate; delete s0.wallReleaseOnly;
-    say(relDiff(s0, b.settings) === 0, `${id}: jet and air settings identical to the page defaults`);
-  } else if (b.model === 'reed') {
-    const d = relDiff(DATA[key], b.p);
-    say(d < 1e-8, `${id}: duduk data match (largest relative difference ${d.toExponential(1)})`);
-    say(relDiff(E.VW_REED_DEFAULT, b.reed) < 1e-12, `${id}: reed = VW_REED_DEFAULT (today's VwDuduk can't take other reed values)`);
+// 2. Same instruments, same menu order, same fields.
+const tpl = fs.readFileSync(path.join(repo, 'web/play.template.html'), 'utf8');
+const DUDUK_BREATH = vm.runInNewContext('(' + tpl.match(/const DUDUK_BREATH = (\{[\s\S]*?\});/)[1] + ')', { vwDudukBreath: E0.vwDudukBreath, vwDudukPageBreath: E0.vwDudukPageBreath });
+const keys0 = Object.keys(E0.VW_INSTRUMENTS), keys1 = Object.keys(E1.VW_INSTRUMENTS);
+say(same(keys0, keys1), `menu: ${keys1.join(', ')}`);
+const FIELDS = ['name', 'holes', 'reed', 'lip', 'bell', 'chart', 'thumbLinear', 'thumbHalf', 'drones', 'droneDefault', 'droneParts', 'droneLevel', 'droneMax'];
+const grid = []; for (let i = 0; i <= 14000; i++) grid.push(i / 10000); grid.push(0.05, 0.0499999, 0.0500001, 1.25, 1.2500001, 1.3, -0.1);
+for (const key of keys0) {
+  const A = E0.VW_INSTRUMENTS[key], B = E1.VW_INSTRUMENTS[key];
+  if (!B) { say(false, key + ': missing'); continue; }
+  const bad = FIELDS.filter((k) => !same(A[k], B[k]));
+  if ((A.midiNote || 86) !== (B.midiNote || 86)) bad.push('midiNote');
+  if (!same(A.tracker || {}, B.tracker || {})) bad.push('tracker');
+  if (A.reed) {   // the page uses VW_INSTRUMENTS[inst].breathMap || DUDUK_BREATH
+    const a = A.breathMap || DUDUK_BREATH, b = B.breathMap;
+    if (a.kPa !== b.kPa || !same(a.bands, b.bands)) bad.push('breathMap kPa/bands');
+    const mism = grid.filter((x) => a.model(x) !== b.model(x)).length;
+    if (mism) bad.push(`breath map (${mism} of ${grid.length} pad values differ)`);
+    let pg = 0; for (let y = 0; y <= b.model(1.25); y += 0.001) pg = Math.max(pg, Math.abs(a.page(y) - b.page(y)));   // over the breath range
+    if (pg > 1e-12) bad.push('pad band positions ' + pg.toExponential(1));
   } else {
-    const want = Object.assign({}, DATA[key], { reed: Object.assign({}, E.VW_DOUBLE_REED_DEFAULT, DATA[key].reed), droneTrim: Math.pow(10, TRIM[key] / 20) });
-    const d = relDiff(want, b.d);
-    const isG = I.midiNote === 67;
-    const dd = Math.max(relDiff(isG ? E.VW_DRONE_G : E.VW_DRONE_C, b.d.drone), relDiff(isG ? E.VW_DRONE_GP : E.VW_DRONE_CP, b.d.petit));
-    say(d < 1e-8 && dd < 1e-8, `${id}: chanter, reed and drone data match (largest relative difference ${Math.max(d, dd).toExponential(1)})`);
-  }
-  // 2. breath curve against the page's function
-  if (b.model !== 'flue') {
-    const fn = b.model === 'reed' ? E.vwDudukBreath : E.vwCornemuseOctBreath;
-    let m = 0; for (let x = 0; x <= 1.3; x += 0.001) m = Math.max(m, Math.abs(fn(x) - LD.curveFn(f.controls.breath.curve)(x)));
-    say(m < 1e-12, `${id}: breath curve = page breath map (largest difference ${m.toExponential(1)})`);
-  }
-  // 3. sensor mapping against the page (reed instruments; the whistle maps holes 1:1)
-  if (b.model !== 'flue') {
-    let m = 0;
-    for (let t = 0; t <= 1.0001; t += 0.05) for (let r = 0; r < 64; r++) {
-      const fin = Array.from({ length: 7 }, (_, i) => ((r * 2654435761 + i * 40503) >>> 0) % 5 / 4), bell = r % 2;
-      const sensors = [1 - t, ...fin.map((c) => 1 - c), 1 - bell];
-      const mine = LD.holeOpenness(f, sensors);
-      const slots = pageSlots(key, t, fin, bell);
-      const page = b.model === 'reed' ? slots : [slots[1], ...slots.slice(2, 9), ...mine.slice(8).map(() => 1)];
-      for (let i = 0; i < mine.length; i++) m = Math.max(m, Math.abs(mine[i] - page[i]));
+    if (!same(A.geometry(), B.geometry())) bad.push('geometry');
+    for (const mode of ['off', 'release', 'retuned']) {
+      const a = E0.vwMakeVariant(mode, 96000, key), b = E1.vwMakeVariant(mode, 96000, key);
+      if (!same(a.w.s, b.w.s) || a.rawGain !== b.rawGain) bad.push(mode + ' settings');
     }
-    say(m < 1e-12, `${id}: sensor -> hole mapping = page (largest difference ${m.toExponential(1)})`);
   }
-  // 4. render: the page's instrument vs the one built from the file, same control script
-  let A, B;
-  if (b.model === 'flue') {
-    A = E.vwMakeVariant('release', FS, key).w;
-    B = new E.VwWhistle(b.geometry, Object.assign({ sampleRate: FS }, b.settings)); B.setWallLoss(b.wall.scale, b.wall.releaseOnly);
-  } else if (b.model === 'reed') {
-    A = I.make(FS).w; B = new E.VwDuduk(FS, b.p);
-    for (const w of [A, B]) w.setDrone({ on: true, level: 0.6, note: 'x1111100' });
-  } else {
-    A = I.make(FS).w; B = new E.VwCornemuse(FS, b.d);
-    for (const w of [A, B]) w.setDrone({ on: true, level: 0.5, petitLevel: 0.5 });
+  say(!bad.length, `${key}: page fields identical${bad.length ? ' except ' + bad.join(', ') : A.reed ? ' (breath map exact at ' + grid.length + ' pad values)' : ''}`);
+}
+
+// 3. The files' sensor -> hole curves give the page's own mapping (dudukOpen), for an app without the page's code.
+const SENS = ['T', 'L1', 'L2', 'L3', 'R1', 'R2', 'R3', 'R4', 'B'];
+const curve = (pts) => (x) => { if (x <= pts[0][0]) return pts[0][1]; for (let i = 1; i < pts.length; i++) if (x <= pts[i][0]) return pts[i - 1][1] + (x - pts[i - 1][0]) / (pts[i][0] - pts[i - 1][0]) * (pts[i][1] - pts[i - 1][1]); return pts[pts.length - 1][1]; };
+const holeOpenness = (f, s) => f.holes.map((h) => { const m = f.controls.holes.find((q) => q.hole === h.id); return m.fixed !== undefined ? m.fixed : curve(m.curve)(s[SENS.indexOf(m.sensor)]); });
+const openSrc = tpl.match(/function dudukOpen\(\) \{[\s\S]*?\n\}/)[0];
+const pageSlots = (key, t, fin, bell) => vm.runInNewContext(openSrc + '; dudukOpen()', { VW_INSTRUMENTS: E0.VW_INSTRUMENTS, inst: key, thumb: t, holes: fin, bellCov: bell, Math, Array,
+  clamp01: (x) => Math.max(0, Math.min(1, x)), isReed: () => true, bellPlayed: () => E0.VW_INSTRUMENTS[key].bell !== false });
+for (const [id, key] of Object.entries(E1.VW_PAGE_KEYS)) {
+  const f = files[id];
+  if (!E0.VW_INSTRUMENTS[key].reed) continue;
+  let m = 0;
+  for (let t = 0; t <= 1.0001; t += 0.05) for (let r = 0; r < 64; r++) {
+    const fin = Array.from({ length: 7 }, (_, i) => ((r * 2654435761 + i * 40503) >>> 0) % 5 / 4), bell = r % 2;
+    const mine = holeOpenness(f, [1 - t, ...fin.map((c) => 1 - c), 1 - bell]);
+    const slots = pageSlots(key, t, fin, bell);
+    const page = f.engine.model === 'vw.reed/1' ? slots : [slots[1], ...slots.slice(2, 9), ...mine.slice(8).map(() => 1)];
+    for (let i = 0; i < mine.length; i++) m = Math.max(m, Math.abs(mine[i] - page[i]));
   }
-  const chart = f.fingerings.chart;
-  let peak = 0, diff = 0;
+  say(m < 1e-12, `${id}: sensor -> hole curves = the page's mapping (largest difference ${m.toExponential(1)})`);
+}
+
+// 4. Render: hand-written entry vs file, the same control script, every sample compared (bit-identical expected).
+const FS = 96000, N = Math.round(0.6 * FS);
+for (const key of keys0) {
+  const A = E0.vwMakeVariant('release', FS, key).w, B = E1.vwMakeVariant('release', FS, key).w;
+  const I = E0.VW_INSTRUMENTS[key], reed = !!I.reed, chart = I.chart || [['', 'x1111111'], ['', 'x1111000'], ['', 'x0000000']];
+  for (const w of [A, B]) if (w.setDrone) w.setDrone(I.drones ? { on: true, level: 0.6, note: 'x1111100' } : { on: true, level: 0.5, petitLevel: 0.5 });
+  let peak = 0, diff = 0, nd = 0;
   for (let n = 0; n < N; n++) {
     if (n % 128 === 0) {
-      const k = Math.min(chart.length - 1, Math.floor(n / N * 4) * 2), pat = chart[k].pattern;
-      const br = Math.min(1, n / (0.05 * FS)) * (b.model === 'flue' ? 0.3 : 0.5);
+      const pat = chart[Math.min(chart.length - 1, Math.floor(n / N * 4) * 2)][1];
+      const br = Math.min(1, n / (0.05 * FS)) * (reed ? 0.5 + 0.6 * n / N : 0.3);
       for (const w of [A, B]) {
-        if (b.model === 'flue') for (let i = 0; i < w.nh; i++) w.setOpenness(i, pat[1 + i] === 'o' ? 1 : 0);
-        else {
-          const cov = [...pat.slice(1, 8)].map((c) => (c === 'x' ? 1 : 0)), th = pat[0] === 'x' ? 1 : pat[0] === 'h' ? 0.5 : 0;
-          const s = pageSlots(key, th, cov, 1);
-          for (let i = 0; i < 10; i++) w.setOpenness(i, s[i]);
-          if (w.setLip) w.setLip(n > N / 2 ? -0.5 : 0);
-        }
+        for (let i = 0; i < w.nh; i++) w.setOpenness(i, reed ? (i >= 2 && i <= 8 ? (pat[i - 1] === '1' ? 0 : 1) : i === 1 ? (pat[0] === 'x' ? 0 : 1) : 0) : (pat[1 + i] === '1' ? 0 : 1));
+        if (w.setLip) w.setLip(n > N / 2 ? -0.5 : 0.2);
         w.setBreath(br);
       }
     }
-    const a = A.process(), c = B.process();
-    peak = Math.max(peak, Math.abs(a)); diff = Math.max(diff, Math.abs(a - c));
+    const a = A.process(), b = B.process();
+    peak = Math.max(peak, Math.abs(a)); if (a !== b) { nd++; diff = Math.max(diff, Math.abs(a - b)); }
   }
-  const rel = diff / peak;
-  say(peak > 0 && rel < 1e-6, `${id}: 0.6 s render, file vs page: ${diff === 0 ? 'identical' : 'largest difference ' + (20 * Math.log10(rel)).toFixed(0) + ' dB under the peak'}`);
+  say(peak > 0 && nd === 0, `${key}: 0.6 s render at 96 kHz with drones, file vs hand-written: ${nd ? nd + ' samples differ, largest ' + diff.toExponential(2) : 'bit-identical'} (peak ${peak.toFixed(1)})`);
 }
 console.log(fails ? fails + ' failed' : 'all passed');
 process.exit(fails ? 1 : 0);

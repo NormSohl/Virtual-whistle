@@ -1,6 +1,6 @@
 {
   "format": "vw-index",
-  "schema_version": "0.1.0",
+  "schema_version": "0.2.0",
   "updated": "2026-12-10",
   "instruments": [
     {
@@ -11,8 +11,8 @@
       "model": "vw.flue/1",
       "min_engine": "1.0.0",
       "url": "generation-d.json",
-      "bytes": 2943,
-      "sha256": "9944072085242ec099c49bcf0ad3e6d29b1306f6cd053fcd18ef61de51fc2bfd"
+      "bytes": 2970,
+      "sha256": "0ff78e87380a9d609e52d672dcc90cfa8636828b38ce4524ee4b37aa239ad2d6"
     },
     {
       "id": "generation-d-low-c",
@@ -22,8 +22,8 @@
       "model": "vw.flue/1",
       "min_engine": "1.0.0",
       "url": "generation-d-low-c.json",
-      "bytes": 3218,
-      "sha256": "051fb99caa7f1952008a085a5cee0464f27144ae987b51d39f0cbe0e45e78488"
+      "bytes": 3245,
+      "sha256": "24dee27d95e87a1c372c03f2354ba04377508cc731dfe2ffc84b60ab8f539b32"
     },
     {
       "id": "duduk-a",
@@ -33,8 +33,8 @@
       "model": "vw.reed/1",
       "min_engine": "1.0.0",
       "url": "duduk-a.json",
-      "bytes": 4703,
-      "sha256": "4864e6eccc2cf7d602f5d483baa01633c5562d4cb150a7b58ca00f930ccafd9b"
+      "bytes": 4708,
+      "sha256": "d474b6add57183747cfcb62d824855c3a1e59d729ff3c0565e6af771b686bcd3"
     },
     {
       "id": "duduk-a-extended",
@@ -44,8 +44,8 @@
       "model": "vw.reed/1",
       "min_engine": "1.0.0",
       "url": "duduk-a-extended.json",
-      "bytes": 5204,
-      "sha256": "a45b6eecfc01c3dbcd6f1fddf917900251e75a8f75c9ea92010f9d39ac6a04ff"
+      "bytes": 5209,
+      "sha256": "a7f067c526b837de1ec2102a6308314b0fc38904255dcf65fe52e34def088031"
     },
     {
       "id": "drone-grand-c2",
@@ -55,8 +55,8 @@
       "model": "vw.chanter/1",
       "min_engine": "1.0.0",
       "url": "drone-grand-c2.json",
-      "bytes": 841,
-      "sha256": "0354a864eb826f215201b0e9b0de043a6c9340ff93b01ad589e08b7e0c004cdf"
+      "bytes": 845,
+      "sha256": "0b5d36b8d985917c5ec1dcaffddf81542da0736015993cde4ec5c525c6cffae9"
     },
     {
       "id": "drone-grand-g2",
@@ -66,8 +66,8 @@
       "model": "vw.chanter/1",
       "min_engine": "1.0.0",
       "url": "drone-grand-g2.json",
-      "bytes": 905,
-      "sha256": "508cfbbf7fa430cd7a8ddded48a5dbc3ef5688a0513dd651306ea3aafc7f5176"
+      "bytes": 909,
+      "sha256": "c68a0ea68388364de4373e350b1d2f9e196ff378baca7b216f267ed4f95ad125"
     },
     {
       "id": "drone-petit-c3",
@@ -77,8 +77,8 @@
       "model": "vw.chanter/1",
       "min_engine": "1.0.0",
       "url": "drone-petit-c3.json",
-      "bytes": 917,
-      "sha256": "d41caafabf0a669bd4d62ac4db727a1ec5a5a76c0c8143832998379496494899"
+      "bytes": 920,
+      "sha256": "94cf048a8a3b1aa1897188499f059b4e5abd21564af40cc9cb9e145311824963"
     },
     {
       "id": "drone-petit-g3",
@@ -88,8 +88,8 @@
       "model": "vw.chanter/1",
       "min_engine": "1.0.0",
       "url": "drone-petit-g3.json",
-      "bytes": 902,
-      "sha256": "7fdd0d29a203ee767aa94ee137cca50f9c3fdeecccf67d83fcd85b601680652d"
+      "bytes": 906,
+      "sha256": "29cc254fe28510c71e0d6034b1c23235aa3d4d0e8504660b28bc80fa766ea1e1"
     },
     {
       "id": "cornemuse-23-c",
@@ -99,8 +99,8 @@
       "model": "vw.chanter/1",
       "min_engine": "1.0.0",
       "url": "cornemuse-23-c.json",
-      "bytes": 4197,
-      "sha256": "0b9e2d18dd434732be9cfccd23ded666c7f6531db11533e31a8e7a36efb55083"
+      "bytes": 4274,
+      "sha256": "d136d73bab93a2214f196352499d62029555414762e9b54f08688fa72778b07f"
     },
     {
       "id": "cornemuse-23-c-equal",
@@ -110,8 +110,8 @@
       "model": "vw.chanter/1",
       "min_engine": "1.0.0",
       "url": "cornemuse-23-c-equal.json",
-      "bytes": 4201,
-      "sha256": "2a663c09a91b0c3eba8f6e5c6200057460a0f883e9b44bf4306daf44148a43ed"
+      "bytes": 4279,
+      "sha256": "f46120d248e96b430e50d8d8c1920c2874823f31ac55916aed18b67fa573c6ab"
     },
     {
       "id": "cornemuse-16-g",
@@ -121,8 +121,8 @@
       "model": "vw.chanter/1",
       "min_engine": "1.0.0",
       "url": "cornemuse-16-g.json",
-      "bytes": 4207,
-      "sha256": "aa308f3e606c86af3147825521d6a46076cfb27beec0ae5dff9bce22c8cd8d7b"
+      "bytes": 4295,
+      "sha256": "5d6ba7733aad592d1eb068faf058c0886c5b3c0b82e0027a1aaac3164c787fbb"
     },
     {
       "id": "cornemuse-16-g-equal",
@@ -132,8 +132,8 @@
       "model": "vw.chanter/1",
       "min_engine": "1.0.0",
       "url": "cornemuse-16-g-equal.json",
-      "bytes": 4210,
-      "sha256": "c562bb570649d3a8ec52e1289c0747d2b36e276395f931ee3aec6f4f5d9fc986"
+      "bytes": 4299,
+      "sha256": "e961b5b8f6cba5243ec4a2a348d38e89d8d0863224b0962a2c09198d1bbc3a80"
     }
   ]
 }

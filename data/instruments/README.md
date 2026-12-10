@@ -1,36 +1,55 @@
-# Instrument data files (draft, format 0.1)
+# Instrument data files (draft, format 0.2)
 
 One JSON file per instrument, so a player (the web page, the Daisy, a future iPad app) can take new instruments as data.
 Each file describes an instrument for one of the existing engine models; it holds numbers and tables only, no code.
-Written from the play page's own model files by `node tools/instruments/export.js . data/instruments`;
-`node tools/instruments/check.js . data/instruments` (and `tests/test_instrument_files.py`) rebuilds each one with
-`web/instrument-loader.js` and checks it against the page. The page does not load these files yet.
+
+The play page is built from these files: `web/build.py` inlines every file the index lists, and `web/instrument-loader.js`
+turns them into the page's instruments. They are the page's built-in set, so it plays with no network at all.
+
+- `node tools/instruments/export.js . data/instruments` writes them from the model files' own data.
+- `node tools/instruments/check.js . data/instruments` checks every file and that each instrument built from its file
+  matches the model files' hand-written one, field for field and sample for sample.
+- `node tools/instruments/fallback-check.js . data/instruments` checks that a bad file from elsewhere leaves the built-in one in place.
+- `node tools/instruments/null-test.js before/play.html after/play.html` plays the same performance through two builds of
+  the page's audio worklet and compares every sample (used to show that loading from files changed nothing).
+- `tests/test_instrument_files.py` runs the first three.
 
 ## Files
 
 - `index.json` (`format: vw-index`): every file with id, version, name, role (`playable` or `component`), model, min_engine, url, bytes, sha256.
+  Its order is the page's menu order.
 - `<id>.json` (`format: vw-instrument`): one instrument. Drones are their own `component` files, used by id.
 
 ## Fields
 
-Units: mm, Pa, Hz, cm³, °C, cents. Numbers to 9 significant digits.
+Numbers are full precision, in the units the engine takes (the field name says which: `_mm`, `_m`, `_m2`, `_hz`, `_pa`, `_kpa`, `_cm3`),
+so loading copies them and the sound stays bit-identical.
 
-- `schema_version`: semver of this format. A minor step only adds optional fields; a major step means older players skip the file.
+- `schema_version`: this format's version. The loader reads one major.minor (0.2 while it is a draft); others are skipped.
 - `id`, `version`: the file's name and its own date version.
 - `engine.model`: `vw.flue/1` (whistle, web/whistle-model.js), `vw.reed/1` (duduk, web/reed-model.js), `vw.chanter/1` (cornemuse chanter and drones, web/chanter-model.js). A model whose sound changes gets a new number. `engine.min_engine`: oldest engine build that plays the file.
-- `meta`: name, family, tuning, A4 pitch, description.
+- `meta`: name, family, tuning, A4 pitch, description; `role: component` for a part such as a drone.
 - `air`: temperature, dispersion, wall loss and its mode.
-- `bore`: `profile_mm` as [position, diameter] points from `origin`; `max_step_mm` (chanter); `reed_section_mm` (duduk).
+- `bore`: `profile_mm` as [position, diameter] points from `origin`; `max_step_mm` (chanter); `reed_section_mm` (duduk, above its body; the duduk's holes are measured from the body top).
 - `holes`: id, position, diameter, chimney, optional fitted `shift_mm`, side.
-- `exciter`: `type` `jet`, `reed` or `staple_reed`, with its parameters.
+- `exciter`: `type` `jet`, `reed` or `staple_reed`, with its parameters (the duduk's reed cavity as `cavity_length_mm` of its 12 mm bore).
 - `controls.holes`: which WARBL sensor opens each hole, through a curve, or a fixed openness.
-- `controls.breath`: unit, gate (Pa), pad range, breath curve.
+- `controls.breath`: unit, gate (Pa), pad range (`pad_max`), closing pressure (kPa) and the pad's bands; `curve` maps the pad, normalised to 0..1, to the model's breath. Whistles have no curve: the pad value goes to the jet as is.
 - `controls.lip`: lip bend tables (duduk).
-- `fingerings`: `pinch_open` for a half-covered thumb; `chart` of notes, each with a pattern and its breath bands.
+- `fingerings`: `chart` of notes, each with a pattern (and breath bands for the whistles); `thumb.mode: linear` with `half_cover` for the cornemuse thumb pinch.
 - `drones`: kind (`dam` or `bourdons`), the drone files used, levels, hold and fade times, trim in dB.
 - `output`: raw peak for level matching, target peak, pitch tracker range, MIDI center note.
 
-Curves are lists of [x, y] points: straight between points, flat past the ends.
+Curves are lists of [x, y] points, straight between points. Past the last point a curve follows its last segment, held
+inside its y range; each segment is worked out as y0 + (y1 - y0) · (x - x0) / (x1 - x0), so a breath curve gives exactly
+the numbers the engines' own breath functions give.
 
 Fingering patterns (`warbl9`) are nine characters in the order T L1 L2 L3 R1 R2 R3 R4 B (thumb, left, right, bell):
 `x` covered, `o` open, `h` half, `-` either.
+
+## When a file from elsewhere is wrong
+
+`vwInstallInstruments(VW_INSTRUMENTS, builtin, extra)` takes the bundled files and any others (a download or a cache).
+Another file replaces the bundled one with the same id only if it, and every drone it names, passes `vwCheckInstrument`
+(format, schema, engine model and version, numbers, bore, hole spacing at 88.2 kHz, controls) and its engine builds;
+otherwise the bundled one stays and the reason is returned. A new id joins the end of the menu.

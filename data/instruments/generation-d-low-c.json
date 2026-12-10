@@ -1,6 +1,6 @@
 {
   "format": "vw-instrument",
-  "schema_version": "0.1.0",
+  "schema_version": "0.2.0",
   "id": "generation-d-low-c",
   "version": "2026.11.30",
   "engine": {"model": "vw.flue/1", "min_engine": "1.0.0"},
@@ -14,12 +14,12 @@
   "air": {"temp_c": 30, "dispersion": 0.991, "wall_loss": 1, "wall_loss_mode": "release_only"},
   "bore": {"origin": "window", "profile_mm": [[0, 11.8], [298.2, 11.8]]},
   "holes": [
-    {"id": "1", "pos_mm": 116.525, "dia_mm": 4.45, "chimney_mm": 0.4, "side": "front"},
-    {"id": "2", "pos_mm": 136.9, "dia_mm": 5.8, "chimney_mm": 0.4, "side": "front"},
+    {"id": "1", "pos_mm": 116.52499999999998, "dia_mm": 4.45, "chimney_mm": 0.4, "side": "front"},
+    {"id": "2", "pos_mm": 136.89999999999998, "dia_mm": 5.8, "chimney_mm": 0.4, "side": "front"},
     {"id": "3", "pos_mm": 160.2, "dia_mm": 5.1, "chimney_mm": 0.4, "side": "front"},
-    {"id": "4", "pos_mm": 181.525, "dia_mm": 4.75, "chimney_mm": 0.4, "side": "front"},
-    {"id": "5", "pos_mm": 200.25, "dia_mm": 6, "chimney_mm": 0.4, "side": "front"},
-    {"id": "6", "pos_mm": 225.4, "dia_mm": 6, "chimney_mm": 0.4, "side": "front"},
+    {"id": "4", "pos_mm": 181.52499999999998, "dia_mm": 4.75, "chimney_mm": 0.4, "side": "front"},
+    {"id": "5", "pos_mm": 200.24999999999997, "dia_mm": 6, "chimney_mm": 0.4, "side": "front"},
+    {"id": "6", "pos_mm": 225.39999999999998, "dia_mm": 6, "chimney_mm": 0.4, "side": "front"},
     {"id": "R4", "pos_mm": 259.6, "dia_mm": 8.4, "chimney_mm": 0.4, "side": "front"}
   ],
   "exciter": {
@@ -51,7 +51,7 @@
       {"hole": "6", "sensor": "R3", "curve": [[0, 0], [1, 1]]},
       {"hole": "R4", "sensor": "R4", "curve": [[0, 0], [1, 1]]}
     ],
-    "breath": {"unit": "max_pressure", "gate_pa": 8, "curve": [[0, 0], [1.25, 1.25]], "pad_max": 1.25}
+    "breath": {"unit": "max_pressure", "gate_pa": 8, "pad_max": 1.25}
   },
   "fingerings": {
     "notation": "warbl9",

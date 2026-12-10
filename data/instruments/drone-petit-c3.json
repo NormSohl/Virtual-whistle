@@ -1,6 +1,6 @@
 {
   "format": "vw-instrument",
-  "schema_version": "0.1.0",
+  "schema_version": "0.2.0",
   "id": "drone-petit-c3",
   "version": "2026.12.04",
   "engine": {"model": "vw.chanter/1", "min_engine": "1.0.0"},
@@ -23,12 +23,12 @@
   "holes": [],
   "exciter": {
     "type": "staple_reed",
-    "opening_mm": 0.3,
+    "opening_m": 0.0003,
     "stiffness_pa_per_m": 36666667,
     "resonance_hz": 3333.3,
     "q": 10,
-    "width_mm": 4.5,
-    "staple_area_mm2": 0,
+    "width_m": 0.0045,
+    "staple_area_m2": 0,
     "recovery": 0,
     "cavity_cm3": 0
   },

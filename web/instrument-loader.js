@@ -1,98 +1,211 @@
-// Draft loader (not yet used by the play page): a vw-instrument file (format 0.1) -> the inputs today's engine classes take, built with the same
-// unit conversions each engine uses now. This is the piece the web page, the Daisy and an iPad app would each have.
-const SENS = ['T', 'L1', 'L2', 'L3', 'R1', 'R2', 'R3', 'R4', 'B'];
-const ENGINE_VERSION = '1.0.0';
-const MODELS = ['vw.flue/1', 'vw.reed/1', 'vw.chanter/1'];   // what this engine build can play
+// Instrument files (vw-instrument, schema 0.2) -> the play page's VW_INSTRUMENTS entries.
+// build.py inlines this after the model files, with the bundled files (data/instruments) as VW_BUILTIN_FILES, so the
+// page and its audio worklet build their instruments from the files. Values are stored in the units each engine takes,
+// at full precision, so loading copies them (or repeats the engine's own arithmetic) and the sound is bit-identical to
+// the hand-written entries in the model files (tools/instruments/null-test.js checks the page's own audio path).
+// A downloaded file goes through the same functions: vwInstallInstruments keeps the bundled file whenever another fails.
+const VW_SENSORS = ['T', 'L1', 'L2', 'L3', 'R1', 'R2', 'R3', 'R4', 'B'];
+const VW_ENGINE_VERSION = '1.0.0';
+const VW_SCHEMA = [0, 2];   // major.minor of the format this loader reads
+const VW_MODELS = ['vw.flue/1', 'vw.reed/1', 'vw.chanter/1'];   // the engines this build can play
+// Page keys of the bundled instruments, kept so saved choices, the help notes and the tests still find them.
+const VW_PAGE_KEYS = { 'generation-d': 'generationD', 'generation-d-low-c': 'generationDLowC', 'duduk-a': 'duduk', 'duduk-a-extended': 'dudukX',
+  'cornemuse-23-c': 'cornemuseCOctave', 'cornemuse-23-c-equal': 'cornemuseCOctaveEqual', 'cornemuse-16-g': 'cornemuseGStaple', 'cornemuse-16-g-equal': 'cornemuseGStapleEqual' };
+// Lowest model rate the page runs at (44.1 kHz x 2): hole spacing is checked there.
+const VW_MIN_MODEL_RATE = 88200;
 
-// Piecewise-linear table, held flat beyond its ends (breath curves, sensor curves).
-function curveFn(pts) {
+// Piecewise-linear table. Past the last x it follows the last segment; the result is held inside the table's y range.
+// Each segment is y0 + (y1 - y0) * (x - x0) / (x1 - x0), in that order, so a table repeats the engines' breath maps exactly.
+function vwCurve(pts) {
+  let lo = Infinity, hi = -Infinity;
+  for (const [, y] of pts) { lo = Math.min(lo, y); hi = Math.max(hi, y); }
   return (x) => {
-    if (x <= pts[0][0]) return pts[0][1];
-    for (let i = 1; i < pts.length; i++) if (x <= pts[i][0]) return pts[i - 1][1] + (x - pts[i - 1][0]) / (pts[i][0] - pts[i - 1][0]) * (pts[i][1] - pts[i - 1][1]);
-    return pts[pts.length - 1][1];
+    if (x < pts[0][0]) return pts[0][1];
+    let i = 1;
+    while (i < pts.length - 1 && !(x < pts[i][0])) i++;
+    const x0 = pts[i - 1][0], y0 = pts[i - 1][1], x1 = pts[i][0], y1 = pts[i][1];
+    return Math.min(hi, Math.max(lo, y0 + (y1 - y0) * (x - x0) / (x1 - x0)));
   };
 }
-const inverse = (pts) => curveFn(pts.map(([a, b]) => [b, a]));
-const semver = (v) => v.split('.').map(Number);
-const older = (a, b) => { const x = semver(a), y = semver(b); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] < y[i]; return false; };
+// Breath: the pad value (0..pad_max) -> the model's breath, through the curve over the normalised pad (0..1).
+function vwBreathFn(br) {
+  const c = vwCurve(br.curve), pad = br.pad_max;
+  return (b) => c(Math.max(0, b) / pad);
+}
+function vwBreathInverse(br) {   // for drawing the pad's bands
+  const c = vwCurve(br.curve.map(([x, y]) => [y, x])), pad = br.pad_max;
+  return (y) => c(y) * pad;
+}
 
-// Checks a file can be played by this engine; returns a list of problems (empty = fine).
-function check(f, sampleRate = 48000) {
-  const p = [];
-  if (f.format !== 'vw-instrument') p.push('not a vw-instrument file');
-  if (semver(f.schema_version)[0] !== 0) p.push('schema major version ' + f.schema_version + ' not understood');
-  if (!MODELS.includes(f.engine.model)) p.push('engine model ' + f.engine.model + ' needs an app update');
-  if (older(ENGINE_VERSION, f.engine.min_engine)) p.push('needs engine ' + f.engine.min_engine);
-  const prof = f.bore.profile_mm;
+const vwSemver = (v) => String(v).split('.').map(Number);
+function vwOlder(a, b) { const x = vwSemver(a), y = vwSemver(b); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); return false; }
+
+// Can this engine play the file? A list of problems (empty = fine). files: the others by id, for drone parts.
+function vwCheckInstrument(f, files = {}, sampleRate = VW_MIN_MODEL_RATE) {
+  if (!f || typeof f !== 'object') return ['not an object'];
+  if (f.format !== 'vw-instrument') return ['not a vw-instrument file'];
+  const sv = vwSemver(f.schema_version);
+  if (sv[0] !== VW_SCHEMA[0] || sv[1] !== VW_SCHEMA[1]) return ['schema ' + f.schema_version + ' not understood (this page reads ' + VW_SCHEMA.join('.') + ')'];
+  if (!f.engine || !VW_MODELS.includes(f.engine.model)) return ['engine ' + (f.engine && f.engine.model) + ' needs a newer page'];
+  if (vwOlder(VW_ENGINE_VERSION, f.engine.min_engine)) return ['needs engine ' + f.engine.min_engine];
+  const p = [], num = (v) => typeof v === 'number' && Number.isFinite(v);
+  const prof = f.bore && f.bore.profile_mm, model = f.engine.model;
+  if (!f.meta || !f.air || !f.exciter || !f.output || !num(f.output.raw_peak)) return ['missing meta, air, exciter or output'];
+  if (!Array.isArray(prof) || prof.length < 2 || !prof.every((q) => Array.isArray(q) && num(q[0]) && num(q[1]) && q[1] > 0)) return ['bad bore profile'];
   for (let i = 1; i < prof.length; i++) if (!(prof[i][0] > prof[i - 1][0])) p.push('bore profile not increasing at point ' + i);
-  if (f.engine.model !== 'vw.chanter/1' && new Set(prof.map((q) => q[1])).size !== 1) p.push(f.engine.model + ' takes a cylindrical bore only');
-  const L = prof[prof.length - 1][0];
+  if (model === 'vw.flue/1' && new Set(prof.map((q) => q[1])).size !== 1) p.push('vw.flue/1 takes a cylindrical bore only');
+  if (model === 'vw.reed/1' && !(prof.length === 2 && prof[0][0] === 0 && prof[0][1] === 12 && prof[1][1] === 12 && typeof f.bore.reed_section_mm === 'number')) p.push('vw.reed/1 takes a 12 mm cylinder from the body top, below a reed section');
+  if (!Array.isArray(f.holes) || !f.holes.every((h) => num(h.pos_mm) && num(h.dia_mm) && h.dia_mm > 0)) p.push('bad holes');
+  if (p.length) return p;
+  if (model === 'vw.reed/1' && f.holes.some((h) => h.chimney_mm !== 5)) p.push('vw.reed/1 takes 5 mm hole chimneys');
+  // Hole spacing at the model rate, as each engine's own check (which would throw): bore segments of at least 2 samples
+  // of travel (the chanter 2.05), at most 1021; the duduk's holes sit below its reed section.
+  const L = prof[prof.length - 1][0], off = model === 'vw.reed/1' ? f.bore.reed_section_mm : 0;
   const c = 331.3 * Math.sqrt((f.air.temp_c + 273.15) / 273.15) * f.air.dispersion;
-  const minMm = 2.05 * c / sampleRate * 1000;
-  const pos = f.holes.map((h) => (h.pos_mm + (h.shift_mm || 0)) + (f.bore.reed_section_mm || 0));
-  for (let i = 0; i < pos.length; i++) {
-    const prev = i ? pos[i - 1] : 0;
-    if (pos[i] - prev < minMm) p.push(`hole ${f.holes[i].id} is ${(pos[i] - prev).toFixed(1)} mm from the one above; needs ${minMm.toFixed(1)} mm at ${sampleRate} Hz`);
+  const minMm = (model === 'vw.chanter/1' ? 2.05 : 2) * c / sampleRate * 1000, maxMm = 1021 * c / sampleRate * 1000;
+  const x = [0, ...f.holes.map((h) => off + h.pos_mm + (h.shift_mm || 0)), off + L];
+  for (let i = 1; i < x.length; i++) {
+    const what = i < x.length - 1 ? 'hole ' + f.holes[i - 1].id : 'the foot';
+    if (x[i] - x[i - 1] < minMm) p.push(what + ' is ' + (x[i] - x[i - 1]).toFixed(2) + ' mm below the one above; needs ' + minMm.toFixed(2) + ' mm at ' + sampleRate + ' Hz');
+    if (x[i] - x[i - 1] > maxMm) p.push(what + ' is too far below the one above for ' + sampleRate + ' Hz');
   }
-  if (pos.length && L - pos[pos.length - 1] < minMm) p.push('last hole too near the foot');
-  for (const m of (f.controls && f.controls.holes) || []) {
+  if (f.meta.role === 'component') return p;
+  const ctl = f.controls || {};
+  if (!Array.isArray(ctl.holes) || !ctl.breath || !num(ctl.breath.pad_max)) return p.concat('missing controls');
+  for (const m of ctl.holes) {
     if (!f.holes.some((h) => h.id === m.hole)) p.push('control for unknown hole ' + m.hole);
-    if (m.sensor && !SENS.includes(m.sensor)) p.push('unknown sensor ' + m.sensor);
+    if (m.sensor && !VW_SENSORS.includes(m.sensor)) p.push('unknown sensor ' + m.sensor);
   }
+  for (const h of f.holes) if (!ctl.holes.some((m) => m.hole === h.id)) p.push('hole ' + h.id + ' has no control');
   for (const n of (f.fingerings && f.fingerings.chart) || []) if (!/^[xoh-]{9}$/.test(n.pattern)) p.push('bad pattern for ' + n.note);
+  if (f.drones && f.drones.parts) for (const q of f.drones.parts) {
+    const d = files[q.instrument];
+    if (!d) p.push('drone ' + q.instrument + ' missing');
+    else p.push(...vwCheckInstrument(d, files, sampleRate).map((s) => 'drone ' + q.instrument + ': ' + s));
+  }
   return p;
 }
 
-// WARBL sensors (0 covered .. 1 open, in SENS order) -> openness of each model hole, in bore order.
-function holeOpenness(f, sensors) {
-  return f.holes.map((h) => {
-    const m = f.controls.holes.find((q) => q.hole === h.id);
-    return m.fixed !== undefined ? m.fixed : curveFn(m.curve)(sensors[SENS.indexOf(m.sensor)]);
-  });
+// Chart pattern in sensor form (thumb x/h/o, L1..R4 x/o, then the bell) -> the page's chart form (thumb, then 1 = closed).
+const vwChartPattern = (s) => s[0] + Array.from(s.slice(1, 8), (c) => (c === 'x' ? '1' : '0')).join('');
+// Sensor form -> the duduk's ten model holes, 'x' closed / 'o' open (the keys of its lip fork rows).
+const vwDudukHolePattern = (s) => ({ x: 'xx', h: 'xo', o: 'oo' })[s[0]] + s.slice(1, 8) + s[8];
+
+// Chanter or drone data, as VwCornemuse and VwDrone take it.
+function vwChanterData(f) {
+  const X = f.exciter, prof = f.bore.profile_mm;
+  const d = { profX: prof.map((q) => q[0]), profD: prof.map((q) => q[1]), reedVolume: X.cavity_cm3, maxStep: f.bore.max_step_mm, tempC: f.air.temp_c,
+    holePos: f.holes.map((h) => h.pos_mm), holeDia: f.holes.map((h) => h.dia_mm), holeWall: f.holes.map((h) => h.chimney_mm),
+    reed: { opening: X.opening_m, width: X.width_m, freqHz: X.resonance_hz, q: X.q, stiffness: X.stiffness_pa_per_m, stapleArea: X.staple_area_m2, recovery: X.recovery },
+    rawPeak: f.output.raw_peak };
+  if (f.meta.note) d.note = f.meta.note;
+  if (f.output.fundamental_peak !== undefined) d.h1 = f.output.fundamental_peak;
+  return d;
 }
 
-// Engine inputs, per model. Conversions follow each engine as it is today (whistle /1000, duduk *1e-3 inside, chanter mm).
-function build(f, files) {
-  const X = f.exciter, prof = f.bore.profile_mm, L = prof[prof.length - 1][0];
-  if (f.engine.model === 'vw.flue/1') {
-    const d = prof[0][1];
-    return { model: 'flue', geometry: {
-      boreRadius: d / 2 / 1000, length: L / 1000,
-      holePos: f.holes.map((h) => h.pos_mm / 1000), holeRadius: f.holes.map((h) => h.dia_mm / 2 / 1000), chimney: f.holes.map((h) => h.chimney_mm / 1000),
-      windowLength: X.window_length_mm / 1000, windowWidth: X.window_width_mm / 1000, windowWall: X.window_wall_mm / 1000, windowScale: X.window_scale },
+// One playable file -> a VW_INSTRUMENTS entry, with the fields the model files' own entries have (the page reads those).
+function vwPageEntry(f, files = {}) {
+  const model = f.engine.model, ctl = f.controls, prof = f.bore.profile_mm, X = f.exciter, out = f.output;
+  const holes = ctl.holes.filter((m) => { const i = VW_SENSORS.indexOf(m.sensor); return i >= 1 && i <= 7; }).length;
+  const tracker = out.pitch_tracker || {};
+  const rawGain = out.target_peak / out.raw_peak;
+  if (model === 'vw.flue/1') {
+    const L = prof[prof.length - 1][0], d = prof[0][1];
+    return { name: f.meta.name, holes, midiNote: out.midi_center_note, tracker,
+      geometry: () => ({
+        boreRadius: d / 2 / 1000, length: L / 1000,
+        holePos: f.holes.map((h) => h.pos_mm / 1000), holeRadius: f.holes.map((h) => h.dia_mm / 2 / 1000), chimney: f.holes.map((h) => h.chimney_mm / 1000),
+        windowLength: X.window_length_mm / 1000, windowWidth: X.window_width_mm / 1000, windowWall: X.window_wall_mm / 1000, windowScale: X.window_scale }),
       settings: { tempC: f.air.temp_c, dispersion: f.air.dispersion, footLoss: X.foot_loss, radiation: X.radiation, jetRatio: X.jet_ratio,
         jetReflection: X.jet_reflection, jetGain: X.jet_gain, noiseGain: X.noise_gain, jetOffset: X.jet_offset, jetStrouhal: X.jet_strouhal,
-        jetLpOrder: X.jet_lowpass_order, maxPressurePa: X.max_pressure_pa, jetDelayRise: X.jet_delay_rise, jetCutoffHz: X.jet_cutoff_hz, wallLoss: 0 },
-      wall: { scale: f.air.wall_loss, releaseOnly: f.air.wall_loss_mode === 'release_only' }, rawGain: f.output.target_peak / f.output.raw_peak };
+        jetLpOrder: X.jet_lowpass_order, maxPressurePa: X.max_pressure_pa, jetDelayRise: X.jet_delay_rise, jetCutoffHz: X.jet_cutoff_hz } };
   }
-  if (f.engine.model === 'vw.reed/1') {
-    const r = prof[0][1] / 2, area = Math.PI * r * r, lip = f.controls.lip;
-    const toModel = (s) => ({ x: 'xx', h: 'xo', o: 'oo' })[s[0]] + s.slice(1, 8) + s[8];
-    return { model: 'reed', p: {
-      reedLength: f.bore.reed_section_mm, reedVolume: X.cavity_cm3 * 1000 / area, length: L - f.bore.reed_section_mm,
+  const br = ctl.breath, breathFn = vwBreathFn(br);
+  const e = { name: f.meta.name, holes, reed: true };
+  const bell = ctl.holes.some((m) => m.sensor === 'B');
+  if (!bell) e.bell = false;
+  e.midiNote = out.midi_center_note;
+  const fg = f.fingerings || {};
+  // The page's chart form has no bell, so an instrument that plays its bell keeps the page's own note list.
+  if (!bell && fg.chart) e.chart = fg.chart.map((n) => [n.note, vwChartPattern(n.pattern)]);
+  if (fg.thumb && fg.thumb.mode === 'linear') { e.thumbLinear = true; e.thumbHalf = fg.thumb.half_cover; }
+  e.breathMap = { model: breathFn, page: vwBreathInverse(br), kPa: br.closing_kpa, bands: br.bands };
+  e.tracker = tracker;
+  if (model === 'vw.reed/1') {
+    const lip = ctl.lip;
+    const p = { reedLength: f.bore.reed_section_mm, reedVolume: X.cavity_length_mm, length: prof[1][0],
       holePos: f.holes.map((h) => h.pos_mm), holeDia: f.holes.map((h) => h.dia_mm), holeShift: f.holes.map((h) => h.shift_mm || 0),
       lipDepths: lip.depths_cents, lipFreqScale: lip.freq_scale_by_natural_fingering,
-      lipFork: Object.fromEntries(Object.entries(lip.freq_scale_by_pattern).map(([k, v]) => [toModel(k), v])), rawPeak: f.output.raw_peak },
-      reed: { opening: X.opening_mm / 1000, stiffness: X.stiffness_pa_per_m, freqHz: X.resonance_hz, q: X.q, width: X.width_mm / 1000 },
-      breath: curveFn(f.controls.breath.curve), rawGain: f.output.target_peak / f.output.raw_peak };
-  }
-  if (f.engine.model === 'vw.chanter/1') {
-    const reedSI = { opening: X.opening_mm / 1000, stiffness: X.stiffness_pa_per_m, freqHz: X.resonance_hz, q: X.q, width: X.width_mm / 1000,
-      stapleArea: X.staple_area_mm2 / 1e6, recovery: X.recovery };
-    const d = { profX: prof.map((q) => q[0]), profD: prof.map((q) => q[1]), reedVolume: X.cavity_cm3, maxStep: f.bore.max_step_mm, tempC: f.air.temp_c,
-      holePos: f.holes.map((h) => h.pos_mm), holeDia: f.holes.map((h) => h.dia_mm), holeWall: f.holes.map((h) => h.chimney_mm),
-      fingerHoles: f.controls ? f.controls.holes.filter((m) => m.sensor).length : 0, reed: reedSI, rawPeak: f.output.raw_peak };
-    if (f.output.fundamental_peak) d.h1 = f.output.fundamental_peak;
-    if (f.drones && files) {
-      const part = (k) => f.drones.parts.find((q) => q.key === k);
-      d.drone = build(files[part('level').instrument]).d; d.drone.note = files[part('level').instrument].meta.note;
-      d.petit = build(files[part('petitLevel').instrument]).d; d.petit.note = files[part('petitLevel').instrument].meta.note;
-      d.droneTrim = Math.pow(10, f.drones.trim_db / 20);
+      lipFork: Object.fromEntries(Object.entries(lip.freq_scale_by_pattern || {}).map(([k, v]) => [vwDudukHolePattern(k), v])),
+      rawPeak: out.raw_peak,
+      reed: { opening: X.opening_m, stiffness: X.stiffness_pa_per_m, freqHz: X.resonance_hz, q: X.q, width: X.width_m }, breathFn };
+    e.lip = true;
+    if (f.drones) {
+      e.drones = [['off', 'Off']].concat(f.drones.notes.map((n) => [vwChartPattern(n.pattern), n.label]));
+      e.droneDefault = vwChartPattern(f.drones.default_pattern);
     }
-    if (f.controls) d.breathFn = curveFn(f.controls.breath.curve);
-    return { model: 'chanter', d, rawGain: f.output.target_peak / f.output.raw_peak };
+    e.make = (sampleRate) => ({ w: new VwDuduk(sampleRate, p), rawGain });
+    return e;
   }
-  throw new Error('unknown model ' + f.engine.model);
+  // vw.chanter/1: a cornemuse chanter; its drones come from their own files.
+  const d = vwChanterData(f);
+  d.fingerHoles = ctl.holes.filter((m) => m.sensor).length;
+  d.breathFn = breathFn;
+  if (f.drones) {
+    const part = (k) => f.drones.parts.find((q) => q.key === k);
+    const grand = part('level'), petit = part('petitLevel');
+    d.drone = vwChanterData(files[grand.instrument]);
+    if (petit) d.petit = vwChanterData(files[petit.instrument]);
+    d.droneTrim = Math.pow(10, f.drones.trim_db / 20);
+    e.droneParts = f.drones.parts.map((q) => [q.key, q.label]);
+    e.droneLevel = grand.default_level; e.droneMax = grand.max_level;
+  }
+  e.make = (sampleRate) => ({ w: new VwCornemuse(sampleRate, d), rawGain });
+  return e;
 }
 
-if (typeof module !== 'undefined') module.exports = { SENS, ENGINE_VERSION, MODELS, curveFn, inverse, check, holeOpenness, build };
+// Build an entry's engine once at the page's lowest model rate (throws if the engine refuses it).
+const vwTryBuild = (e) => (e.make ? e.make(VW_MIN_MODEL_RATE) : new VwWhistle(e.geometry(), Object.assign({ sampleRate: VW_MIN_MODEL_RATE }, e.settings)));
+
+// Fill VW_INSTRUMENTS from the files. builtin: the files shipped with the page. extra: files from elsewhere (a download,
+// a cache). An extra file replaces the bundled one with its id only when it, and every drone it names, passes
+// vwCheckInstrument and builds; otherwise the bundled file stays. Returns { used: { key: 'builtin' | 'extra' }, problems }.
+function vwInstallInstruments(target, builtin, extra = []) {
+  const report = { used: {}, problems: [] };
+  const byId = {};
+  for (const f of builtin) byId[f.id] = f;
+  const pool = Object.assign({}, byId);
+  for (const f of extra) {
+    const id = f && typeof f.id === 'string' ? f.id : '?';
+    const trial = Object.assign({}, pool, { [id]: f });
+    let probs;
+    try { probs = vwCheckInstrument(f, trial); } catch (err) { probs = ['unreadable: ' + err.message]; }
+    if (!probs.length && f.meta.role !== 'component') {
+      try { vwTryBuild(vwPageEntry(f, trial)); } catch (err) { probs = ['does not build: ' + err.message]; }
+    }
+    if (probs.length) report.problems.push({ id, problems: probs });
+    else pool[id] = f;
+  }
+  const entries = {};
+  for (const f of Object.values(pool)) {
+    if (f.meta.role === 'component') continue;
+    const key = VW_PAGE_KEYS[f.id] || f.id;
+    try {
+      const e = vwPageEntry(f, pool);
+      const fromElsewhere = (id) => pool[id] !== byId[id];
+      if (fromElsewhere(f.id) || (f.drones && (f.drones.parts || []).some((q) => fromElsewhere(q.instrument)))) vwTryBuild(e);   // bundled-only entries are tested in the repo
+      entries[key] = e; report.used[key] = pool[f.id] === byId[f.id] ? 'builtin' : 'extra';
+    } catch (err) {
+      report.problems.push({ id: f.id, problems: ['does not build: ' + err.message] });
+      if (byId[f.id]) { entries[key] = vwPageEntry(byId[f.id], byId); report.used[key] = 'builtin'; }
+    }
+  }
+  for (const k of Object.keys(target)) delete target[k];
+  for (const f of builtin) { const k = VW_PAGE_KEYS[f.id] || f.id; if (entries[k]) target[k] = entries[k]; }   // bundled order first
+  for (const [k, v] of Object.entries(entries)) if (!(k in target)) target[k] = v;
+  return report;
+}
+
+if (typeof VW_BUILTIN_FILES !== 'undefined' && typeof VW_INSTRUMENTS !== 'undefined') vwInstallInstruments(VW_INSTRUMENTS, VW_BUILTIN_FILES);
+
+if (typeof module !== 'undefined') module.exports = { VW_SENSORS, VW_ENGINE_VERSION, VW_SCHEMA, VW_MODELS, VW_PAGE_KEYS, VW_MIN_MODEL_RATE, vwCurve, vwBreathFn, vwBreathInverse, vwCheckInstrument, vwPageEntry, vwInstallInstruments, vwChartPattern, vwDudukHolePattern };

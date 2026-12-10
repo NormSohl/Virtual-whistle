@@ -7,11 +7,12 @@ const E = require('./engine.js')(repo);
 const tpl = fs.readFileSync(path.join(repo, 'web/play.template.html'), 'utf8');
 const grab = (name) => { const m = tpl.match(new RegExp('const ' + name + ' = ([\\s\\S]*?\\n[\\]}]);')); return vm.runInNewContext('(' + m[1] + ')'); };
 const REG = grab('REG'), NOTES = grab('NOTES');
-const SCHEMA = '0.1.0', ENGINE = '1.0.0';
+const SCHEMA = '0.2.0', ENGINE = '1.0.0';
 const SENS = ['T', 'L1', 'L2', 'L3', 'R1', 'R2', 'R3', 'R4', 'B'];
 const files = [];
-// Numbers to 9 significant digits (drops float noise such as 116.52499999999998); short arrays on one line.
-const tidy = (v) => (typeof v === 'number' ? +v.toPrecision(9) : Array.isArray(v) ? v.map(tidy) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, tidy(x)])) : v);
+// Numbers are written at full precision (JSON keeps every double exactly), in the units each engine takes, so the page
+// loads exactly the values it played before. Short arrays on one line.
+const DUDUK_BREATH = vm.runInNewContext('(' + tpl.match(/const DUDUK_BREATH = (\{[\s\S]*?\});/)[1] + ')', { vwDudukBreath: null, vwDudukPageBreath: null });
 function fmt(v, ind = '') {
   const flat = (a) => Array.isArray(a) && a.every((x) => x === null || typeof x !== 'object' || (Array.isArray(x) && x.every((y) => typeof y !== 'object' || y === null)));
   if (Array.isArray(v)) {
@@ -26,7 +27,7 @@ function fmt(v, ind = '') {
   }
   return JSON.stringify(v);
 }
-const write = (o) => { o = tidy(o); fs.writeFileSync(path.join(out, o.id + '.json'), fmt(o) + '\n'); files.push(o); };
+const write = (o) => { fs.writeFileSync(path.join(out, o.id + '.json'), fmt(o) + '\n'); files.push(o); };
 const head = (id, version, model, meta) => ({ format: 'vw-instrument', schema_version: SCHEMA, id, version,
   engine: { model, min_engine: ENGINE }, meta: Object.assign({ a4_hz: 440 }, meta) });
 
@@ -53,7 +54,7 @@ function whistle(id, name, g6, lowC, desc) {
       jet_cutoff_hz: S.jetCutoffHz, jet_delay_rise: S.jetDelayRise, foot_loss: S.footLoss, radiation: S.radiation },
     controls: {
       holes: holes.map((h, i) => ({ hole: h.id, sensor: SENS[1 + i], curve: [[0, 0], [1, 1]] })),
-      breath: { unit: 'max_pressure', gate_pa: 8, curve: [[0, 0], [1.25, 1.25]], pad_max: 1.25 },
+      breath: { unit: 'max_pressure', gate_pa: 8, pad_max: 1.25 },   // no curve: the pad value goes to the jet as is
     },
     fingerings: { notation: 'warbl9', chart },
     output: { raw_peak: 1100, target_peak: 1100, pitch_tracker: {}, midi_center_note: 86 },
@@ -67,7 +68,6 @@ const R = E.VW_REED_DEFAULT;
 const toSensors = (p10) => { const t = { xx: 'x', xo: 'h', oo: 'o' }[p10.slice(0, 2)] || '?'; return t + p10.slice(2, 9) + p10[9]; };
 const chartToSensors = (c, bell) => c[0] + [...c.slice(1)].map((b) => (b === '1' ? 'x' : 'o')).join('') + bell;
 function duduk(id, name, p, extended, desc) {
-  const area = Math.PI * 6 * 6;   // mm2, 12 mm bore
   const holeIds = ['top', 'Th', 'L1', 'L2', 'L3', 'R1', 'R2', 'R3', 'R4', 'back'];
   const holes = p.holePos.map((x, i) => ({ id: holeIds[i], pos_mm: x, shift_mm: p.holeShift[i], dia_mm: p.holeDia[i], chimney_mm: 5, side: i === 1 || i === 9 ? 'back' : 'front' }));
   const natural = [['E3', 0], ['F#3', 1], ['G#3', 2], ['A3', 3], ['B3', 4], ['C#4', 5], ['D4', 6], ['E4', 7], ['F#4', 8], ['G#4', 9], ['A4', 10]]
@@ -81,19 +81,20 @@ function duduk(id, name, p, extended, desc) {
   ];
   return Object.assign(head(id, extended ? '2026.12.01' : '2026.12.01', 'vw.reed/1', { name, family: 'duduk', tuning: extended ? 'natural scale plus forks' : 'natural scale', description: desc }), {
     air: { temp_c: 30, dispersion: 0.991, wall_loss: 1 },
-    bore: { origin: 'reed tip', profile_mm: [[0, 12], [p.reedLength + (p.length || 354), 12]], reed_section_mm: p.reedLength },
+    bore: { origin: 'body top', profile_mm: [[0, 12], [p.length || 354, 12]], reed_section_mm: p.reedLength },   // holes from the body top
     holes,
-    exciter: { type: 'reed', opening_mm: R.opening * 1000, stiffness_pa_per_m: R.stiffness, resonance_hz: R.freqHz, q: R.q, width_mm: R.width * 1000,
-      cavity_cm3: p.reedVolume * area / 1000 },
+    exciter: { type: 'reed', opening_m: R.opening, stiffness_pa_per_m: R.stiffness, resonance_hz: R.freqHz, q: R.q, width_m: R.width,
+      cavity_length_mm: p.reedVolume },   // the reed's cavity as a length of 12 mm bore
     controls: {
       holes: map,
-      breath: { unit: 'closing_pressure', gate_pa: 12, pad_max: 1.25, curve: [[0, 0], [0.05, 0.30], [1.25, 1.0]],
-        bands: [[0.31, 1.0, 'sounds'], [0.44, 0.60, 'steadiest pitch']] },
+      // curve over the normalised pad (0..1), as vwDudukBreath: 0.30 at the onset, then up to 1
+      breath: { unit: 'closing_pressure', closing_kpa: DUDUK_BREATH.kPa, gate_pa: 12, pad_max: E.VW_DUDUK_PAD_MAX,
+        curve: [[0, 0], [E.VW_DUDUK_ONSET, 0.30], [1, 1]], bands: DUDUK_BREATH.bands },
       lip: { type: 'reed_resonance', max_down_cents: E.VW_DUDUK_LIP_CENTS, up_opening_scale: 0.5, depths_cents: p.lipDepths,
         freq_scale_by_natural_fingering: p.lipFreqScale,
         freq_scale_by_pattern: Object.fromEntries(Object.entries(p.lipFork || {}).map(([k, v]) => [toSensors(k), v])) },
     },
-    fingerings: { notation: 'warbl9', pinch_open: 0.5, chart },
+    fingerings: { notation: 'warbl9', chart },
     drones: { kind: 'dam', label: 'Dam volume', default_level: 0.6, max_level: 1,
       notes: E.VW_DAM_NOTES.filter(([v]) => v !== 'off').map(([v, l]) => ({ pattern: chartToSensors(v, '-'), label: l })),
       default_pattern: chartToSensors('x1111100', '-'), breath: E.VW_DAM_BREATH, starts_at: E.VW_DAM_START, hold_s: E.VW_DAM_HOLD_S },
@@ -105,8 +106,8 @@ write(duduk('duduk-a-extended', 'Duduk (A), extended', E.VW_DUDUK_X, true, 'Seve
 
 // ------------------------------------------------------------------ drones and cornemuses (engine vw.chanter/1)
 const D = E.VW_DOUBLE_REED_DEFAULT;
-const reedOut = (r) => ({ type: 'staple_reed', opening_mm: r.opening * 1000, stiffness_pa_per_m: r.stiffness, resonance_hz: r.freqHz, q: r.q,
-  width_mm: r.width * 1000, staple_area_mm2: r.stapleArea * 1e6, recovery: r.recovery });
+const reedOut = (r) => ({ type: 'staple_reed', opening_m: r.opening, stiffness_pa_per_m: r.stiffness, resonance_hz: r.freqHz, q: r.q,
+  width_m: r.width, staple_area_m2: r.stapleArea, recovery: r.recovery });
 function drone(id, d, name) {
   const r = Object.assign({}, D, d.reed);
   return Object.assign(head(id, '2026.12.04', 'vw.chanter/1', { name, family: 'drone', role: 'component', note: d.note }), {
@@ -136,9 +137,11 @@ function cornemuse(id, name, d, key, tuning, isG, trimDb, thumbHalf, bandsMap) {
     exciter: Object.assign(reedOut(r), { cavity_cm3: d.reedVolume }),
     controls: {
       holes: map,
-      breath: { unit: 'closing_pressure', gate_pa: 12, pad_max: 1.25, curve: [[0, 0], [0.05, 0.42], [1.25, 0.95]], bands: cr.bands },
+      // curve over the normalised pad (0..1), as vwCornemuseOctBreath
+      breath: { unit: 'closing_pressure', closing_kpa: cr.kPa, gate_pa: 12, pad_max: E.VW_DUDUK_PAD_MAX,
+        curve: [[0, 0], [E.VW_CORNEMUSE_ONSET, E.VW_CORNEMUSE_LO], [1, E.VW_CORNEMUSE_OCT_HI]], bands: cr.bands },
     },
-    fingerings: { notation: 'warbl9', pinch_open: +(1 - thumbHalf).toFixed(6), chart: d.chart.map(([nm, c]) => ({ note: nm, pattern: chartToSensors(c, '-') })) },
+    fingerings: { notation: 'warbl9', thumb: { mode: 'linear', half_cover: thumbHalf }, chart: d.chart.map(([nm, c]) => ({ note: nm, pattern: chartToSensors(c, '-') })) },
     drones: { kind: 'bourdons', trim_db: trimDb, balance_ref: E.VW_DRONE_REF, bag: { starts_at: E.VW_DRONE_BAG[0], hold_between: [E.VW_DRONE_BAG[1], E.VW_DRONE_BAG[2]], hold_s: E.VW_DRONE_HOLD_S, fade_s: E.VW_DRONE_FADE_S },
       parts: [
         { key: 'level', instrument: isG ? 'drone-grand-g2' : 'drone-grand-c2', label: 'Grand bourdon (' + (isG ? 'G2' : 'C2') + ')', default_level: 0.5, max_level: 1.5, rel_db: 0 },

@@ -1,6 +1,6 @@
 {
   "format": "vw-instrument",
-  "schema_version": "0.1.0",
+  "schema_version": "0.2.0",
   "id": "duduk-a",
   "version": "2026.12.01",
   "engine": {"model": "vw.reed/1", "min_engine": "1.0.0"},
@@ -12,7 +12,7 @@
     "description": "Duduk in A after Maugeais & Dalmont (2024); reed and holes fitted with the C++ model."
   },
   "air": {"temp_c": 30, "dispersion": 0.991, "wall_loss": 1},
-  "bore": {"origin": "reed tip", "profile_mm": [[0, 12], [407, 12]], "reed_section_mm": 53},
+  "bore": {"origin": "body top", "profile_mm": [[0, 12], [354, 12]], "reed_section_mm": 53},
   "holes": [
     {"id": "top", "pos_mm": 45, "shift_mm": 0, "dia_mm": 9.538, "chimney_mm": 5, "side": "front"},
     {"id": "Th", "pos_mm": 57.3, "shift_mm": -0.43, "dia_mm": 11.5, "chimney_mm": 5, "side": "back"},
@@ -27,12 +27,12 @@
   ],
   "exciter": {
     "type": "reed",
-    "opening_mm": 0.3,
+    "opening_m": 0.0003,
     "stiffness_pa_per_m": 15000000,
     "resonance_hz": 480,
     "q": 3.3,
-    "width_mm": 18,
-    "cavity_cm3": 7.22918169
+    "width_m": 0.018,
+    "cavity_length_mm": 63.92
   },
   "controls": {
     "holes": [
@@ -49,9 +49,10 @@
     ],
     "breath": {
       "unit": "closing_pressure",
+      "closing_kpa": 4.5,
       "gate_pa": 12,
       "pad_max": 1.25,
-      "curve": [[0, 0], [0.05, 0.3], [1.25, 1]],
+      "curve": [[0, 0], [0.04, 0.3], [1, 1]],
       "bands": [[0.31, 1, "sounds"], [0.44, 0.6, "steadiest pitch"]]
     },
     "lip": {
@@ -77,7 +78,6 @@
   },
   "fingerings": {
     "notation": "warbl9",
-    "pinch_open": 0.5,
     "chart": [
       {"note": "E3", "pattern": "xxxxxxxxx"},
       {"note": "F#3", "pattern": "xxxxxxxxo"},

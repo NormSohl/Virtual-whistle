@@ -810,7 +810,8 @@ const VW_INSTRUMENTS = {
 function vwMakeVariant(mode, sampleRate, inst = 'generationD') {
   if (VW_INSTRUMENTS[inst].make) return VW_INSTRUMENTS[inst].make(sampleRate);   // other engines (web/reed-model.js)
   const p = mode === 'retuned' ? VW_PRESETS.generationDWall : VW_PRESETS.generationD;
-  const w = new VwWhistle(VW_INSTRUMENTS[inst].geometry(), Object.assign({ sampleRate }, p.settings));
+  // settings: the instrument file's air and jet values (web/instrument-loader.js); the preset's refit overrides them.
+  const w = new VwWhistle(VW_INSTRUMENTS[inst].geometry(), Object.assign({ sampleRate }, VW_INSTRUMENTS[inst].settings, p.settings));
   if (mode === 'release') w.setWallLoss(1, true);
   return { w, rawGain: p.rawGain };
 }
@@ -1028,7 +1029,9 @@ function vwDudukPageBreath(reedBreath) {   // inverse, for the pad's bands
 class VwDuduk {
   constructor(sampleRate, p = VW_DUDUK_A) {
     this.p = p;
-    this.m = new VwReedInstrument(vwDudukGeometry(p), VW_REED_DEFAULT, { sampleRate });
+    // p.reed / p.breathFn: set when the instrument comes from a file (web/instrument-loader.js); same values as the defaults.
+    this.m = new VwReedInstrument(vwDudukGeometry(p), p.reed || VW_REED_DEFAULT, { sampleRate });
+    this.breathFn = p.breathFn || vwDudukBreath;
     this.nh = this.m.nh;
     this.lip = 0; this.modelBreath = 0; this.openScale = 1; this.freqScale = 1;
     // Fork lip rows as [open flags per hole, row], matched without allocating (setLip runs every block)
@@ -1047,7 +1050,7 @@ class VwDuduk {
   }
   setOpenness(i, o, force) { this.m.setOpenness(i, o, force); }
   setBreath(b) {
-    this.modelBreath = vwDudukBreath(b); this.m.setBreath(this.modelBreath);
+    this.modelBreath = this.breathFn(b); this.m.setBreath(this.modelBreath);
     if (this.dam) {   // the dam player: steady breath at the steadiest pitch, ramped in/out over ~70 ms of blocks
       // Norm 2026-12-04, as the cornemuse drones: no dam until the melody sounds, and it plays on until the
       // melody has been quiet for VW_DAM_HOLD_S (counted in process()), then dies away.
@@ -1655,6 +1658,232 @@ class VwPitchTracker {
 }
 
 if (typeof module !== 'undefined') module.exports = { VwPitchTracker };
+
+const VW_BUILTIN_FILES = [
+{"format":"vw-instrument","schema_version":"0.2.0","id":"generation-d","version":"2026.11.30","engine":{"model":"vw.flue/1","min_engine":"1.0.0"},"meta":{"a4_hz":440,"name":"Generation D","family":"whistle","tuning":"as measured","description":"Norm's Generation D penny whistle, from the calibrated impedance model."},"air":{"temp_c":30,"dispersion":0.991,"wall_loss":1,"wall_loss_mode":"release_only"},"bore":{"origin":"window","profile_mm":[[0,11.8],[263.4,11.8]]},"holes":[{"id":"1","pos_mm":116.52499999999998,"dia_mm":4.45,"chimney_mm":0.4,"side":"front"},{"id":"2","pos_mm":136.89999999999998,"dia_mm":5.8,"chimney_mm":0.4,"side":"front"},{"id":"3","pos_mm":160.2,"dia_mm":5.1,"chimney_mm":0.4,"side":"front"},{"id":"4","pos_mm":181.52499999999998,"dia_mm":4.75,"chimney_mm":0.4,"side":"front"},{"id":"5","pos_mm":200.24999999999997,"dia_mm":6,"chimney_mm":0.4,"side":"front"},{"id":"6","pos_mm":225.39999999999998,"dia_mm":6,"chimney_mm":0.4,"side":"front"}],"exciter":{"type":"jet","window_length_mm":5,"window_width_mm":7.7,"window_wall_mm":2,"window_scale":0.92,"max_pressure_pa":1500,"jet_ratio":1,"jet_reflection":1,"jet_gain":-100,"noise_gain":0.002,"jet_offset":0.1,"jet_strouhal":0.2,"jet_lowpass_order":2,"jet_cutoff_hz":8000,"jet_delay_rise":0.003,"foot_loss":1,"radiation":true},"controls":{"holes":[{"hole":"1","sensor":"L1","curve":[[0,0],[1,1]]},{"hole":"2","sensor":"L2","curve":[[0,0],[1,1]]},{"hole":"3","sensor":"L3","curve":[[0,0],[1,1]]},{"hole":"4","sensor":"R1","curve":[[0,0],[1,1]]},{"hole":"5","sensor":"R2","curve":[[0,0],[1,1]]},{"hole":"6","sensor":"R3","curve":[[0,0],[1,1]]}],"breath":{"unit":"max_pressure","gate_pa":8,"pad_max":1.25}},"fingerings":{"notation":"warbl9","chart":[{"note":"D","pattern":"-xxxxxx--","breath_bands":[[0.05,0.15],[0.2,0.5]]},{"note":"E","pattern":"-xxxxxo--","breath_bands":[[0.1,0.2],[0.25,0.6]]},{"note":"F#","pattern":"-xxxxoo--","breath_bands":[[0.1,0.25],[0.3,0.8]]},{"note":"G","pattern":"-xxxooo--","breath_bands":[[0.1,0.25],[0.3,0.9]]},{"note":"A","pattern":"-xxoooo--","breath_bands":[[0.1,0.35],[0.4,1.1]]},{"note":"B","pattern":"-xooooo--","breath_bands":[[0.15,0.45],[0.5,1.25]]},{"note":"C#","pattern":"-oooooo--","breath_bands":[[0.15,0.5],[0.55,1.25]]},{"note":"D'","pattern":"-oxxxxx--","breath_bands":[null,[0.25,0.6]]}]},"output":{"raw_peak":1100,"target_peak":1100,"pitch_tracker":{},"midi_center_note":86}},
+{"format":"vw-instrument","schema_version":"0.2.0","id":"generation-d-low-c","version":"2026.11.30","engine":{"model":"vw.flue/1","min_engine":"1.0.0"},"meta":{"a4_hz":440,"name":"Generation D + low C (R4)","family":"whistle","tuning":"as measured","description":"Generation D lengthened with a low C hole for the R4 little finger (open by default)."},"air":{"temp_c":30,"dispersion":0.991,"wall_loss":1,"wall_loss_mode":"release_only"},"bore":{"origin":"window","profile_mm":[[0,11.8],[298.2,11.8]]},"holes":[{"id":"1","pos_mm":116.52499999999998,"dia_mm":4.45,"chimney_mm":0.4,"side":"front"},{"id":"2","pos_mm":136.89999999999998,"dia_mm":5.8,"chimney_mm":0.4,"side":"front"},{"id":"3","pos_mm":160.2,"dia_mm":5.1,"chimney_mm":0.4,"side":"front"},{"id":"4","pos_mm":181.52499999999998,"dia_mm":4.75,"chimney_mm":0.4,"side":"front"},{"id":"5","pos_mm":200.24999999999997,"dia_mm":6,"chimney_mm":0.4,"side":"front"},{"id":"6","pos_mm":225.39999999999998,"dia_mm":6,"chimney_mm":0.4,"side":"front"},{"id":"R4","pos_mm":259.6,"dia_mm":8.4,"chimney_mm":0.4,"side":"front"}],"exciter":{"type":"jet","window_length_mm":5,"window_width_mm":7.7,"window_wall_mm":2,"window_scale":0.92,"max_pressure_pa":1500,"jet_ratio":1,"jet_reflection":1,"jet_gain":-100,"noise_gain":0.002,"jet_offset":0.1,"jet_strouhal":0.2,"jet_lowpass_order":2,"jet_cutoff_hz":8000,"jet_delay_rise":0.003,"foot_loss":1,"radiation":true},"controls":{"holes":[{"hole":"1","sensor":"L1","curve":[[0,0],[1,1]]},{"hole":"2","sensor":"L2","curve":[[0,0],[1,1]]},{"hole":"3","sensor":"L3","curve":[[0,0],[1,1]]},{"hole":"4","sensor":"R1","curve":[[0,0],[1,1]]},{"hole":"5","sensor":"R2","curve":[[0,0],[1,1]]},{"hole":"6","sensor":"R3","curve":[[0,0],[1,1]]},{"hole":"R4","sensor":"R4","curve":[[0,0],[1,1]]}],"breath":{"unit":"max_pressure","gate_pa":8,"pad_max":1.25}},"fingerings":{"notation":"warbl9","chart":[{"note":"D","pattern":"-xxxxxx--","breath_bands":[[0.05,0.15],[0.2,0.5]]},{"note":"E","pattern":"-xxxxxo--","breath_bands":[[0.1,0.2],[0.25,0.6]]},{"note":"F#","pattern":"-xxxxoo--","breath_bands":[[0.1,0.25],[0.3,0.8]]},{"note":"G","pattern":"-xxxooo--","breath_bands":[[0.1,0.25],[0.3,0.9]]},{"note":"A","pattern":"-xxoooo--","breath_bands":[[0.1,0.35],[0.4,1.1]]},{"note":"B","pattern":"-xooooo--","breath_bands":[[0.15,0.45],[0.5,1.25]]},{"note":"C#","pattern":"-oooooo--","breath_bands":[[0.15,0.5],[0.55,1.25]]},{"note":"D'","pattern":"-oxxxxx--","breath_bands":[null,[0.25,0.6]]},{"note":"C","pattern":"-xxxxxxx-","breath_bands":[[0.05,0.12],[0.14,0.44]]}]},"output":{"raw_peak":1100,"target_peak":1100,"pitch_tracker":{},"midi_center_note":86}},
+{"format":"vw-instrument","schema_version":"0.2.0","id":"duduk-a","version":"2026.12.01","engine":{"model":"vw.reed/1","min_engine":"1.0.0"},"meta":{"a4_hz":440,"name":"Duduk (A)","family":"duduk","tuning":"natural scale","description":"Duduk in A after Maugeais & Dalmont (2024); reed and holes fitted with the C++ model."},"air":{"temp_c":30,"dispersion":0.991,"wall_loss":1},"bore":{"origin":"body top","profile_mm":[[0,12],[354,12]],"reed_section_mm":53},"holes":[{"id":"top","pos_mm":45,"shift_mm":0,"dia_mm":9.538,"chimney_mm":5,"side":"front"},{"id":"Th","pos_mm":57.3,"shift_mm":-0.43,"dia_mm":11.5,"chimney_mm":5,"side":"back"},{"id":"L1","pos_mm":79.2,"shift_mm":0,"dia_mm":9.718,"chimney_mm":5,"side":"front"},{"id":"L2","pos_mm":111.2,"shift_mm":0,"dia_mm":11.5,"chimney_mm":5,"side":"front"},{"id":"L3","pos_mm":143.2,"shift_mm":0,"dia_mm":8.784,"chimney_mm":5,"side":"front"},{"id":"R1","pos_mm":170.7,"shift_mm":-4.51,"dia_mm":11.5,"chimney_mm":5,"side":"front"},{"id":"R2","pos_mm":201.2,"shift_mm":0,"dia_mm":10.947,"chimney_mm":5,"side":"front"},{"id":"R3","pos_mm":231.7,"shift_mm":0,"dia_mm":6.792,"chimney_mm":5,"side":"front"},{"id":"R4","pos_mm":260.1,"shift_mm":-1.77,"dia_mm":11.5,"chimney_mm":5,"side":"front"},{"id":"back","pos_mm":297.6,"shift_mm":0,"dia_mm":9.905,"chimney_mm":5,"side":"back"}],"exciter":{"type":"reed","opening_m":0.0003,"stiffness_pa_per_m":15000000,"resonance_hz":480,"q":3.3,"width_m":0.018,"cavity_length_mm":63.92},"controls":{"holes":[{"hole":"top","sensor":"T","curve":[[0.75,0],[1,1]]},{"hole":"Th","sensor":"T","curve":[[0,0],[0.5,1]]},{"hole":"L1","sensor":"L1","curve":[[0,0],[1,1]]},{"hole":"L2","sensor":"L2","curve":[[0,0],[1,1]]},{"hole":"L3","sensor":"L3","curve":[[0,0],[1,1]]},{"hole":"R1","sensor":"R1","curve":[[0,0],[1,1]]},{"hole":"R2","sensor":"R2","curve":[[0,0],[1,1]]},{"hole":"R3","sensor":"R3","curve":[[0,0],[1,1]]},{"hole":"R4","sensor":"R4","curve":[[0,0],[1,1]]},{"hole":"back","sensor":"B","curve":[[0,0],[1,1]]}],"breath":{"unit":"closing_pressure","closing_kpa":4.5,"gate_pa":12,"pad_max":1.25,"curve":[[0,0],[0.04,0.3],[1,1]],"bands":[[0.31,1,"sounds"],[0.44,0.6,"steadiest pitch"]]},"lip":{"type":"reed_resonance","max_down_cents":200,"up_opening_scale":0.5,"depths_cents":[50,100,150,200],"freq_scale_by_natural_fingering":[[0.5076,0.4601,0.4166,0.3754],[0.5748,0.5193,0.4695,0.4229],[0.6562,0.5927,0.5348,0.4807],[0.7007,0.6328,0.5703,0.5122],[0.7963,0.7169,0.6425,0.5755],[0.8797,0.7847,0.6983,0.625],[0.8863,0.7856,0.6997,0.6277],[0.8824,0.7859,0.7031,0.6301],[0.8893,0.7914,0.7128,0.6707],[0.8818,0.8101,0.7691,0.7395],[0.8974,0.8433,0.807,0.7828]],"freq_scale_by_pattern":{}}},"fingerings":{"notation":"warbl9","chart":[{"note":"E3","pattern":"xxxxxxxxx"},{"note":"F#3","pattern":"xxxxxxxxo"},{"note":"G#3","pattern":"xxxxxxxoo"},{"note":"A3","pattern":"xxxxxxooo"},{"note":"B3","pattern":"xxxxxoooo"},{"note":"C#4","pattern":"xxxxooooo"},{"note":"D4","pattern":"xxxoooooo"},{"note":"E4","pattern":"xxooooooo"},{"note":"F#4","pattern":"xoooooooo"},{"note":"G#4","pattern":"hoooooooo"},{"note":"A4","pattern":"ooooooooo"}]},"drones":{"kind":"dam","label":"Dam volume","default_level":0.6,"max_level":1,"notes":[{"pattern":"xxxxxxxx-","label":"Dam on E3"},{"pattern":"xxxxxxoo-","label":"Dam on A3 (tonic)"},{"pattern":"xxxxxooo-","label":"Dam on B3"},{"pattern":"xxxxoooo-","label":"Dam on C#4"},{"pattern":"xxxooooo-","label":"Dam on D4"},{"pattern":"xxoooooo-","label":"Dam on E4"}],"default_pattern":"xxxxxxoo-","breath":0.52,"starts_at":0.31,"hold_s":1},"output":{"raw_peak":136.2252,"target_peak":1100,"pitch_tracker":{"fmin":140,"fmax":1000,"window":0.008},"midi_center_note":60}},
+{"format":"vw-instrument","schema_version":"0.2.0","id":"duduk-a-extended","version":"2026.12.01","engine":{"model":"vw.reed/1","min_engine":"1.0.0"},"meta":{"a4_hz":440,"name":"Duduk (A), extended","family":"duduk","tuning":"natural scale plus forks","description":"Seven front fingers and thumb, no lower back hole; accidentals by cross-fingering."},"air":{"temp_c":30,"dispersion":0.991,"wall_loss":1},"bore":{"origin":"body top","profile_mm":[[0,12],[355.34,12]],"reed_section_mm":58.3},"holes":[{"id":"top","pos_mm":45,"shift_mm":-11.53,"dia_mm":7.089,"chimney_mm":5,"side":"front"},{"id":"Th","pos_mm":57.3,"shift_mm":-15.52,"dia_mm":7.613,"chimney_mm":5,"side":"back"},{"id":"L1","pos_mm":79.2,"shift_mm":-16.82,"dia_mm":6.307,"chimney_mm":5,"side":"front"},{"id":"L2","pos_mm":111.2,"shift_mm":-24.29,"dia_mm":5.36,"chimney_mm":5,"side":"front"},{"id":"L3","pos_mm":143.2,"shift_mm":-14.41,"dia_mm":6.853,"chimney_mm":5,"side":"front"},{"id":"R1","pos_mm":170.7,"shift_mm":-33.93,"dia_mm":4.731,"chimney_mm":5,"side":"front"},{"id":"R2","pos_mm":201.2,"shift_mm":-24.21,"dia_mm":4.811,"chimney_mm":5,"side":"front"},{"id":"R3","pos_mm":231.7,"shift_mm":-5.42,"dia_mm":6.035,"chimney_mm":5,"side":"front"},{"id":"R4","pos_mm":260.1,"shift_mm":-15.62,"dia_mm":7.33,"chimney_mm":5,"side":"front"},{"id":"back","pos_mm":297.6,"shift_mm":0,"dia_mm":9.905,"chimney_mm":5,"side":"back"}],"exciter":{"type":"reed","opening_m":0.0003,"stiffness_pa_per_m":15000000,"resonance_hz":480,"q":3.3,"width_m":0.018,"cavity_length_mm":68.95},"controls":{"holes":[{"hole":"top","sensor":"T","curve":[[0.75,0],[1,1]]},{"hole":"Th","sensor":"T","curve":[[0,0],[0.5,1]]},{"hole":"L1","sensor":"L1","curve":[[0,0],[1,1]]},{"hole":"L2","sensor":"L2","curve":[[0,0],[1,1]]},{"hole":"L3","sensor":"L3","curve":[[0,0],[1,1]]},{"hole":"R1","sensor":"R1","curve":[[0,0],[1,1]]},{"hole":"R2","sensor":"R2","curve":[[0,0],[1,1]]},{"hole":"R3","sensor":"R3","curve":[[0,0],[1,1]]},{"hole":"R4","sensor":"R4","curve":[[0,0],[1,1]]},{"hole":"back","fixed":0}],"breath":{"unit":"closing_pressure","closing_kpa":4.5,"gate_pa":12,"pad_max":1.25,"curve":[[0,0],[0.04,0.3],[1,1]],"bands":[[0.31,1,"sounds"],[0.44,0.6,"steadiest pitch"]]},"lip":{"type":"reed_resonance","max_down_cents":200,"up_opening_scale":0.5,"depths_cents":[50,100,150,200],"freq_scale_by_natural_fingering":[[0.5247,0.4737,0.4277,0.3848],[0.5945,0.5358,0.4815,0.4326],[0.6894,0.6165,0.5508,0.4937],[0.7352,0.6544,0.5839,0.5222],[0.8271,0.7329,0.6503,0.5816],[0.8758,0.7717,0.6854,0.6133],[0.8708,0.7688,0.6854,0.6141],[0.8804,0.7827,0.6988,0.6265],[0.8879,0.7875,0.7092,0.669],[0.8794,0.8083,0.7679,0.7393],[0.8959,0.8418,0.8052,0.783]],"freq_scale_by_pattern":{"xxxxxoxxx":[0.7541,0.6394,0.5766,0.5202],"xxxxoxxxx":[0.8354,0.7269,0.6425,0.5716],"xxoxxxxxx":[0.8593,0.7469,0.6443,0.5785],"xoxxxxxxx":[0.8809,0.7798,0.6894,0.6389],"hxxxxxxxx":[0.8751,0.7776,0.7299,0.6972]}}},"fingerings":{"notation":"warbl9","chart":[{"note":"E3","pattern":"xxxxxxxx-"},{"note":"G#3","pattern":"xxxxxxxo-"},{"note":"A3","pattern":"xxxxxxoo-"},{"note":"A#3","pattern":"xxxxxoxx-"},{"note":"B3","pattern":"xxxxxooo-"},{"note":"C4","pattern":"xxxxoxxx-"},{"note":"C#4","pattern":"xxxxoooo-"},{"note":"D4","pattern":"xxxooooo-"},{"note":"D#4","pattern":"xxoxxxxx-"},{"note":"E4","pattern":"xxoooooo-"},{"note":"F4","pattern":"xoxxxxxx-"},{"note":"F#4","pattern":"xooooooo-"},{"note":"G4","pattern":"hxxxxxxx-"},{"note":"G#4","pattern":"hooooooo-"},{"note":"A4","pattern":"oooooooo-"}]},"drones":{"kind":"dam","label":"Dam volume","default_level":0.6,"max_level":1,"notes":[{"pattern":"xxxxxxxx-","label":"Dam on E3"},{"pattern":"xxxxxxoo-","label":"Dam on A3 (tonic)"},{"pattern":"xxxxxooo-","label":"Dam on B3"},{"pattern":"xxxxoooo-","label":"Dam on C#4"},{"pattern":"xxxooooo-","label":"Dam on D4"},{"pattern":"xxoooooo-","label":"Dam on E4"}],"default_pattern":"xxxxxxoo-","breath":0.52,"starts_at":0.31,"hold_s":1},"output":{"raw_peak":135.6956,"target_peak":1100,"pitch_tracker":{"fmin":140,"fmax":1000,"window":0.008},"midi_center_note":60}},
+{"format":"vw-instrument","schema_version":"0.2.0","id":"drone-grand-c2","version":"2026.12.04","engine":{"model":"vw.chanter/1","min_engine":"1.0.0"},"meta":{"a4_hz":440,"name":"Grand bourdon (C2)","family":"drone","role":"component","note":"C2"},"air":{"temp_c":20,"dispersion":0.991,"wall_loss":1},"bore":{"origin":"reed tip","profile_mm":[[0,6],[45,6],[49,7.5],[501.85,7.5],[505.85,9.1],[958.69,9.1],[962.69,9.4],[1426.91,9.4]],"max_step_mm":60},"holes":[],"exciter":{"type":"staple_reed","opening_m":0.0004,"stiffness_pa_per_m":27500000,"resonance_hz":2500,"q":10,"width_m":0.006,"staple_area_m2":0,"recovery":0,"cavity_cm3":0},"output":{"raw_peak":98.37,"fundamental_peak":53.23}},
+{"format":"vw-instrument","schema_version":"0.2.0","id":"drone-grand-g2","version":"2026.12.04","engine":{"model":"vw.chanter/1","min_engine":"1.0.0"},"meta":{"a4_hz":440,"name":"Grand bourdon (G2)","family":"drone","role":"component","note":"G2"},"air":{"temp_c":20,"dispersion":0.991,"wall_loss":1},"bore":{"origin":"reed tip","profile_mm":[[0,4],[30,4],[32.67,5],[335.29,5],[337.95,6.067],[640.57,6.067],[643.24,6.267],[953.46,6.267]],"max_step_mm":60},"holes":[],"exciter":{"type":"staple_reed","opening_m":0.0002667,"stiffness_pa_per_m":27500000,"resonance_hz":3750,"q":10,"width_m":0.004,"staple_area_m2":0,"recovery":0,"cavity_cm3":0},"output":{"raw_peak":186.84,"fundamental_peak":62.27}},
+{"format":"vw-instrument","schema_version":"0.2.0","id":"drone-petit-c3","version":"2026.12.04","engine":{"model":"vw.chanter/1","min_engine":"1.0.0"},"meta":{"a4_hz":440,"name":"Petit bourdon (C3)","family":"drone","role":"component","note":"C3"},"air":{"temp_c":20,"dispersion":0.991,"wall_loss":1},"bore":{"origin":"reed tip","profile_mm":[[0,4.5],[22.5,4.5],[24.5,5.625],[245.72,5.625],[247.72,6.825],[468.94,6.825],[470.94,7.05],[697.72,7.05]],"max_step_mm":60},"holes":[],"exciter":{"type":"staple_reed","opening_m":0.0003,"stiffness_pa_per_m":36666667,"resonance_hz":3333.3,"q":10,"width_m":0.0045,"staple_area_m2":0,"recovery":0,"cavity_cm3":0},"output":{"raw_peak":145.14,"fundamental_peak":88.83}},
+{"format":"vw-instrument","schema_version":"0.2.0","id":"drone-petit-g3","version":"2026.12.04","engine":{"model":"vw.chanter/1","min_engine":"1.0.0"},"meta":{"a4_hz":440,"name":"Petit bourdon (G3)","family":"drone","role":"component","note":"G3"},"air":{"temp_c":20,"dispersion":0.991,"wall_loss":1},"bore":{"origin":"reed tip","profile_mm":[[0,3],[15,3],[16.33,3.75],[162.81,3.75],[164.14,4.55],[310.62,4.55],[311.95,4.7],[462.11,4.7]],"max_step_mm":60},"holes":[],"exciter":{"type":"staple_reed","opening_m":0.0002,"stiffness_pa_per_m":36666667,"resonance_hz":5000,"q":10,"width_m":0.003,"staple_area_m2":0,"recovery":0,"cavity_cm3":0},"output":{"raw_peak":161.56,"fundamental_peak":92.01}},
+{"format":"vw-instrument","schema_version":"0.2.0","id":"cornemuse-23-c","version":"2026.12.04","engine":{"model":"vw.chanter/1","min_engine":"1.0.0"},"meta":{"a4_hz":440,"name":"Grande cornemuse bourbonnaise, 23 pouces (C)","family":"cornemuse","tuning":"just (against the drones)","description":"The 23 pouces (C) on a cone-shaped reed staple; D5, E5 and F5 overblown."},"air":{"temp_c":20,"dispersion":0.991,"wall_loss":1},"bore":{"origin":"reed tip","profile_mm":[[0,2.654451],[8,2.683],[30,3.77],[34,3.77],[52,3.77],[364.28,9.975],[623.63,14.25],[687.15,26.6]],"max_step_mm":15},"holes":[{"id":"Th","pos_mm":150.5,"dia_mm":2.038,"chimney_mm":11.136403,"side":"back"},{"id":"L1","pos_mm":196.3,"dia_mm":5.137,"chimney_mm":10.68138,"side":"front"},{"id":"L2","pos_mm":209.89,"dia_mm":3.4,"chimney_mm":10.546364,"side":"front"},{"id":"L3","pos_mm":240.09,"dia_mm":3.102,"chimney_mm":10.246327,"side":"front"},{"id":"R1","pos_mm":314.8,"dia_mm":6.284,"chimney_mm":9.504084,"side":"front"},{"id":"R2","pos_mm":347,"dia_mm":7.5,"chimney_mm":9.184177,"side":"front"},{"id":"R3","pos_mm":397.1,"dia_mm":8.871,"chimney_mm":8.742005,"side":"front"},{"id":"R4","pos_mm":439.33,"dia_mm":5.552,"chimney_mm":8.393956,"side":"front"},{"id":"vent1","pos_mm":509.13,"dia_mm":6.793882,"chimney_mm":7.818681,"side":"front"}],"exciter":{"type":"staple_reed","opening_m":0.0003,"stiffness_pa_per_m":55000000,"resonance_hz":4500,"q":12,"width_m":0.005,"staple_area_m2":5.534e-06,"recovery":0.8,"cavity_cm3":0.284},"controls":{"holes":[{"hole":"Th","sensor":"T","curve":[[0,0],[1,1]]},{"hole":"L1","sensor":"L1","curve":[[0,0],[1,1]]},{"hole":"L2","sensor":"L2","curve":[[0,0],[1,1]]},{"hole":"L3","sensor":"L3","curve":[[0,0],[1,1]]},{"hole":"R1","sensor":"R1","curve":[[0,0],[1,1]]},{"hole":"R2","sensor":"R2","curve":[[0,0],[1,1]]},{"hole":"R3","sensor":"R3","curve":[[0,0],[1,1]]},{"hole":"R4","sensor":"R4","curve":[[0,0],[1,1]]},{"hole":"vent1","fixed":1}],"breath":{"unit":"closing_pressure","closing_kpa":16.5,"gate_pa":12,"pad_max":1.25,"curve":[[0,0],[0.04,0.42],[1,0.95]],"bands":[[0.3,0.95,"sounds"],[0.44,0.5,"steadiest pitch"],[0.75,0.95,"overblows: D5, E5, F5"]]}},"fingerings":{"notation":"warbl9","thumb":{"mode":"linear","half_cover":0.6},"chart":[{"note":"Bb3","pattern":"xxxxxxxx-"},{"note":"C4","pattern":"xxxxxxxo-"},{"note":"D4","pattern":"xxxxxxoo-"},{"note":"E4","pattern":"xxxxxooo-"},{"note":"F4","pattern":"xxxxoooo-"},{"note":"G4","pattern":"xxxooooo-"},{"note":"A4","pattern":"xxoooooo-"},{"note":"Bb4","pattern":"xoxxoooo-"},{"note":"B4","pattern":"xooooooo-"},{"note":"C5","pattern":"ooxooooo-"},{"note":"D5","pattern":"hxxxxxoo-"},{"note":"E5","pattern":"xxxxxooo-"},{"note":"F5","pattern":"xxxxoooo-"}]},"drones":{"kind":"bourdons","trim_db":3,"balance_ref":0.04409999999999999,"bag":{"starts_at":0.3,"hold_between":[0.42,0.56],"hold_s":1,"fade_s":0.1},"parts":[{"key":"level","instrument":"drone-grand-c2","label":"Grand bourdon (C2)","default_level":0.5,"max_level":1.5,"rel_db":0},{"key":"petitLevel","instrument":"drone-petit-c3","label":"Petit bourdon (C3)","default_level":0.5,"max_level":1.5,"rel_db":-8,"match_fundamental":true}]},"output":{"raw_peak":9040.199219,"target_peak":1100,"pitch_tracker":{"fmin":200,"fmax":1200,"window":0.008},"midi_center_note":60}},
+{"format":"vw-instrument","schema_version":"0.2.0","id":"cornemuse-23-c-equal","version":"2026.12.04","engine":{"model":"vw.chanter/1","min_engine":"1.0.0"},"meta":{"a4_hz":440,"name":"Grande cornemuse bourbonnaise, 23 pouces (C), equal tempered","family":"cornemuse","tuning":"equal","description":"The 23 pouces (C) on a cone-shaped reed staple; D5, E5 and F5 overblown."},"air":{"temp_c":20,"dispersion":0.991,"wall_loss":1},"bore":{"origin":"reed tip","profile_mm":[[0,2.654451],[8,2.683],[30,3.77],[34,3.77],[52,3.77],[364.28,9.975],[623.63,14.25],[687.15,26.6]],"max_step_mm":15},"holes":[{"id":"Th","pos_mm":154,"dia_mm":2.086,"chimney_mm":11.101631,"side":"back"},{"id":"L1","pos_mm":194.3,"dia_mm":5.046,"chimney_mm":10.70125,"side":"front"},{"id":"L2","pos_mm":209.89,"dia_mm":3.705,"chimney_mm":10.546364,"side":"front"},{"id":"L3","pos_mm":240.09,"dia_mm":3.053,"chimney_mm":10.246327,"side":"front"},{"id":"R1","pos_mm":314.8,"dia_mm":6.284,"chimney_mm":9.504084,"side":"front"},{"id":"R2","pos_mm":343,"dia_mm":7.5,"chimney_mm":9.223917,"side":"front"},{"id":"R3","pos_mm":397.1,"dia_mm":8.871,"chimney_mm":8.742005,"side":"front"},{"id":"R4","pos_mm":439.33,"dia_mm":5.59,"chimney_mm":8.393956,"side":"front"},{"id":"vent1","pos_mm":509.13,"dia_mm":6.793882,"chimney_mm":7.818681,"side":"front"}],"exciter":{"type":"staple_reed","opening_m":0.0003,"stiffness_pa_per_m":55000000,"resonance_hz":4500,"q":12,"width_m":0.005,"staple_area_m2":5.534e-06,"recovery":0.8,"cavity_cm3":0.284},"controls":{"holes":[{"hole":"Th","sensor":"T","curve":[[0,0],[1,1]]},{"hole":"L1","sensor":"L1","curve":[[0,0],[1,1]]},{"hole":"L2","sensor":"L2","curve":[[0,0],[1,1]]},{"hole":"L3","sensor":"L3","curve":[[0,0],[1,1]]},{"hole":"R1","sensor":"R1","curve":[[0,0],[1,1]]},{"hole":"R2","sensor":"R2","curve":[[0,0],[1,1]]},{"hole":"R3","sensor":"R3","curve":[[0,0],[1,1]]},{"hole":"R4","sensor":"R4","curve":[[0,0],[1,1]]},{"hole":"vent1","fixed":1}],"breath":{"unit":"closing_pressure","closing_kpa":16.5,"gate_pa":12,"pad_max":1.25,"curve":[[0,0],[0.04,0.42],[1,0.95]],"bands":[[0.3,0.95,"sounds"],[0.44,0.5,"steadiest pitch"],[0.75,0.95,"overblows: D5, E5, F5"]]}},"fingerings":{"notation":"warbl9","thumb":{"mode":"linear","half_cover":0.6},"chart":[{"note":"Bb3","pattern":"xxxxxxxx-"},{"note":"C4","pattern":"xxxxxxxo-"},{"note":"D4","pattern":"xxxxxxoo-"},{"note":"E4","pattern":"xxxxxooo-"},{"note":"F4","pattern":"xxxxoooo-"},{"note":"G4","pattern":"xxxooooo-"},{"note":"A4","pattern":"xxoooooo-"},{"note":"Bb4","pattern":"xoxxoooo-"},{"note":"B4","pattern":"xooooooo-"},{"note":"C5","pattern":"ooxooooo-"},{"note":"D5","pattern":"hxxxxxoo-"},{"note":"E5","pattern":"xxxxxooo-"},{"note":"F5","pattern":"xxxxoooo-"}]},"drones":{"kind":"bourdons","trim_db":-0.9,"balance_ref":0.04409999999999999,"bag":{"starts_at":0.3,"hold_between":[0.42,0.56],"hold_s":1,"fade_s":0.1},"parts":[{"key":"level","instrument":"drone-grand-c2","label":"Grand bourdon (C2)","default_level":0.5,"max_level":1.5,"rel_db":0},{"key":"petitLevel","instrument":"drone-petit-c3","label":"Petit bourdon (C3)","default_level":0.5,"max_level":1.5,"rel_db":-8,"match_fundamental":true}]},"output":{"raw_peak":14139.891602,"target_peak":1100,"pitch_tracker":{"fmin":200,"fmax":1200,"window":0.008},"midi_center_note":60}},
+{"format":"vw-instrument","schema_version":"0.2.0","id":"cornemuse-16-g","version":"2026.12.04","engine":{"model":"vw.chanter/1","min_engine":"1.0.0"},"meta":{"a4_hz":440,"name":"Cornemuse bourbonnaise, 16 pouces (G)","family":"cornemuse","tuning":"just (against the drones)","description":"The 16 pouces (G) on a cone-shaped reed staple; A5, B5 and C6 overblown."},"air":{"temp_c":20,"dispersion":0.991,"wall_loss":1},"bore":{"origin":"reed tip","profile_mm":[[0,1.830619],[5.333,1.85],[20,2.6],[22.667,2.6],[34.666,2.6],[239.653,7],[409.903,10],[451.583,18.667]],"max_step_mm":15},"holes":[{"id":"Th","pos_mm":107.233,"dia_mm":1.7,"chimney_mm":7.125465,"side":"back"},{"id":"L1","pos_mm":130.633,"dia_mm":3.539,"chimney_mm":6.897162,"side":"front"},{"id":"L2","pos_mm":139.473,"dia_mm":2.329,"chimney_mm":6.810914,"side":"front"},{"id":"L3","pos_mm":159.523,"dia_mm":2.159,"chimney_mm":6.615294,"side":"front"},{"id":"R1","pos_mm":209.103,"dia_mm":4.189,"chimney_mm":6.131563,"side":"front"},{"id":"R2","pos_mm":230.133,"dia_mm":5,"chimney_mm":5.926383,"side":"front"},{"id":"R3","pos_mm":263.233,"dia_mm":6,"chimney_mm":5.625747,"side":"front"},{"id":"R4","pos_mm":291.773,"dia_mm":3.794,"chimney_mm":5.374293,"side":"front"},{"id":"vent1","pos_mm":340.973,"dia_mm":4.529726,"chimney_mm":4.940813,"side":"front"}],"exciter":{"type":"staple_reed","opening_m":0.0002,"stiffness_pa_per_m":55000000,"resonance_hz":6750,"q":12,"width_m":0.0033330000000000005,"staple_area_m2":2.632e-06,"recovery":0.8,"cavity_cm3":0.09},"controls":{"holes":[{"hole":"Th","sensor":"T","curve":[[0,0],[1,1]]},{"hole":"L1","sensor":"L1","curve":[[0,0],[1,1]]},{"hole":"L2","sensor":"L2","curve":[[0,0],[1,1]]},{"hole":"L3","sensor":"L3","curve":[[0,0],[1,1]]},{"hole":"R1","sensor":"R1","curve":[[0,0],[1,1]]},{"hole":"R2","sensor":"R2","curve":[[0,0],[1,1]]},{"hole":"R3","sensor":"R3","curve":[[0,0],[1,1]]},{"hole":"R4","sensor":"R4","curve":[[0,0],[1,1]]},{"hole":"vent1","fixed":1}],"breath":{"unit":"closing_pressure","closing_kpa":16.5,"gate_pa":12,"pad_max":1.25,"curve":[[0,0],[0.04,0.42],[1,0.95]],"bands":[[0.3,0.95,"sounds"],[0.44,0.5,"steadiest pitch"],[0.75,0.95,"overblows: A5, B5, C6"]]}},"fingerings":{"notation":"warbl9","thumb":{"mode":"linear","half_cover":0.8},"chart":[{"note":"F4","pattern":"xxxxxxxx-"},{"note":"G4","pattern":"xxxxxxxo-"},{"note":"A4","pattern":"xxxxxxoo-"},{"note":"B4","pattern":"xxxxxooo-"},{"note":"C5","pattern":"xxxxoooo-"},{"note":"D5","pattern":"xxxooooo-"},{"note":"E5","pattern":"xxoooooo-"},{"note":"F5","pattern":"xoxxoooo-"},{"note":"F#5","pattern":"xooooooo-"},{"note":"G5","pattern":"ooxooooo-"},{"note":"A5","pattern":"hxxxxxoo-"},{"note":"B5","pattern":"hxxxxooo-"},{"note":"C6","pattern":"xxxxoooo-"}]},"drones":{"kind":"bourdons","trim_db":8.7,"balance_ref":0.04409999999999999,"bag":{"starts_at":0.3,"hold_between":[0.42,0.56],"hold_s":1,"fade_s":0.1},"parts":[{"key":"level","instrument":"drone-grand-g2","label":"Grand bourdon (G2)","default_level":0.5,"max_level":1.5,"rel_db":0},{"key":"petitLevel","instrument":"drone-petit-g3","label":"Petit bourdon (G3)","default_level":0.5,"max_level":1.5,"rel_db":-8,"match_fundamental":true}]},"output":{"raw_peak":6638.47998,"target_peak":1100,"pitch_tracker":{"fmin":300,"fmax":1800,"window":0.006},"midi_center_note":67}},
+{"format":"vw-instrument","schema_version":"0.2.0","id":"cornemuse-16-g-equal","version":"2026.12.04","engine":{"model":"vw.chanter/1","min_engine":"1.0.0"},"meta":{"a4_hz":440,"name":"Cornemuse bourbonnaise, 16 pouces (G), equal tempered","family":"cornemuse","tuning":"equal","description":"The 16 pouces (G) on a cone-shaped reed staple; A5, B5 and C6 overblown."},"air":{"temp_c":20,"dispersion":0.991,"wall_loss":1},"bore":{"origin":"reed tip","profile_mm":[[0,1.830619],[5.333,1.85],[20,2.6],[22.667,2.6],[34.666,2.6],[239.653,7],[409.903,10],[451.583,18.667]],"max_step_mm":15},"holes":[{"id":"Th","pos_mm":109.233,"dia_mm":1.76,"chimney_mm":7.105952,"side":"back"},{"id":"L1","pos_mm":129.133,"dia_mm":3.519,"chimney_mm":6.911797,"side":"front"},{"id":"L2","pos_mm":139.473,"dia_mm":2.531,"chimney_mm":6.810914,"side":"front"},{"id":"L3","pos_mm":159.523,"dia_mm":2.146,"chimney_mm":6.615294,"side":"front"},{"id":"R1","pos_mm":209.103,"dia_mm":4.189,"chimney_mm":6.131563,"side":"front"},{"id":"R2","pos_mm":226.433,"dia_mm":5,"chimney_mm":5.962482,"side":"front"},{"id":"R3","pos_mm":263.933,"dia_mm":6,"chimney_mm":5.619579,"side":"front"},{"id":"R4","pos_mm":291.773,"dia_mm":3.731,"chimney_mm":5.374293,"side":"front"},{"id":"vent1","pos_mm":340.973,"dia_mm":4.842267,"chimney_mm":4.940813,"side":"front"}],"exciter":{"type":"staple_reed","opening_m":0.0002,"stiffness_pa_per_m":55000000,"resonance_hz":6750,"q":12,"width_m":0.0033330000000000005,"staple_area_m2":2.632e-06,"recovery":0.8,"cavity_cm3":0.09},"controls":{"holes":[{"hole":"Th","sensor":"T","curve":[[0,0],[1,1]]},{"hole":"L1","sensor":"L1","curve":[[0,0],[1,1]]},{"hole":"L2","sensor":"L2","curve":[[0,0],[1,1]]},{"hole":"L3","sensor":"L3","curve":[[0,0],[1,1]]},{"hole":"R1","sensor":"R1","curve":[[0,0],[1,1]]},{"hole":"R2","sensor":"R2","curve":[[0,0],[1,1]]},{"hole":"R3","sensor":"R3","curve":[[0,0],[1,1]]},{"hole":"R4","sensor":"R4","curve":[[0,0],[1,1]]},{"hole":"vent1","fixed":1}],"breath":{"unit":"closing_pressure","closing_kpa":16.5,"gate_pa":12,"pad_max":1.25,"curve":[[0,0],[0.04,0.42],[1,0.95]],"bands":[[0.3,0.95,"sounds"],[0.44,0.5,"steadiest pitch"],[0.75,0.95,"overblows: A5, B5, C6"]]}},"fingerings":{"notation":"warbl9","thumb":{"mode":"linear","half_cover":0.8},"chart":[{"note":"F4","pattern":"xxxxxxxx-"},{"note":"G4","pattern":"xxxxxxxo-"},{"note":"A4","pattern":"xxxxxxoo-"},{"note":"B4","pattern":"xxxxxooo-"},{"note":"C5","pattern":"xxxxoooo-"},{"note":"D5","pattern":"xxxooooo-"},{"note":"E5","pattern":"xxoooooo-"},{"note":"F5","pattern":"xoxxoooo-"},{"note":"F#5","pattern":"xooooooo-"},{"note":"G5","pattern":"ooxooooo-"},{"note":"A5","pattern":"hxxxxxoo-"},{"note":"B5","pattern":"xxxxxooo-"},{"note":"C6","pattern":"xxxxoooo-"}]},"drones":{"kind":"bourdons","trim_db":5.7,"balance_ref":0.04409999999999999,"bag":{"starts_at":0.3,"hold_between":[0.42,0.56],"hold_s":1,"fade_s":0.1},"parts":[{"key":"level","instrument":"drone-grand-g2","label":"Grand bourdon (G2)","default_level":0.5,"max_level":1.5,"rel_db":0},{"key":"petitLevel","instrument":"drone-petit-g3","label":"Petit bourdon (G3)","default_level":0.5,"max_level":1.5,"rel_db":-8,"match_fundamental":true}]},"output":{"raw_peak":9018.520508,"target_peak":1100,"pitch_tracker":{"fmin":300,"fmax":1800,"window":0.006},"midi_center_note":67}}
+];
+// Instrument files (vw-instrument, schema 0.2) -> the play page's VW_INSTRUMENTS entries.
+// build.py inlines this after the model files, with the bundled files (data/instruments) as VW_BUILTIN_FILES, so the
+// page and its audio worklet build their instruments from the files. Values are stored in the units each engine takes,
+// at full precision, so loading copies them (or repeats the engine's own arithmetic) and the sound is bit-identical to
+// the hand-written entries in the model files (tools/instruments/null-test.js checks the page's own audio path).
+// A downloaded file goes through the same functions: vwInstallInstruments keeps the bundled file whenever another fails.
+const VW_SENSORS = ['T', 'L1', 'L2', 'L3', 'R1', 'R2', 'R3', 'R4', 'B'];
+const VW_ENGINE_VERSION = '1.0.0';
+const VW_SCHEMA = [0, 2];   // major.minor of the format this loader reads
+const VW_MODELS = ['vw.flue/1', 'vw.reed/1', 'vw.chanter/1'];   // the engines this build can play
+// Page keys of the bundled instruments, kept so saved choices, the help notes and the tests still find them.
+const VW_PAGE_KEYS = { 'generation-d': 'generationD', 'generation-d-low-c': 'generationDLowC', 'duduk-a': 'duduk', 'duduk-a-extended': 'dudukX',
+  'cornemuse-23-c': 'cornemuseCOctave', 'cornemuse-23-c-equal': 'cornemuseCOctaveEqual', 'cornemuse-16-g': 'cornemuseGStaple', 'cornemuse-16-g-equal': 'cornemuseGStapleEqual' };
+// Lowest model rate the page runs at (44.1 kHz x 2): hole spacing is checked there.
+const VW_MIN_MODEL_RATE = 88200;
+
+// Piecewise-linear table. Past the last x it follows the last segment; the result is held inside the table's y range.
+// Each segment is y0 + (y1 - y0) * (x - x0) / (x1 - x0), in that order, so a table repeats the engines' breath maps exactly.
+function vwCurve(pts) {
+  let lo = Infinity, hi = -Infinity;
+  for (const [, y] of pts) { lo = Math.min(lo, y); hi = Math.max(hi, y); }
+  return (x) => {
+    if (x < pts[0][0]) return pts[0][1];
+    let i = 1;
+    while (i < pts.length - 1 && !(x < pts[i][0])) i++;
+    const x0 = pts[i - 1][0], y0 = pts[i - 1][1], x1 = pts[i][0], y1 = pts[i][1];
+    return Math.min(hi, Math.max(lo, y0 + (y1 - y0) * (x - x0) / (x1 - x0)));
+  };
+}
+// Breath: the pad value (0..pad_max) -> the model's breath, through the curve over the normalised pad (0..1).
+function vwBreathFn(br) {
+  const c = vwCurve(br.curve), pad = br.pad_max;
+  return (b) => c(Math.max(0, b) / pad);
+}
+function vwBreathInverse(br) {   // for drawing the pad's bands
+  const c = vwCurve(br.curve.map(([x, y]) => [y, x])), pad = br.pad_max;
+  return (y) => c(y) * pad;
+}
+
+const vwSemver = (v) => String(v).split('.').map(Number);
+function vwOlder(a, b) { const x = vwSemver(a), y = vwSemver(b); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); return false; }
+
+// Can this engine play the file? A list of problems (empty = fine). files: the others by id, for drone parts.
+function vwCheckInstrument(f, files = {}, sampleRate = VW_MIN_MODEL_RATE) {
+  if (!f || typeof f !== 'object') return ['not an object'];
+  if (f.format !== 'vw-instrument') return ['not a vw-instrument file'];
+  const sv = vwSemver(f.schema_version);
+  if (sv[0] !== VW_SCHEMA[0] || sv[1] !== VW_SCHEMA[1]) return ['schema ' + f.schema_version + ' not understood (this page reads ' + VW_SCHEMA.join('.') + ')'];
+  if (!f.engine || !VW_MODELS.includes(f.engine.model)) return ['engine ' + (f.engine && f.engine.model) + ' needs a newer page'];
+  if (vwOlder(VW_ENGINE_VERSION, f.engine.min_engine)) return ['needs engine ' + f.engine.min_engine];
+  const p = [], num = (v) => typeof v === 'number' && Number.isFinite(v);
+  const prof = f.bore && f.bore.profile_mm, model = f.engine.model;
+  if (!f.meta || !f.air || !f.exciter || !f.output || !num(f.output.raw_peak)) return ['missing meta, air, exciter or output'];
+  if (!Array.isArray(prof) || prof.length < 2 || !prof.every((q) => Array.isArray(q) && num(q[0]) && num(q[1]) && q[1] > 0)) return ['bad bore profile'];
+  for (let i = 1; i < prof.length; i++) if (!(prof[i][0] > prof[i - 1][0])) p.push('bore profile not increasing at point ' + i);
+  if (model === 'vw.flue/1' && new Set(prof.map((q) => q[1])).size !== 1) p.push('vw.flue/1 takes a cylindrical bore only');
+  if (model === 'vw.reed/1' && !(prof.length === 2 && prof[0][0] === 0 && prof[0][1] === 12 && prof[1][1] === 12 && typeof f.bore.reed_section_mm === 'number')) p.push('vw.reed/1 takes a 12 mm cylinder from the body top, below a reed section');
+  if (!Array.isArray(f.holes) || !f.holes.every((h) => num(h.pos_mm) && num(h.dia_mm) && h.dia_mm > 0)) p.push('bad holes');
+  if (p.length) return p;
+  if (model === 'vw.reed/1' && f.holes.some((h) => h.chimney_mm !== 5)) p.push('vw.reed/1 takes 5 mm hole chimneys');
+  // Hole spacing at the model rate, as each engine's own check (which would throw): bore segments of at least 2 samples
+  // of travel (the chanter 2.05), at most 1021; the duduk's holes sit below its reed section.
+  const L = prof[prof.length - 1][0], off = model === 'vw.reed/1' ? f.bore.reed_section_mm : 0;
+  const c = 331.3 * Math.sqrt((f.air.temp_c + 273.15) / 273.15) * f.air.dispersion;
+  const minMm = (model === 'vw.chanter/1' ? 2.05 : 2) * c / sampleRate * 1000, maxMm = 1021 * c / sampleRate * 1000;
+  const x = [0, ...f.holes.map((h) => off + h.pos_mm + (h.shift_mm || 0)), off + L];
+  for (let i = 1; i < x.length; i++) {
+    const what = i < x.length - 1 ? 'hole ' + f.holes[i - 1].id : 'the foot';
+    if (x[i] - x[i - 1] < minMm) p.push(what + ' is ' + (x[i] - x[i - 1]).toFixed(2) + ' mm below the one above; needs ' + minMm.toFixed(2) + ' mm at ' + sampleRate + ' Hz');
+    if (x[i] - x[i - 1] > maxMm) p.push(what + ' is too far below the one above for ' + sampleRate + ' Hz');
+  }
+  if (f.meta.role === 'component') return p;
+  const ctl = f.controls || {};
+  if (!Array.isArray(ctl.holes) || !ctl.breath || !num(ctl.breath.pad_max)) return p.concat('missing controls');
+  for (const m of ctl.holes) {
+    if (!f.holes.some((h) => h.id === m.hole)) p.push('control for unknown hole ' + m.hole);
+    if (m.sensor && !VW_SENSORS.includes(m.sensor)) p.push('unknown sensor ' + m.sensor);
+  }
+  for (const h of f.holes) if (!ctl.holes.some((m) => m.hole === h.id)) p.push('hole ' + h.id + ' has no control');
+  for (const n of (f.fingerings && f.fingerings.chart) || []) if (!/^[xoh-]{9}$/.test(n.pattern)) p.push('bad pattern for ' + n.note);
+  if (f.drones && f.drones.parts) for (const q of f.drones.parts) {
+    const d = files[q.instrument];
+    if (!d) p.push('drone ' + q.instrument + ' missing');
+    else p.push(...vwCheckInstrument(d, files, sampleRate).map((s) => 'drone ' + q.instrument + ': ' + s));
+  }
+  return p;
+}
+
+// Chart pattern in sensor form (thumb x/h/o, L1..R4 x/o, then the bell) -> the page's chart form (thumb, then 1 = closed).
+const vwChartPattern = (s) => s[0] + Array.from(s.slice(1, 8), (c) => (c === 'x' ? '1' : '0')).join('');
+// Sensor form -> the duduk's ten model holes, 'x' closed / 'o' open (the keys of its lip fork rows).
+const vwDudukHolePattern = (s) => ({ x: 'xx', h: 'xo', o: 'oo' })[s[0]] + s.slice(1, 8) + s[8];
+
+// Chanter or drone data, as VwCornemuse and VwDrone take it.
+function vwChanterData(f) {
+  const X = f.exciter, prof = f.bore.profile_mm;
+  const d = { profX: prof.map((q) => q[0]), profD: prof.map((q) => q[1]), reedVolume: X.cavity_cm3, maxStep: f.bore.max_step_mm, tempC: f.air.temp_c,
+    holePos: f.holes.map((h) => h.pos_mm), holeDia: f.holes.map((h) => h.dia_mm), holeWall: f.holes.map((h) => h.chimney_mm),
+    reed: { opening: X.opening_m, width: X.width_m, freqHz: X.resonance_hz, q: X.q, stiffness: X.stiffness_pa_per_m, stapleArea: X.staple_area_m2, recovery: X.recovery },
+    rawPeak: f.output.raw_peak };
+  if (f.meta.note) d.note = f.meta.note;
+  if (f.output.fundamental_peak !== undefined) d.h1 = f.output.fundamental_peak;
+  return d;
+}
+
+// One playable file -> a VW_INSTRUMENTS entry, with the fields the model files' own entries have (the page reads those).
+function vwPageEntry(f, files = {}) {
+  const model = f.engine.model, ctl = f.controls, prof = f.bore.profile_mm, X = f.exciter, out = f.output;
+  const holes = ctl.holes.filter((m) => { const i = VW_SENSORS.indexOf(m.sensor); return i >= 1 && i <= 7; }).length;
+  const tracker = out.pitch_tracker || {};
+  const rawGain = out.target_peak / out.raw_peak;
+  if (model === 'vw.flue/1') {
+    const L = prof[prof.length - 1][0], d = prof[0][1];
+    return { name: f.meta.name, holes, midiNote: out.midi_center_note, tracker,
+      geometry: () => ({
+        boreRadius: d / 2 / 1000, length: L / 1000,
+        holePos: f.holes.map((h) => h.pos_mm / 1000), holeRadius: f.holes.map((h) => h.dia_mm / 2 / 1000), chimney: f.holes.map((h) => h.chimney_mm / 1000),
+        windowLength: X.window_length_mm / 1000, windowWidth: X.window_width_mm / 1000, windowWall: X.window_wall_mm / 1000, windowScale: X.window_scale }),
+      settings: { tempC: f.air.temp_c, dispersion: f.air.dispersion, footLoss: X.foot_loss, radiation: X.radiation, jetRatio: X.jet_ratio,
+        jetReflection: X.jet_reflection, jetGain: X.jet_gain, noiseGain: X.noise_gain, jetOffset: X.jet_offset, jetStrouhal: X.jet_strouhal,
+        jetLpOrder: X.jet_lowpass_order, maxPressurePa: X.max_pressure_pa, jetDelayRise: X.jet_delay_rise, jetCutoffHz: X.jet_cutoff_hz } };
+  }
+  const br = ctl.breath, breathFn = vwBreathFn(br);
+  const e = { name: f.meta.name, holes, reed: true };
+  const bell = ctl.holes.some((m) => m.sensor === 'B');
+  if (!bell) e.bell = false;
+  e.midiNote = out.midi_center_note;
+  const fg = f.fingerings || {};
+  // The page's chart form has no bell, so an instrument that plays its bell keeps the page's own note list.
+  if (!bell && fg.chart) e.chart = fg.chart.map((n) => [n.note, vwChartPattern(n.pattern)]);
+  if (fg.thumb && fg.thumb.mode === 'linear') { e.thumbLinear = true; e.thumbHalf = fg.thumb.half_cover; }
+  e.breathMap = { model: breathFn, page: vwBreathInverse(br), kPa: br.closing_kpa, bands: br.bands };
+  e.tracker = tracker;
+  if (model === 'vw.reed/1') {
+    const lip = ctl.lip;
+    const p = { reedLength: f.bore.reed_section_mm, reedVolume: X.cavity_length_mm, length: prof[1][0],
+      holePos: f.holes.map((h) => h.pos_mm), holeDia: f.holes.map((h) => h.dia_mm), holeShift: f.holes.map((h) => h.shift_mm || 0),
+      lipDepths: lip.depths_cents, lipFreqScale: lip.freq_scale_by_natural_fingering,
+      lipFork: Object.fromEntries(Object.entries(lip.freq_scale_by_pattern || {}).map(([k, v]) => [vwDudukHolePattern(k), v])),
+      rawPeak: out.raw_peak,
+      reed: { opening: X.opening_m, stiffness: X.stiffness_pa_per_m, freqHz: X.resonance_hz, q: X.q, width: X.width_m }, breathFn };
+    e.lip = true;
+    if (f.drones) {
+      e.drones = [['off', 'Off']].concat(f.drones.notes.map((n) => [vwChartPattern(n.pattern), n.label]));
+      e.droneDefault = vwChartPattern(f.drones.default_pattern);
+    }
+    e.make = (sampleRate) => ({ w: new VwDuduk(sampleRate, p), rawGain });
+    return e;
+  }
+  // vw.chanter/1: a cornemuse chanter; its drones come from their own files.
+  const d = vwChanterData(f);
+  d.fingerHoles = ctl.holes.filter((m) => m.sensor).length;
+  d.breathFn = breathFn;
+  if (f.drones) {
+    const part = (k) => f.drones.parts.find((q) => q.key === k);
+    const grand = part('level'), petit = part('petitLevel');
+    d.drone = vwChanterData(files[grand.instrument]);
+    if (petit) d.petit = vwChanterData(files[petit.instrument]);
+    d.droneTrim = Math.pow(10, f.drones.trim_db / 20);
+    e.droneParts = f.drones.parts.map((q) => [q.key, q.label]);
+    e.droneLevel = grand.default_level; e.droneMax = grand.max_level;
+  }
+  e.make = (sampleRate) => ({ w: new VwCornemuse(sampleRate, d), rawGain });
+  return e;
+}
+
+// Build an entry's engine once at the page's lowest model rate (throws if the engine refuses it).
+const vwTryBuild = (e) => (e.make ? e.make(VW_MIN_MODEL_RATE) : new VwWhistle(e.geometry(), Object.assign({ sampleRate: VW_MIN_MODEL_RATE }, e.settings)));
+
+// Fill VW_INSTRUMENTS from the files. builtin: the files shipped with the page. extra: files from elsewhere (a download,
+// a cache). An extra file replaces the bundled one with its id only when it, and every drone it names, passes
+// vwCheckInstrument and builds; otherwise the bundled file stays. Returns { used: { key: 'builtin' | 'extra' }, problems }.
+function vwInstallInstruments(target, builtin, extra = []) {
+  const report = { used: {}, problems: [] };
+  const byId = {};
+  for (const f of builtin) byId[f.id] = f;
+  const pool = Object.assign({}, byId);
+  for (const f of extra) {
+    const id = f && typeof f.id === 'string' ? f.id : '?';
+    const trial = Object.assign({}, pool, { [id]: f });
+    let probs;
+    try { probs = vwCheckInstrument(f, trial); } catch (err) { probs = ['unreadable: ' + err.message]; }
+    if (!probs.length && f.meta.role !== 'component') {
+      try { vwTryBuild(vwPageEntry(f, trial)); } catch (err) { probs = ['does not build: ' + err.message]; }
+    }
+    if (probs.length) report.problems.push({ id, problems: probs });
+    else pool[id] = f;
+  }
+  const entries = {};
+  for (const f of Object.values(pool)) {
+    if (f.meta.role === 'component') continue;
+    const key = VW_PAGE_KEYS[f.id] || f.id;
+    try {
+      const e = vwPageEntry(f, pool);
+      const fromElsewhere = (id) => pool[id] !== byId[id];
+      if (fromElsewhere(f.id) || (f.drones && (f.drones.parts || []).some((q) => fromElsewhere(q.instrument)))) vwTryBuild(e);   // bundled-only entries are tested in the repo
+      entries[key] = e; report.used[key] = pool[f.id] === byId[f.id] ? 'builtin' : 'extra';
+    } catch (err) {
+      report.problems.push({ id: f.id, problems: ['does not build: ' + err.message] });
+      if (byId[f.id]) { entries[key] = vwPageEntry(byId[f.id], byId); report.used[key] = 'builtin'; }
+    }
+  }
+  for (const k of Object.keys(target)) delete target[k];
+  for (const f of builtin) { const k = VW_PAGE_KEYS[f.id] || f.id; if (entries[k]) target[k] = entries[k]; }   // bundled order first
+  for (const [k, v] of Object.entries(entries)) if (!(k in target)) target[k] = v;
+  return report;
+}
+
+if (typeof VW_BUILTIN_FILES !== 'undefined' && typeof VW_INSTRUMENTS !== 'undefined') vwInstallInstruments(VW_INSTRUMENTS, VW_BUILTIN_FILES);
+
+if (typeof module !== 'undefined') module.exports = { VW_SENSORS, VW_ENGINE_VERSION, VW_SCHEMA, VW_MODELS, VW_PAGE_KEYS, VW_MIN_MODEL_RATE, vwCurve, vwBreathFn, vwBreathInverse, vwCheckInstrument, vwPageEntry, vwInstallInstruments, vwChartPattern, vwDudukHolePattern };
 
 
 // ---------------------------------------------------------------- data
@@ -3120,7 +3349,8 @@ const VW_INSTRUMENTS = {
 function vwMakeVariant(mode, sampleRate, inst = 'generationD') {
   if (VW_INSTRUMENTS[inst].make) return VW_INSTRUMENTS[inst].make(sampleRate);   // other engines (web/reed-model.js)
   const p = mode === 'retuned' ? VW_PRESETS.generationDWall : VW_PRESETS.generationD;
-  const w = new VwWhistle(VW_INSTRUMENTS[inst].geometry(), Object.assign({ sampleRate }, p.settings));
+  // settings: the instrument file's air and jet values (web/instrument-loader.js); the preset's refit overrides them.
+  const w = new VwWhistle(VW_INSTRUMENTS[inst].geometry(), Object.assign({ sampleRate }, VW_INSTRUMENTS[inst].settings, p.settings));
   if (mode === 'release') w.setWallLoss(1, true);
   return { w, rawGain: p.rawGain };
 }
@@ -3338,7 +3568,9 @@ function vwDudukPageBreath(reedBreath) {   // inverse, for the pad's bands
 class VwDuduk {
   constructor(sampleRate, p = VW_DUDUK_A) {
     this.p = p;
-    this.m = new VwReedInstrument(vwDudukGeometry(p), VW_REED_DEFAULT, { sampleRate });
+    // p.reed / p.breathFn: set when the instrument comes from a file (web/instrument-loader.js); same values as the defaults.
+    this.m = new VwReedInstrument(vwDudukGeometry(p), p.reed || VW_REED_DEFAULT, { sampleRate });
+    this.breathFn = p.breathFn || vwDudukBreath;
     this.nh = this.m.nh;
     this.lip = 0; this.modelBreath = 0; this.openScale = 1; this.freqScale = 1;
     // Fork lip rows as [open flags per hole, row], matched without allocating (setLip runs every block)
@@ -3357,7 +3589,7 @@ class VwDuduk {
   }
   setOpenness(i, o, force) { this.m.setOpenness(i, o, force); }
   setBreath(b) {
-    this.modelBreath = vwDudukBreath(b); this.m.setBreath(this.modelBreath);
+    this.modelBreath = this.breathFn(b); this.m.setBreath(this.modelBreath);
     if (this.dam) {   // the dam player: steady breath at the steadiest pitch, ramped in/out over ~70 ms of blocks
       // Norm 2026-12-04, as the cornemuse drones: no dam until the melody sounds, and it plays on until the
       // melody has been quiet for VW_DAM_HOLD_S (counted in process()), then dies away.
@@ -3965,4 +4197,230 @@ class VwPitchTracker {
 }
 
 if (typeof module !== 'undefined') module.exports = { VwPitchTracker };
+
+const VW_BUILTIN_FILES = [
+{"format":"vw-instrument","schema_version":"0.2.0","id":"generation-d","version":"2026.11.30","engine":{"model":"vw.flue/1","min_engine":"1.0.0"},"meta":{"a4_hz":440,"name":"Generation D","family":"whistle","tuning":"as measured","description":"Norm's Generation D penny whistle, from the calibrated impedance model."},"air":{"temp_c":30,"dispersion":0.991,"wall_loss":1,"wall_loss_mode":"release_only"},"bore":{"origin":"window","profile_mm":[[0,11.8],[263.4,11.8]]},"holes":[{"id":"1","pos_mm":116.52499999999998,"dia_mm":4.45,"chimney_mm":0.4,"side":"front"},{"id":"2","pos_mm":136.89999999999998,"dia_mm":5.8,"chimney_mm":0.4,"side":"front"},{"id":"3","pos_mm":160.2,"dia_mm":5.1,"chimney_mm":0.4,"side":"front"},{"id":"4","pos_mm":181.52499999999998,"dia_mm":4.75,"chimney_mm":0.4,"side":"front"},{"id":"5","pos_mm":200.24999999999997,"dia_mm":6,"chimney_mm":0.4,"side":"front"},{"id":"6","pos_mm":225.39999999999998,"dia_mm":6,"chimney_mm":0.4,"side":"front"}],"exciter":{"type":"jet","window_length_mm":5,"window_width_mm":7.7,"window_wall_mm":2,"window_scale":0.92,"max_pressure_pa":1500,"jet_ratio":1,"jet_reflection":1,"jet_gain":-100,"noise_gain":0.002,"jet_offset":0.1,"jet_strouhal":0.2,"jet_lowpass_order":2,"jet_cutoff_hz":8000,"jet_delay_rise":0.003,"foot_loss":1,"radiation":true},"controls":{"holes":[{"hole":"1","sensor":"L1","curve":[[0,0],[1,1]]},{"hole":"2","sensor":"L2","curve":[[0,0],[1,1]]},{"hole":"3","sensor":"L3","curve":[[0,0],[1,1]]},{"hole":"4","sensor":"R1","curve":[[0,0],[1,1]]},{"hole":"5","sensor":"R2","curve":[[0,0],[1,1]]},{"hole":"6","sensor":"R3","curve":[[0,0],[1,1]]}],"breath":{"unit":"max_pressure","gate_pa":8,"pad_max":1.25}},"fingerings":{"notation":"warbl9","chart":[{"note":"D","pattern":"-xxxxxx--","breath_bands":[[0.05,0.15],[0.2,0.5]]},{"note":"E","pattern":"-xxxxxo--","breath_bands":[[0.1,0.2],[0.25,0.6]]},{"note":"F#","pattern":"-xxxxoo--","breath_bands":[[0.1,0.25],[0.3,0.8]]},{"note":"G","pattern":"-xxxooo--","breath_bands":[[0.1,0.25],[0.3,0.9]]},{"note":"A","pattern":"-xxoooo--","breath_bands":[[0.1,0.35],[0.4,1.1]]},{"note":"B","pattern":"-xooooo--","breath_bands":[[0.15,0.45],[0.5,1.25]]},{"note":"C#","pattern":"-oooooo--","breath_bands":[[0.15,0.5],[0.55,1.25]]},{"note":"D'","pattern":"-oxxxxx--","breath_bands":[null,[0.25,0.6]]}]},"output":{"raw_peak":1100,"target_peak":1100,"pitch_tracker":{},"midi_center_note":86}},
+{"format":"vw-instrument","schema_version":"0.2.0","id":"generation-d-low-c","version":"2026.11.30","engine":{"model":"vw.flue/1","min_engine":"1.0.0"},"meta":{"a4_hz":440,"name":"Generation D + low C (R4)","family":"whistle","tuning":"as measured","description":"Generation D lengthened with a low C hole for the R4 little finger (open by default)."},"air":{"temp_c":30,"dispersion":0.991,"wall_loss":1,"wall_loss_mode":"release_only"},"bore":{"origin":"window","profile_mm":[[0,11.8],[298.2,11.8]]},"holes":[{"id":"1","pos_mm":116.52499999999998,"dia_mm":4.45,"chimney_mm":0.4,"side":"front"},{"id":"2","pos_mm":136.89999999999998,"dia_mm":5.8,"chimney_mm":0.4,"side":"front"},{"id":"3","pos_mm":160.2,"dia_mm":5.1,"chimney_mm":0.4,"side":"front"},{"id":"4","pos_mm":181.52499999999998,"dia_mm":4.75,"chimney_mm":0.4,"side":"front"},{"id":"5","pos_mm":200.24999999999997,"dia_mm":6,"chimney_mm":0.4,"side":"front"},{"id":"6","pos_mm":225.39999999999998,"dia_mm":6,"chimney_mm":0.4,"side":"front"},{"id":"R4","pos_mm":259.6,"dia_mm":8.4,"chimney_mm":0.4,"side":"front"}],"exciter":{"type":"jet","window_length_mm":5,"window_width_mm":7.7,"window_wall_mm":2,"window_scale":0.92,"max_pressure_pa":1500,"jet_ratio":1,"jet_reflection":1,"jet_gain":-100,"noise_gain":0.002,"jet_offset":0.1,"jet_strouhal":0.2,"jet_lowpass_order":2,"jet_cutoff_hz":8000,"jet_delay_rise":0.003,"foot_loss":1,"radiation":true},"controls":{"holes":[{"hole":"1","sensor":"L1","curve":[[0,0],[1,1]]},{"hole":"2","sensor":"L2","curve":[[0,0],[1,1]]},{"hole":"3","sensor":"L3","curve":[[0,0],[1,1]]},{"hole":"4","sensor":"R1","curve":[[0,0],[1,1]]},{"hole":"5","sensor":"R2","curve":[[0,0],[1,1]]},{"hole":"6","sensor":"R3","curve":[[0,0],[1,1]]},{"hole":"R4","sensor":"R4","curve":[[0,0],[1,1]]}],"breath":{"unit":"max_pressure","gate_pa":8,"pad_max":1.25}},"fingerings":{"notation":"warbl9","chart":[{"note":"D","pattern":"-xxxxxx--","breath_bands":[[0.05,0.15],[0.2,0.5]]},{"note":"E","pattern":"-xxxxxo--","breath_bands":[[0.1,0.2],[0.25,0.6]]},{"note":"F#","pattern":"-xxxxoo--","breath_bands":[[0.1,0.25],[0.3,0.8]]},{"note":"G","pattern":"-xxxooo--","breath_bands":[[0.1,0.25],[0.3,0.9]]},{"note":"A","pattern":"-xxoooo--","breath_bands":[[0.1,0.35],[0.4,1.1]]},{"note":"B","pattern":"-xooooo--","breath_bands":[[0.15,0.45],[0.5,1.25]]},{"note":"C#","pattern":"-oooooo--","breath_bands":[[0.15,0.5],[0.55,1.25]]},{"note":"D'","pattern":"-oxxxxx--","breath_bands":[null,[0.25,0.6]]},{"note":"C","pattern":"-xxxxxxx-","breath_bands":[[0.05,0.12],[0.14,0.44]]}]},"output":{"raw_peak":1100,"target_peak":1100,"pitch_tracker":{},"midi_center_note":86}},
+{"format":"vw-instrument","schema_version":"0.2.0","id":"duduk-a","version":"2026.12.01","engine":{"model":"vw.reed/1","min_engine":"1.0.0"},"meta":{"a4_hz":440,"name":"Duduk (A)","family":"duduk","tuning":"natural scale","description":"Duduk in A after Maugeais & Dalmont (2024); reed and holes fitted with the C++ model."},"air":{"temp_c":30,"dispersion":0.991,"wall_loss":1},"bore":{"origin":"body top","profile_mm":[[0,12],[354,12]],"reed_section_mm":53},"holes":[{"id":"top","pos_mm":45,"shift_mm":0,"dia_mm":9.538,"chimney_mm":5,"side":"front"},{"id":"Th","pos_mm":57.3,"shift_mm":-0.43,"dia_mm":11.5,"chimney_mm":5,"side":"back"},{"id":"L1","pos_mm":79.2,"shift_mm":0,"dia_mm":9.718,"chimney_mm":5,"side":"front"},{"id":"L2","pos_mm":111.2,"shift_mm":0,"dia_mm":11.5,"chimney_mm":5,"side":"front"},{"id":"L3","pos_mm":143.2,"shift_mm":0,"dia_mm":8.784,"chimney_mm":5,"side":"front"},{"id":"R1","pos_mm":170.7,"shift_mm":-4.51,"dia_mm":11.5,"chimney_mm":5,"side":"front"},{"id":"R2","pos_mm":201.2,"shift_mm":0,"dia_mm":10.947,"chimney_mm":5,"side":"front"},{"id":"R3","pos_mm":231.7,"shift_mm":0,"dia_mm":6.792,"chimney_mm":5,"side":"front"},{"id":"R4","pos_mm":260.1,"shift_mm":-1.77,"dia_mm":11.5,"chimney_mm":5,"side":"front"},{"id":"back","pos_mm":297.6,"shift_mm":0,"dia_mm":9.905,"chimney_mm":5,"side":"back"}],"exciter":{"type":"reed","opening_m":0.0003,"stiffness_pa_per_m":15000000,"resonance_hz":480,"q":3.3,"width_m":0.018,"cavity_length_mm":63.92},"controls":{"holes":[{"hole":"top","sensor":"T","curve":[[0.75,0],[1,1]]},{"hole":"Th","sensor":"T","curve":[[0,0],[0.5,1]]},{"hole":"L1","sensor":"L1","curve":[[0,0],[1,1]]},{"hole":"L2","sensor":"L2","curve":[[0,0],[1,1]]},{"hole":"L3","sensor":"L3","curve":[[0,0],[1,1]]},{"hole":"R1","sensor":"R1","curve":[[0,0],[1,1]]},{"hole":"R2","sensor":"R2","curve":[[0,0],[1,1]]},{"hole":"R3","sensor":"R3","curve":[[0,0],[1,1]]},{"hole":"R4","sensor":"R4","curve":[[0,0],[1,1]]},{"hole":"back","sensor":"B","curve":[[0,0],[1,1]]}],"breath":{"unit":"closing_pressure","closing_kpa":4.5,"gate_pa":12,"pad_max":1.25,"curve":[[0,0],[0.04,0.3],[1,1]],"bands":[[0.31,1,"sounds"],[0.44,0.6,"steadiest pitch"]]},"lip":{"type":"reed_resonance","max_down_cents":200,"up_opening_scale":0.5,"depths_cents":[50,100,150,200],"freq_scale_by_natural_fingering":[[0.5076,0.4601,0.4166,0.3754],[0.5748,0.5193,0.4695,0.4229],[0.6562,0.5927,0.5348,0.4807],[0.7007,0.6328,0.5703,0.5122],[0.7963,0.7169,0.6425,0.5755],[0.8797,0.7847,0.6983,0.625],[0.8863,0.7856,0.6997,0.6277],[0.8824,0.7859,0.7031,0.6301],[0.8893,0.7914,0.7128,0.6707],[0.8818,0.8101,0.7691,0.7395],[0.8974,0.8433,0.807,0.7828]],"freq_scale_by_pattern":{}}},"fingerings":{"notation":"warbl9","chart":[{"note":"E3","pattern":"xxxxxxxxx"},{"note":"F#3","pattern":"xxxxxxxxo"},{"note":"G#3","pattern":"xxxxxxxoo"},{"note":"A3","pattern":"xxxxxxooo"},{"note":"B3","pattern":"xxxxxoooo"},{"note":"C#4","pattern":"xxxxooooo"},{"note":"D4","pattern":"xxxoooooo"},{"note":"E4","pattern":"xxooooooo"},{"note":"F#4","pattern":"xoooooooo"},{"note":"G#4","pattern":"hoooooooo"},{"note":"A4","pattern":"ooooooooo"}]},"drones":{"kind":"dam","label":"Dam volume","default_level":0.6,"max_level":1,"notes":[{"pattern":"xxxxxxxx-","label":"Dam on E3"},{"pattern":"xxxxxxoo-","label":"Dam on A3 (tonic)"},{"pattern":"xxxxxooo-","label":"Dam on B3"},{"pattern":"xxxxoooo-","label":"Dam on C#4"},{"pattern":"xxxooooo-","label":"Dam on D4"},{"pattern":"xxoooooo-","label":"Dam on E4"}],"default_pattern":"xxxxxxoo-","breath":0.52,"starts_at":0.31,"hold_s":1},"output":{"raw_peak":136.2252,"target_peak":1100,"pitch_tracker":{"fmin":140,"fmax":1000,"window":0.008},"midi_center_note":60}},
+{"format":"vw-instrument","schema_version":"0.2.0","id":"duduk-a-extended","version":"2026.12.01","engine":{"model":"vw.reed/1","min_engine":"1.0.0"},"meta":{"a4_hz":440,"name":"Duduk (A), extended","family":"duduk","tuning":"natural scale plus forks","description":"Seven front fingers and thumb, no lower back hole; accidentals by cross-fingering."},"air":{"temp_c":30,"dispersion":0.991,"wall_loss":1},"bore":{"origin":"body top","profile_mm":[[0,12],[355.34,12]],"reed_section_mm":58.3},"holes":[{"id":"top","pos_mm":45,"shift_mm":-11.53,"dia_mm":7.089,"chimney_mm":5,"side":"front"},{"id":"Th","pos_mm":57.3,"shift_mm":-15.52,"dia_mm":7.613,"chimney_mm":5,"side":"back"},{"id":"L1","pos_mm":79.2,"shift_mm":-16.82,"dia_mm":6.307,"chimney_mm":5,"side":"front"},{"id":"L2","pos_mm":111.2,"shift_mm":-24.29,"dia_mm":5.36,"chimney_mm":5,"side":"front"},{"id":"L3","pos_mm":143.2,"shift_mm":-14.41,"dia_mm":6.853,"chimney_mm":5,"side":"front"},{"id":"R1","pos_mm":170.7,"shift_mm":-33.93,"dia_mm":4.731,"chimney_mm":5,"side":"front"},{"id":"R2","pos_mm":201.2,"shift_mm":-24.21,"dia_mm":4.811,"chimney_mm":5,"side":"front"},{"id":"R3","pos_mm":231.7,"shift_mm":-5.42,"dia_mm":6.035,"chimney_mm":5,"side":"front"},{"id":"R4","pos_mm":260.1,"shift_mm":-15.62,"dia_mm":7.33,"chimney_mm":5,"side":"front"},{"id":"back","pos_mm":297.6,"shift_mm":0,"dia_mm":9.905,"chimney_mm":5,"side":"back"}],"exciter":{"type":"reed","opening_m":0.0003,"stiffness_pa_per_m":15000000,"resonance_hz":480,"q":3.3,"width_m":0.018,"cavity_length_mm":68.95},"controls":{"holes":[{"hole":"top","sensor":"T","curve":[[0.75,0],[1,1]]},{"hole":"Th","sensor":"T","curve":[[0,0],[0.5,1]]},{"hole":"L1","sensor":"L1","curve":[[0,0],[1,1]]},{"hole":"L2","sensor":"L2","curve":[[0,0],[1,1]]},{"hole":"L3","sensor":"L3","curve":[[0,0],[1,1]]},{"hole":"R1","sensor":"R1","curve":[[0,0],[1,1]]},{"hole":"R2","sensor":"R2","curve":[[0,0],[1,1]]},{"hole":"R3","sensor":"R3","curve":[[0,0],[1,1]]},{"hole":"R4","sensor":"R4","curve":[[0,0],[1,1]]},{"hole":"back","fixed":0}],"breath":{"unit":"closing_pressure","closing_kpa":4.5,"gate_pa":12,"pad_max":1.25,"curve":[[0,0],[0.04,0.3],[1,1]],"bands":[[0.31,1,"sounds"],[0.44,0.6,"steadiest pitch"]]},"lip":{"type":"reed_resonance","max_down_cents":200,"up_opening_scale":0.5,"depths_cents":[50,100,150,200],"freq_scale_by_natural_fingering":[[0.5247,0.4737,0.4277,0.3848],[0.5945,0.5358,0.4815,0.4326],[0.6894,0.6165,0.5508,0.4937],[0.7352,0.6544,0.5839,0.5222],[0.8271,0.7329,0.6503,0.5816],[0.8758,0.7717,0.6854,0.6133],[0.8708,0.7688,0.6854,0.6141],[0.8804,0.7827,0.6988,0.6265],[0.8879,0.7875,0.7092,0.669],[0.8794,0.8083,0.7679,0.7393],[0.8959,0.8418,0.8052,0.783]],"freq_scale_by_pattern":{"xxxxxoxxx":[0.7541,0.6394,0.5766,0.5202],"xxxxoxxxx":[0.8354,0.7269,0.6425,0.5716],"xxoxxxxxx":[0.8593,0.7469,0.6443,0.5785],"xoxxxxxxx":[0.8809,0.7798,0.6894,0.6389],"hxxxxxxxx":[0.8751,0.7776,0.7299,0.6972]}}},"fingerings":{"notation":"warbl9","chart":[{"note":"E3","pattern":"xxxxxxxx-"},{"note":"G#3","pattern":"xxxxxxxo-"},{"note":"A3","pattern":"xxxxxxoo-"},{"note":"A#3","pattern":"xxxxxoxx-"},{"note":"B3","pattern":"xxxxxooo-"},{"note":"C4","pattern":"xxxxoxxx-"},{"note":"C#4","pattern":"xxxxoooo-"},{"note":"D4","pattern":"xxxooooo-"},{"note":"D#4","pattern":"xxoxxxxx-"},{"note":"E4","pattern":"xxoooooo-"},{"note":"F4","pattern":"xoxxxxxx-"},{"note":"F#4","pattern":"xooooooo-"},{"note":"G4","pattern":"hxxxxxxx-"},{"note":"G#4","pattern":"hooooooo-"},{"note":"A4","pattern":"oooooooo-"}]},"drones":{"kind":"dam","label":"Dam volume","default_level":0.6,"max_level":1,"notes":[{"pattern":"xxxxxxxx-","label":"Dam on E3"},{"pattern":"xxxxxxoo-","label":"Dam on A3 (tonic)"},{"pattern":"xxxxxooo-","label":"Dam on B3"},{"pattern":"xxxxoooo-","label":"Dam on C#4"},{"pattern":"xxxooooo-","label":"Dam on D4"},{"pattern":"xxoooooo-","label":"Dam on E4"}],"default_pattern":"xxxxxxoo-","breath":0.52,"starts_at":0.31,"hold_s":1},"output":{"raw_peak":135.6956,"target_peak":1100,"pitch_tracker":{"fmin":140,"fmax":1000,"window":0.008},"midi_center_note":60}},
+{"format":"vw-instrument","schema_version":"0.2.0","id":"drone-grand-c2","version":"2026.12.04","engine":{"model":"vw.chanter/1","min_engine":"1.0.0"},"meta":{"a4_hz":440,"name":"Grand bourdon (C2)","family":"drone","role":"component","note":"C2"},"air":{"temp_c":20,"dispersion":0.991,"wall_loss":1},"bore":{"origin":"reed tip","profile_mm":[[0,6],[45,6],[49,7.5],[501.85,7.5],[505.85,9.1],[958.69,9.1],[962.69,9.4],[1426.91,9.4]],"max_step_mm":60},"holes":[],"exciter":{"type":"staple_reed","opening_m":0.0004,"stiffness_pa_per_m":27500000,"resonance_hz":2500,"q":10,"width_m":0.006,"staple_area_m2":0,"recovery":0,"cavity_cm3":0},"output":{"raw_peak":98.37,"fundamental_peak":53.23}},
+{"format":"vw-instrument","schema_version":"0.2.0","id":"drone-grand-g2","version":"2026.12.04","engine":{"model":"vw.chanter/1","min_engine":"1.0.0"},"meta":{"a4_hz":440,"name":"Grand bourdon (G2)","family":"drone","role":"component","note":"G2"},"air":{"temp_c":20,"dispersion":0.991,"wall_loss":1},"bore":{"origin":"reed tip","profile_mm":[[0,4],[30,4],[32.67,5],[335.29,5],[337.95,6.067],[640.57,6.067],[643.24,6.267],[953.46,6.267]],"max_step_mm":60},"holes":[],"exciter":{"type":"staple_reed","opening_m":0.0002667,"stiffness_pa_per_m":27500000,"resonance_hz":3750,"q":10,"width_m":0.004,"staple_area_m2":0,"recovery":0,"cavity_cm3":0},"output":{"raw_peak":186.84,"fundamental_peak":62.27}},
+{"format":"vw-instrument","schema_version":"0.2.0","id":"drone-petit-c3","version":"2026.12.04","engine":{"model":"vw.chanter/1","min_engine":"1.0.0"},"meta":{"a4_hz":440,"name":"Petit bourdon (C3)","family":"drone","role":"component","note":"C3"},"air":{"temp_c":20,"dispersion":0.991,"wall_loss":1},"bore":{"origin":"reed tip","profile_mm":[[0,4.5],[22.5,4.5],[24.5,5.625],[245.72,5.625],[247.72,6.825],[468.94,6.825],[470.94,7.05],[697.72,7.05]],"max_step_mm":60},"holes":[],"exciter":{"type":"staple_reed","opening_m":0.0003,"stiffness_pa_per_m":36666667,"resonance_hz":3333.3,"q":10,"width_m":0.0045,"staple_area_m2":0,"recovery":0,"cavity_cm3":0},"output":{"raw_peak":145.14,"fundamental_peak":88.83}},
+{"format":"vw-instrument","schema_version":"0.2.0","id":"drone-petit-g3","version":"2026.12.04","engine":{"model":"vw.chanter/1","min_engine":"1.0.0"},"meta":{"a4_hz":440,"name":"Petit bourdon (G3)","family":"drone","role":"component","note":"G3"},"air":{"temp_c":20,"dispersion":0.991,"wall_loss":1},"bore":{"origin":"reed tip","profile_mm":[[0,3],[15,3],[16.33,3.75],[162.81,3.75],[164.14,4.55],[310.62,4.55],[311.95,4.7],[462.11,4.7]],"max_step_mm":60},"holes":[],"exciter":{"type":"staple_reed","opening_m":0.0002,"stiffness_pa_per_m":36666667,"resonance_hz":5000,"q":10,"width_m":0.003,"staple_area_m2":0,"recovery":0,"cavity_cm3":0},"output":{"raw_peak":161.56,"fundamental_peak":92.01}},
+{"format":"vw-instrument","schema_version":"0.2.0","id":"cornemuse-23-c","version":"2026.12.04","engine":{"model":"vw.chanter/1","min_engine":"1.0.0"},"meta":{"a4_hz":440,"name":"Grande cornemuse bourbonnaise, 23 pouces (C)","family":"cornemuse","tuning":"just (against the drones)","description":"The 23 pouces (C) on a cone-shaped reed staple; D5, E5 and F5 overblown."},"air":{"temp_c":20,"dispersion":0.991,"wall_loss":1},"bore":{"origin":"reed tip","profile_mm":[[0,2.654451],[8,2.683],[30,3.77],[34,3.77],[52,3.77],[364.28,9.975],[623.63,14.25],[687.15,26.6]],"max_step_mm":15},"holes":[{"id":"Th","pos_mm":150.5,"dia_mm":2.038,"chimney_mm":11.136403,"side":"back"},{"id":"L1","pos_mm":196.3,"dia_mm":5.137,"chimney_mm":10.68138,"side":"front"},{"id":"L2","pos_mm":209.89,"dia_mm":3.4,"chimney_mm":10.546364,"side":"front"},{"id":"L3","pos_mm":240.09,"dia_mm":3.102,"chimney_mm":10.246327,"side":"front"},{"id":"R1","pos_mm":314.8,"dia_mm":6.284,"chimney_mm":9.504084,"side":"front"},{"id":"R2","pos_mm":347,"dia_mm":7.5,"chimney_mm":9.184177,"side":"front"},{"id":"R3","pos_mm":397.1,"dia_mm":8.871,"chimney_mm":8.742005,"side":"front"},{"id":"R4","pos_mm":439.33,"dia_mm":5.552,"chimney_mm":8.393956,"side":"front"},{"id":"vent1","pos_mm":509.13,"dia_mm":6.793882,"chimney_mm":7.818681,"side":"front"}],"exciter":{"type":"staple_reed","opening_m":0.0003,"stiffness_pa_per_m":55000000,"resonance_hz":4500,"q":12,"width_m":0.005,"staple_area_m2":5.534e-06,"recovery":0.8,"cavity_cm3":0.284},"controls":{"holes":[{"hole":"Th","sensor":"T","curve":[[0,0],[1,1]]},{"hole":"L1","sensor":"L1","curve":[[0,0],[1,1]]},{"hole":"L2","sensor":"L2","curve":[[0,0],[1,1]]},{"hole":"L3","sensor":"L3","curve":[[0,0],[1,1]]},{"hole":"R1","sensor":"R1","curve":[[0,0],[1,1]]},{"hole":"R2","sensor":"R2","curve":[[0,0],[1,1]]},{"hole":"R3","sensor":"R3","curve":[[0,0],[1,1]]},{"hole":"R4","sensor":"R4","curve":[[0,0],[1,1]]},{"hole":"vent1","fixed":1}],"breath":{"unit":"closing_pressure","closing_kpa":16.5,"gate_pa":12,"pad_max":1.25,"curve":[[0,0],[0.04,0.42],[1,0.95]],"bands":[[0.3,0.95,"sounds"],[0.44,0.5,"steadiest pitch"],[0.75,0.95,"overblows: D5, E5, F5"]]}},"fingerings":{"notation":"warbl9","thumb":{"mode":"linear","half_cover":0.6},"chart":[{"note":"Bb3","pattern":"xxxxxxxx-"},{"note":"C4","pattern":"xxxxxxxo-"},{"note":"D4","pattern":"xxxxxxoo-"},{"note":"E4","pattern":"xxxxxooo-"},{"note":"F4","pattern":"xxxxoooo-"},{"note":"G4","pattern":"xxxooooo-"},{"note":"A4","pattern":"xxoooooo-"},{"note":"Bb4","pattern":"xoxxoooo-"},{"note":"B4","pattern":"xooooooo-"},{"note":"C5","pattern":"ooxooooo-"},{"note":"D5","pattern":"hxxxxxoo-"},{"note":"E5","pattern":"xxxxxooo-"},{"note":"F5","pattern":"xxxxoooo-"}]},"drones":{"kind":"bourdons","trim_db":3,"balance_ref":0.04409999999999999,"bag":{"starts_at":0.3,"hold_between":[0.42,0.56],"hold_s":1,"fade_s":0.1},"parts":[{"key":"level","instrument":"drone-grand-c2","label":"Grand bourdon (C2)","default_level":0.5,"max_level":1.5,"rel_db":0},{"key":"petitLevel","instrument":"drone-petit-c3","label":"Petit bourdon (C3)","default_level":0.5,"max_level":1.5,"rel_db":-8,"match_fundamental":true}]},"output":{"raw_peak":9040.199219,"target_peak":1100,"pitch_tracker":{"fmin":200,"fmax":1200,"window":0.008},"midi_center_note":60}},
+{"format":"vw-instrument","schema_version":"0.2.0","id":"cornemuse-23-c-equal","version":"2026.12.04","engine":{"model":"vw.chanter/1","min_engine":"1.0.0"},"meta":{"a4_hz":440,"name":"Grande cornemuse bourbonnaise, 23 pouces (C), equal tempered","family":"cornemuse","tuning":"equal","description":"The 23 pouces (C) on a cone-shaped reed staple; D5, E5 and F5 overblown."},"air":{"temp_c":20,"dispersion":0.991,"wall_loss":1},"bore":{"origin":"reed tip","profile_mm":[[0,2.654451],[8,2.683],[30,3.77],[34,3.77],[52,3.77],[364.28,9.975],[623.63,14.25],[687.15,26.6]],"max_step_mm":15},"holes":[{"id":"Th","pos_mm":154,"dia_mm":2.086,"chimney_mm":11.101631,"side":"back"},{"id":"L1","pos_mm":194.3,"dia_mm":5.046,"chimney_mm":10.70125,"side":"front"},{"id":"L2","pos_mm":209.89,"dia_mm":3.705,"chimney_mm":10.546364,"side":"front"},{"id":"L3","pos_mm":240.09,"dia_mm":3.053,"chimney_mm":10.246327,"side":"front"},{"id":"R1","pos_mm":314.8,"dia_mm":6.284,"chimney_mm":9.504084,"side":"front"},{"id":"R2","pos_mm":343,"dia_mm":7.5,"chimney_mm":9.223917,"side":"front"},{"id":"R3","pos_mm":397.1,"dia_mm":8.871,"chimney_mm":8.742005,"side":"front"},{"id":"R4","pos_mm":439.33,"dia_mm":5.59,"chimney_mm":8.393956,"side":"front"},{"id":"vent1","pos_mm":509.13,"dia_mm":6.793882,"chimney_mm":7.818681,"side":"front"}],"exciter":{"type":"staple_reed","opening_m":0.0003,"stiffness_pa_per_m":55000000,"resonance_hz":4500,"q":12,"width_m":0.005,"staple_area_m2":5.534e-06,"recovery":0.8,"cavity_cm3":0.284},"controls":{"holes":[{"hole":"Th","sensor":"T","curve":[[0,0],[1,1]]},{"hole":"L1","sensor":"L1","curve":[[0,0],[1,1]]},{"hole":"L2","sensor":"L2","curve":[[0,0],[1,1]]},{"hole":"L3","sensor":"L3","curve":[[0,0],[1,1]]},{"hole":"R1","sensor":"R1","curve":[[0,0],[1,1]]},{"hole":"R2","sensor":"R2","curve":[[0,0],[1,1]]},{"hole":"R3","sensor":"R3","curve":[[0,0],[1,1]]},{"hole":"R4","sensor":"R4","curve":[[0,0],[1,1]]},{"hole":"vent1","fixed":1}],"breath":{"unit":"closing_pressure","closing_kpa":16.5,"gate_pa":12,"pad_max":1.25,"curve":[[0,0],[0.04,0.42],[1,0.95]],"bands":[[0.3,0.95,"sounds"],[0.44,0.5,"steadiest pitch"],[0.75,0.95,"overblows: D5, E5, F5"]]}},"fingerings":{"notation":"warbl9","thumb":{"mode":"linear","half_cover":0.6},"chart":[{"note":"Bb3","pattern":"xxxxxxxx-"},{"note":"C4","pattern":"xxxxxxxo-"},{"note":"D4","pattern":"xxxxxxoo-"},{"note":"E4","pattern":"xxxxxooo-"},{"note":"F4","pattern":"xxxxoooo-"},{"note":"G4","pattern":"xxxooooo-"},{"note":"A4","pattern":"xxoooooo-"},{"note":"Bb4","pattern":"xoxxoooo-"},{"note":"B4","pattern":"xooooooo-"},{"note":"C5","pattern":"ooxooooo-"},{"note":"D5","pattern":"hxxxxxoo-"},{"note":"E5","pattern":"xxxxxooo-"},{"note":"F5","pattern":"xxxxoooo-"}]},"drones":{"kind":"bourdons","trim_db":-0.9,"balance_ref":0.04409999999999999,"bag":{"starts_at":0.3,"hold_between":[0.42,0.56],"hold_s":1,"fade_s":0.1},"parts":[{"key":"level","instrument":"drone-grand-c2","label":"Grand bourdon (C2)","default_level":0.5,"max_level":1.5,"rel_db":0},{"key":"petitLevel","instrument":"drone-petit-c3","label":"Petit bourdon (C3)","default_level":0.5,"max_level":1.5,"rel_db":-8,"match_fundamental":true}]},"output":{"raw_peak":14139.891602,"target_peak":1100,"pitch_tracker":{"fmin":200,"fmax":1200,"window":0.008},"midi_center_note":60}},
+{"format":"vw-instrument","schema_version":"0.2.0","id":"cornemuse-16-g","version":"2026.12.04","engine":{"model":"vw.chanter/1","min_engine":"1.0.0"},"meta":{"a4_hz":440,"name":"Cornemuse bourbonnaise, 16 pouces (G)","family":"cornemuse","tuning":"just (against the drones)","description":"The 16 pouces (G) on a cone-shaped reed staple; A5, B5 and C6 overblown."},"air":{"temp_c":20,"dispersion":0.991,"wall_loss":1},"bore":{"origin":"reed tip","profile_mm":[[0,1.830619],[5.333,1.85],[20,2.6],[22.667,2.6],[34.666,2.6],[239.653,7],[409.903,10],[451.583,18.667]],"max_step_mm":15},"holes":[{"id":"Th","pos_mm":107.233,"dia_mm":1.7,"chimney_mm":7.125465,"side":"back"},{"id":"L1","pos_mm":130.633,"dia_mm":3.539,"chimney_mm":6.897162,"side":"front"},{"id":"L2","pos_mm":139.473,"dia_mm":2.329,"chimney_mm":6.810914,"side":"front"},{"id":"L3","pos_mm":159.523,"dia_mm":2.159,"chimney_mm":6.615294,"side":"front"},{"id":"R1","pos_mm":209.103,"dia_mm":4.189,"chimney_mm":6.131563,"side":"front"},{"id":"R2","pos_mm":230.133,"dia_mm":5,"chimney_mm":5.926383,"side":"front"},{"id":"R3","pos_mm":263.233,"dia_mm":6,"chimney_mm":5.625747,"side":"front"},{"id":"R4","pos_mm":291.773,"dia_mm":3.794,"chimney_mm":5.374293,"side":"front"},{"id":"vent1","pos_mm":340.973,"dia_mm":4.529726,"chimney_mm":4.940813,"side":"front"}],"exciter":{"type":"staple_reed","opening_m":0.0002,"stiffness_pa_per_m":55000000,"resonance_hz":6750,"q":12,"width_m":0.0033330000000000005,"staple_area_m2":2.632e-06,"recovery":0.8,"cavity_cm3":0.09},"controls":{"holes":[{"hole":"Th","sensor":"T","curve":[[0,0],[1,1]]},{"hole":"L1","sensor":"L1","curve":[[0,0],[1,1]]},{"hole":"L2","sensor":"L2","curve":[[0,0],[1,1]]},{"hole":"L3","sensor":"L3","curve":[[0,0],[1,1]]},{"hole":"R1","sensor":"R1","curve":[[0,0],[1,1]]},{"hole":"R2","sensor":"R2","curve":[[0,0],[1,1]]},{"hole":"R3","sensor":"R3","curve":[[0,0],[1,1]]},{"hole":"R4","sensor":"R4","curve":[[0,0],[1,1]]},{"hole":"vent1","fixed":1}],"breath":{"unit":"closing_pressure","closing_kpa":16.5,"gate_pa":12,"pad_max":1.25,"curve":[[0,0],[0.04,0.42],[1,0.95]],"bands":[[0.3,0.95,"sounds"],[0.44,0.5,"steadiest pitch"],[0.75,0.95,"overblows: A5, B5, C6"]]}},"fingerings":{"notation":"warbl9","thumb":{"mode":"linear","half_cover":0.8},"chart":[{"note":"F4","pattern":"xxxxxxxx-"},{"note":"G4","pattern":"xxxxxxxo-"},{"note":"A4","pattern":"xxxxxxoo-"},{"note":"B4","pattern":"xxxxxooo-"},{"note":"C5","pattern":"xxxxoooo-"},{"note":"D5","pattern":"xxxooooo-"},{"note":"E5","pattern":"xxoooooo-"},{"note":"F5","pattern":"xoxxoooo-"},{"note":"F#5","pattern":"xooooooo-"},{"note":"G5","pattern":"ooxooooo-"},{"note":"A5","pattern":"hxxxxxoo-"},{"note":"B5","pattern":"hxxxxooo-"},{"note":"C6","pattern":"xxxxoooo-"}]},"drones":{"kind":"bourdons","trim_db":8.7,"balance_ref":0.04409999999999999,"bag":{"starts_at":0.3,"hold_between":[0.42,0.56],"hold_s":1,"fade_s":0.1},"parts":[{"key":"level","instrument":"drone-grand-g2","label":"Grand bourdon (G2)","default_level":0.5,"max_level":1.5,"rel_db":0},{"key":"petitLevel","instrument":"drone-petit-g3","label":"Petit bourdon (G3)","default_level":0.5,"max_level":1.5,"rel_db":-8,"match_fundamental":true}]},"output":{"raw_peak":6638.47998,"target_peak":1100,"pitch_tracker":{"fmin":300,"fmax":1800,"window":0.006},"midi_center_note":67}},
+{"format":"vw-instrument","schema_version":"0.2.0","id":"cornemuse-16-g-equal","version":"2026.12.04","engine":{"model":"vw.chanter/1","min_engine":"1.0.0"},"meta":{"a4_hz":440,"name":"Cornemuse bourbonnaise, 16 pouces (G), equal tempered","family":"cornemuse","tuning":"equal","description":"The 16 pouces (G) on a cone-shaped reed staple; A5, B5 and C6 overblown."},"air":{"temp_c":20,"dispersion":0.991,"wall_loss":1},"bore":{"origin":"reed tip","profile_mm":[[0,1.830619],[5.333,1.85],[20,2.6],[22.667,2.6],[34.666,2.6],[239.653,7],[409.903,10],[451.583,18.667]],"max_step_mm":15},"holes":[{"id":"Th","pos_mm":109.233,"dia_mm":1.76,"chimney_mm":7.105952,"side":"back"},{"id":"L1","pos_mm":129.133,"dia_mm":3.519,"chimney_mm":6.911797,"side":"front"},{"id":"L2","pos_mm":139.473,"dia_mm":2.531,"chimney_mm":6.810914,"side":"front"},{"id":"L3","pos_mm":159.523,"dia_mm":2.146,"chimney_mm":6.615294,"side":"front"},{"id":"R1","pos_mm":209.103,"dia_mm":4.189,"chimney_mm":6.131563,"side":"front"},{"id":"R2","pos_mm":226.433,"dia_mm":5,"chimney_mm":5.962482,"side":"front"},{"id":"R3","pos_mm":263.933,"dia_mm":6,"chimney_mm":5.619579,"side":"front"},{"id":"R4","pos_mm":291.773,"dia_mm":3.731,"chimney_mm":5.374293,"side":"front"},{"id":"vent1","pos_mm":340.973,"dia_mm":4.842267,"chimney_mm":4.940813,"side":"front"}],"exciter":{"type":"staple_reed","opening_m":0.0002,"stiffness_pa_per_m":55000000,"resonance_hz":6750,"q":12,"width_m":0.0033330000000000005,"staple_area_m2":2.632e-06,"recovery":0.8,"cavity_cm3":0.09},"controls":{"holes":[{"hole":"Th","sensor":"T","curve":[[0,0],[1,1]]},{"hole":"L1","sensor":"L1","curve":[[0,0],[1,1]]},{"hole":"L2","sensor":"L2","curve":[[0,0],[1,1]]},{"hole":"L3","sensor":"L3","curve":[[0,0],[1,1]]},{"hole":"R1","sensor":"R1","curve":[[0,0],[1,1]]},{"hole":"R2","sensor":"R2","curve":[[0,0],[1,1]]},{"hole":"R3","sensor":"R3","curve":[[0,0],[1,1]]},{"hole":"R4","sensor":"R4","curve":[[0,0],[1,1]]},{"hole":"vent1","fixed":1}],"breath":{"unit":"closing_pressure","closing_kpa":16.5,"gate_pa":12,"pad_max":1.25,"curve":[[0,0],[0.04,0.42],[1,0.95]],"bands":[[0.3,0.95,"sounds"],[0.44,0.5,"steadiest pitch"],[0.75,0.95,"overblows: A5, B5, C6"]]}},"fingerings":{"notation":"warbl9","thumb":{"mode":"linear","half_cover":0.8},"chart":[{"note":"F4","pattern":"xxxxxxxx-"},{"note":"G4","pattern":"xxxxxxxo-"},{"note":"A4","pattern":"xxxxxxoo-"},{"note":"B4","pattern":"xxxxxooo-"},{"note":"C5","pattern":"xxxxoooo-"},{"note":"D5","pattern":"xxxooooo-"},{"note":"E5","pattern":"xxoooooo-"},{"note":"F5","pattern":"xoxxoooo-"},{"note":"F#5","pattern":"xooooooo-"},{"note":"G5","pattern":"ooxooooo-"},{"note":"A5","pattern":"hxxxxxoo-"},{"note":"B5","pattern":"xxxxxooo-"},{"note":"C6","pattern":"xxxxoooo-"}]},"drones":{"kind":"bourdons","trim_db":5.7,"balance_ref":0.04409999999999999,"bag":{"starts_at":0.3,"hold_between":[0.42,0.56],"hold_s":1,"fade_s":0.1},"parts":[{"key":"level","instrument":"drone-grand-g2","label":"Grand bourdon (G2)","default_level":0.5,"max_level":1.5,"rel_db":0},{"key":"petitLevel","instrument":"drone-petit-g3","label":"Petit bourdon (G3)","default_level":0.5,"max_level":1.5,"rel_db":-8,"match_fundamental":true}]},"output":{"raw_peak":9018.520508,"target_peak":1100,"pitch_tracker":{"fmin":300,"fmax":1800,"window":0.006},"midi_center_note":67}}
+];
+// Instrument files (vw-instrument, schema 0.2) -> the play page's VW_INSTRUMENTS entries.
+// build.py inlines this after the model files, with the bundled files (data/instruments) as VW_BUILTIN_FILES, so the
+// page and its audio worklet build their instruments from the files. Values are stored in the units each engine takes,
+// at full precision, so loading copies them (or repeats the engine's own arithmetic) and the sound is bit-identical to
+// the hand-written entries in the model files (tools/instruments/null-test.js checks the page's own audio path).
+// A downloaded file goes through the same functions: vwInstallInstruments keeps the bundled file whenever another fails.
+const VW_SENSORS = ['T', 'L1', 'L2', 'L3', 'R1', 'R2', 'R3', 'R4', 'B'];
+const VW_ENGINE_VERSION = '1.0.0';
+const VW_SCHEMA = [0, 2];   // major.minor of the format this loader reads
+const VW_MODELS = ['vw.flue/1', 'vw.reed/1', 'vw.chanter/1'];   // the engines this build can play
+// Page keys of the bundled instruments, kept so saved choices, the help notes and the tests still find them.
+const VW_PAGE_KEYS = { 'generation-d': 'generationD', 'generation-d-low-c': 'generationDLowC', 'duduk-a': 'duduk', 'duduk-a-extended': 'dudukX',
+  'cornemuse-23-c': 'cornemuseCOctave', 'cornemuse-23-c-equal': 'cornemuseCOctaveEqual', 'cornemuse-16-g': 'cornemuseGStaple', 'cornemuse-16-g-equal': 'cornemuseGStapleEqual' };
+// Lowest model rate the page runs at (44.1 kHz x 2): hole spacing is checked there.
+const VW_MIN_MODEL_RATE = 88200;
+
+// Piecewise-linear table. Past the last x it follows the last segment; the result is held inside the table's y range.
+// Each segment is y0 + (y1 - y0) * (x - x0) / (x1 - x0), in that order, so a table repeats the engines' breath maps exactly.
+function vwCurve(pts) {
+  let lo = Infinity, hi = -Infinity;
+  for (const [, y] of pts) { lo = Math.min(lo, y); hi = Math.max(hi, y); }
+  return (x) => {
+    if (x < pts[0][0]) return pts[0][1];
+    let i = 1;
+    while (i < pts.length - 1 && !(x < pts[i][0])) i++;
+    const x0 = pts[i - 1][0], y0 = pts[i - 1][1], x1 = pts[i][0], y1 = pts[i][1];
+    return Math.min(hi, Math.max(lo, y0 + (y1 - y0) * (x - x0) / (x1 - x0)));
+  };
+}
+// Breath: the pad value (0..pad_max) -> the model's breath, through the curve over the normalised pad (0..1).
+function vwBreathFn(br) {
+  const c = vwCurve(br.curve), pad = br.pad_max;
+  return (b) => c(Math.max(0, b) / pad);
+}
+function vwBreathInverse(br) {   // for drawing the pad's bands
+  const c = vwCurve(br.curve.map(([x, y]) => [y, x])), pad = br.pad_max;
+  return (y) => c(y) * pad;
+}
+
+const vwSemver = (v) => String(v).split('.').map(Number);
+function vwOlder(a, b) { const x = vwSemver(a), y = vwSemver(b); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); return false; }
+
+// Can this engine play the file? A list of problems (empty = fine). files: the others by id, for drone parts.
+function vwCheckInstrument(f, files = {}, sampleRate = VW_MIN_MODEL_RATE) {
+  if (!f || typeof f !== 'object') return ['not an object'];
+  if (f.format !== 'vw-instrument') return ['not a vw-instrument file'];
+  const sv = vwSemver(f.schema_version);
+  if (sv[0] !== VW_SCHEMA[0] || sv[1] !== VW_SCHEMA[1]) return ['schema ' + f.schema_version + ' not understood (this page reads ' + VW_SCHEMA.join('.') + ')'];
+  if (!f.engine || !VW_MODELS.includes(f.engine.model)) return ['engine ' + (f.engine && f.engine.model) + ' needs a newer page'];
+  if (vwOlder(VW_ENGINE_VERSION, f.engine.min_engine)) return ['needs engine ' + f.engine.min_engine];
+  const p = [], num = (v) => typeof v === 'number' && Number.isFinite(v);
+  const prof = f.bore && f.bore.profile_mm, model = f.engine.model;
+  if (!f.meta || !f.air || !f.exciter || !f.output || !num(f.output.raw_peak)) return ['missing meta, air, exciter or output'];
+  if (!Array.isArray(prof) || prof.length < 2 || !prof.every((q) => Array.isArray(q) && num(q[0]) && num(q[1]) && q[1] > 0)) return ['bad bore profile'];
+  for (let i = 1; i < prof.length; i++) if (!(prof[i][0] > prof[i - 1][0])) p.push('bore profile not increasing at point ' + i);
+  if (model === 'vw.flue/1' && new Set(prof.map((q) => q[1])).size !== 1) p.push('vw.flue/1 takes a cylindrical bore only');
+  if (model === 'vw.reed/1' && !(prof.length === 2 && prof[0][0] === 0 && prof[0][1] === 12 && prof[1][1] === 12 && typeof f.bore.reed_section_mm === 'number')) p.push('vw.reed/1 takes a 12 mm cylinder from the body top, below a reed section');
+  if (!Array.isArray(f.holes) || !f.holes.every((h) => num(h.pos_mm) && num(h.dia_mm) && h.dia_mm > 0)) p.push('bad holes');
+  if (p.length) return p;
+  if (model === 'vw.reed/1' && f.holes.some((h) => h.chimney_mm !== 5)) p.push('vw.reed/1 takes 5 mm hole chimneys');
+  // Hole spacing at the model rate, as each engine's own check (which would throw): bore segments of at least 2 samples
+  // of travel (the chanter 2.05), at most 1021; the duduk's holes sit below its reed section.
+  const L = prof[prof.length - 1][0], off = model === 'vw.reed/1' ? f.bore.reed_section_mm : 0;
+  const c = 331.3 * Math.sqrt((f.air.temp_c + 273.15) / 273.15) * f.air.dispersion;
+  const minMm = (model === 'vw.chanter/1' ? 2.05 : 2) * c / sampleRate * 1000, maxMm = 1021 * c / sampleRate * 1000;
+  const x = [0, ...f.holes.map((h) => off + h.pos_mm + (h.shift_mm || 0)), off + L];
+  for (let i = 1; i < x.length; i++) {
+    const what = i < x.length - 1 ? 'hole ' + f.holes[i - 1].id : 'the foot';
+    if (x[i] - x[i - 1] < minMm) p.push(what + ' is ' + (x[i] - x[i - 1]).toFixed(2) + ' mm below the one above; needs ' + minMm.toFixed(2) + ' mm at ' + sampleRate + ' Hz');
+    if (x[i] - x[i - 1] > maxMm) p.push(what + ' is too far below the one above for ' + sampleRate + ' Hz');
+  }
+  if (f.meta.role === 'component') return p;
+  const ctl = f.controls || {};
+  if (!Array.isArray(ctl.holes) || !ctl.breath || !num(ctl.breath.pad_max)) return p.concat('missing controls');
+  for (const m of ctl.holes) {
+    if (!f.holes.some((h) => h.id === m.hole)) p.push('control for unknown hole ' + m.hole);
+    if (m.sensor && !VW_SENSORS.includes(m.sensor)) p.push('unknown sensor ' + m.sensor);
+  }
+  for (const h of f.holes) if (!ctl.holes.some((m) => m.hole === h.id)) p.push('hole ' + h.id + ' has no control');
+  for (const n of (f.fingerings && f.fingerings.chart) || []) if (!/^[xoh-]{9}$/.test(n.pattern)) p.push('bad pattern for ' + n.note);
+  if (f.drones && f.drones.parts) for (const q of f.drones.parts) {
+    const d = files[q.instrument];
+    if (!d) p.push('drone ' + q.instrument + ' missing');
+    else p.push(...vwCheckInstrument(d, files, sampleRate).map((s) => 'drone ' + q.instrument + ': ' + s));
+  }
+  return p;
+}
+
+// Chart pattern in sensor form (thumb x/h/o, L1..R4 x/o, then the bell) -> the page's chart form (thumb, then 1 = closed).
+const vwChartPattern = (s) => s[0] + Array.from(s.slice(1, 8), (c) => (c === 'x' ? '1' : '0')).join('');
+// Sensor form -> the duduk's ten model holes, 'x' closed / 'o' open (the keys of its lip fork rows).
+const vwDudukHolePattern = (s) => ({ x: 'xx', h: 'xo', o: 'oo' })[s[0]] + s.slice(1, 8) + s[8];
+
+// Chanter or drone data, as VwCornemuse and VwDrone take it.
+function vwChanterData(f) {
+  const X = f.exciter, prof = f.bore.profile_mm;
+  const d = { profX: prof.map((q) => q[0]), profD: prof.map((q) => q[1]), reedVolume: X.cavity_cm3, maxStep: f.bore.max_step_mm, tempC: f.air.temp_c,
+    holePos: f.holes.map((h) => h.pos_mm), holeDia: f.holes.map((h) => h.dia_mm), holeWall: f.holes.map((h) => h.chimney_mm),
+    reed: { opening: X.opening_m, width: X.width_m, freqHz: X.resonance_hz, q: X.q, stiffness: X.stiffness_pa_per_m, stapleArea: X.staple_area_m2, recovery: X.recovery },
+    rawPeak: f.output.raw_peak };
+  if (f.meta.note) d.note = f.meta.note;
+  if (f.output.fundamental_peak !== undefined) d.h1 = f.output.fundamental_peak;
+  return d;
+}
+
+// One playable file -> a VW_INSTRUMENTS entry, with the fields the model files' own entries have (the page reads those).
+function vwPageEntry(f, files = {}) {
+  const model = f.engine.model, ctl = f.controls, prof = f.bore.profile_mm, X = f.exciter, out = f.output;
+  const holes = ctl.holes.filter((m) => { const i = VW_SENSORS.indexOf(m.sensor); return i >= 1 && i <= 7; }).length;
+  const tracker = out.pitch_tracker || {};
+  const rawGain = out.target_peak / out.raw_peak;
+  if (model === 'vw.flue/1') {
+    const L = prof[prof.length - 1][0], d = prof[0][1];
+    return { name: f.meta.name, holes, midiNote: out.midi_center_note, tracker,
+      geometry: () => ({
+        boreRadius: d / 2 / 1000, length: L / 1000,
+        holePos: f.holes.map((h) => h.pos_mm / 1000), holeRadius: f.holes.map((h) => h.dia_mm / 2 / 1000), chimney: f.holes.map((h) => h.chimney_mm / 1000),
+        windowLength: X.window_length_mm / 1000, windowWidth: X.window_width_mm / 1000, windowWall: X.window_wall_mm / 1000, windowScale: X.window_scale }),
+      settings: { tempC: f.air.temp_c, dispersion: f.air.dispersion, footLoss: X.foot_loss, radiation: X.radiation, jetRatio: X.jet_ratio,
+        jetReflection: X.jet_reflection, jetGain: X.jet_gain, noiseGain: X.noise_gain, jetOffset: X.jet_offset, jetStrouhal: X.jet_strouhal,
+        jetLpOrder: X.jet_lowpass_order, maxPressurePa: X.max_pressure_pa, jetDelayRise: X.jet_delay_rise, jetCutoffHz: X.jet_cutoff_hz } };
+  }
+  const br = ctl.breath, breathFn = vwBreathFn(br);
+  const e = { name: f.meta.name, holes, reed: true };
+  const bell = ctl.holes.some((m) => m.sensor === 'B');
+  if (!bell) e.bell = false;
+  e.midiNote = out.midi_center_note;
+  const fg = f.fingerings || {};
+  // The page's chart form has no bell, so an instrument that plays its bell keeps the page's own note list.
+  if (!bell && fg.chart) e.chart = fg.chart.map((n) => [n.note, vwChartPattern(n.pattern)]);
+  if (fg.thumb && fg.thumb.mode === 'linear') { e.thumbLinear = true; e.thumbHalf = fg.thumb.half_cover; }
+  e.breathMap = { model: breathFn, page: vwBreathInverse(br), kPa: br.closing_kpa, bands: br.bands };
+  e.tracker = tracker;
+  if (model === 'vw.reed/1') {
+    const lip = ctl.lip;
+    const p = { reedLength: f.bore.reed_section_mm, reedVolume: X.cavity_length_mm, length: prof[1][0],
+      holePos: f.holes.map((h) => h.pos_mm), holeDia: f.holes.map((h) => h.dia_mm), holeShift: f.holes.map((h) => h.shift_mm || 0),
+      lipDepths: lip.depths_cents, lipFreqScale: lip.freq_scale_by_natural_fingering,
+      lipFork: Object.fromEntries(Object.entries(lip.freq_scale_by_pattern || {}).map(([k, v]) => [vwDudukHolePattern(k), v])),
+      rawPeak: out.raw_peak,
+      reed: { opening: X.opening_m, stiffness: X.stiffness_pa_per_m, freqHz: X.resonance_hz, q: X.q, width: X.width_m }, breathFn };
+    e.lip = true;
+    if (f.drones) {
+      e.drones = [['off', 'Off']].concat(f.drones.notes.map((n) => [vwChartPattern(n.pattern), n.label]));
+      e.droneDefault = vwChartPattern(f.drones.default_pattern);
+    }
+    e.make = (sampleRate) => ({ w: new VwDuduk(sampleRate, p), rawGain });
+    return e;
+  }
+  // vw.chanter/1: a cornemuse chanter; its drones come from their own files.
+  const d = vwChanterData(f);
+  d.fingerHoles = ctl.holes.filter((m) => m.sensor).length;
+  d.breathFn = breathFn;
+  if (f.drones) {
+    const part = (k) => f.drones.parts.find((q) => q.key === k);
+    const grand = part('level'), petit = part('petitLevel');
+    d.drone = vwChanterData(files[grand.instrument]);
+    if (petit) d.petit = vwChanterData(files[petit.instrument]);
+    d.droneTrim = Math.pow(10, f.drones.trim_db / 20);
+    e.droneParts = f.drones.parts.map((q) => [q.key, q.label]);
+    e.droneLevel = grand.default_level; e.droneMax = grand.max_level;
+  }
+  e.make = (sampleRate) => ({ w: new VwCornemuse(sampleRate, d), rawGain });
+  return e;
+}
+
+// Build an entry's engine once at the page's lowest model rate (throws if the engine refuses it).
+const vwTryBuild = (e) => (e.make ? e.make(VW_MIN_MODEL_RATE) : new VwWhistle(e.geometry(), Object.assign({ sampleRate: VW_MIN_MODEL_RATE }, e.settings)));
+
+// Fill VW_INSTRUMENTS from the files. builtin: the files shipped with the page. extra: files from elsewhere (a download,
+// a cache). An extra file replaces the bundled one with its id only when it, and every drone it names, passes
+// vwCheckInstrument and builds; otherwise the bundled file stays. Returns { used: { key: 'builtin' | 'extra' }, problems }.
+function vwInstallInstruments(target, builtin, extra = []) {
+  const report = { used: {}, problems: [] };
+  const byId = {};
+  for (const f of builtin) byId[f.id] = f;
+  const pool = Object.assign({}, byId);
+  for (const f of extra) {
+    const id = f && typeof f.id === 'string' ? f.id : '?';
+    const trial = Object.assign({}, pool, { [id]: f });
+    let probs;
+    try { probs = vwCheckInstrument(f, trial); } catch (err) { probs = ['unreadable: ' + err.message]; }
+    if (!probs.length && f.meta.role !== 'component') {
+      try { vwTryBuild(vwPageEntry(f, trial)); } catch (err) { probs = ['does not build: ' + err.message]; }
+    }
+    if (probs.length) report.problems.push({ id, problems: probs });
+    else pool[id] = f;
+  }
+  const entries = {};
+  for (const f of Object.values(pool)) {
+    if (f.meta.role === 'component') continue;
+    const key = VW_PAGE_KEYS[f.id] || f.id;
+    try {
+      const e = vwPageEntry(f, pool);
+      const fromElsewhere = (id) => pool[id] !== byId[id];
+      if (fromElsewhere(f.id) || (f.drones && (f.drones.parts || []).some((q) => fromElsewhere(q.instrument)))) vwTryBuild(e);   // bundled-only entries are tested in the repo
+      entries[key] = e; report.used[key] = pool[f.id] === byId[f.id] ? 'builtin' : 'extra';
+    } catch (err) {
+      report.problems.push({ id: f.id, problems: ['does not build: ' + err.message] });
+      if (byId[f.id]) { entries[key] = vwPageEntry(byId[f.id], byId); report.used[key] = 'builtin'; }
+    }
+  }
+  for (const k of Object.keys(target)) delete target[k];
+  for (const f of builtin) { const k = VW_PAGE_KEYS[f.id] || f.id; if (entries[k]) target[k] = entries[k]; }   // bundled order first
+  for (const [k, v] of Object.entries(entries)) if (!(k in target)) target[k] = v;
+  return report;
+}
+
+if (typeof VW_BUILTIN_FILES !== 'undefined' && typeof VW_INSTRUMENTS !== 'undefined') vwInstallInstruments(VW_INSTRUMENTS, VW_BUILTIN_FILES);
+
+if (typeof module !== 'undefined') module.exports = { VW_SENSORS, VW_ENGINE_VERSION, VW_SCHEMA, VW_MODELS, VW_PAGE_KEYS, VW_MIN_MODEL_RATE, vwCurve, vwBreathFn, vwBreathInverse, vwCheckInstrument, vwPageEntry, vwInstallInstruments, vwChartPattern, vwDudukHolePattern };
 </script>
