@@ -1,0 +1,818 @@
+[
+ {
+  "inst": "duduk",
+  "tag": "as-live",
+  "section": "all covered, still",
+  "start": 0,
+  "zero": false,
+  "rmsDb": -58.01848883167517,
+  "peakDb": -33.914584000907276,
+  "nan": 0,
+  "subnormal": 0,
+  "peaks": [
+   {
+    "hz": 2795,
+    "db": -74.9
+   },
+   {
+    "hz": 1998,
+    "db": -75.2
+   },
+   {
+    "hz": 3955,
+    "db": -75.6
+   }
+  ],
+  "played": null
+ },
+ {
+  "inst": "duduk",
+  "tag": "as-live",
+  "section": "held fingering 1 (1111111)",
+  "start": 2,
+  "zero": false,
+  "rmsDb": -58.41957654931683,
+  "peakDb": -37.34578143405264,
+  "nan": 0,
+  "subnormal": 0,
+  "peaks": [
+   {
+    "hz": 2010,
+    "db": -74
+   },
+   {
+    "hz": 2789,
+    "db": -74.1
+   },
+   {
+    "hz": 3961,
+    "db": -74.5
+   }
+  ],
+  "played": {
+   "hz": 170,
+   "db": -20.5
+  }
+ },
+ {
+  "inst": "duduk",
+  "tag": "as-live",
+  "section": "held fingering 2 (1111001)",
+  "start": 3,
+  "zero": false,
+  "rmsDb": -59.49019364921695,
+  "peakDb": -36.78851711566182,
+  "nan": 0,
+  "subnormal": 0,
+  "peaks": [
+   {
+    "hz": 3170,
+    "db": -75.6
+   },
+   {
+    "hz": 3123,
+    "db": -76
+   },
+   {
+    "hz": 5080,
+    "db": -76.1
+   }
+  ],
+  "played": {
+   "hz": 246,
+   "db": -21.4
+  }
+ },
+ {
+  "inst": "duduk",
+  "tag": "as-live",
+  "section": "held fingering 3 (1110001)",
+  "start": 4,
+  "zero": false,
+  "rmsDb": -59.046858162784915,
+  "peakDb": -40.296879142006176,
+  "nan": 0,
+  "subnormal": 0,
+  "peaks": [
+   {
+    "hz": 2795,
+    "db": -71.7
+   },
+   {
+    "hz": 2830,
+    "db": -72.8
+   },
+   {
+    "hz": 2771,
+    "db": -73.5
+   }
+  ],
+  "played": {
+   "hz": 275,
+   "db": -20.5
+  }
+ },
+ {
+  "inst": "duduk",
+  "tag": "as-live",
+  "section": "held fingering 4 (1000001)",
+  "start": 5,
+  "zero": false,
+  "rmsDb": -59.2170240340529,
+  "peakDb": -41.274627302476375,
+  "nan": 0,
+  "subnormal": 0,
+  "peaks": [
+   {
+    "hz": 2754,
+    "db": -69.8
+   },
+   {
+    "hz": 2736,
+    "db": -71.1
+   },
+   {
+    "hz": 2865,
+    "db": -72
+   }
+  ],
+  "played": {
+   "hz": 328,
+   "db": -19.5
+  }
+ },
+ {
+  "inst": "duduk",
+  "tag": "as-live",
+  "section": "slow slide: holes open one by one, through half-holes",
+  "start": 6,
+  "zero": false,
+  "rmsDb": -60.12093335832941,
+  "peakDb": -36.77382356472809,
+  "nan": 0,
+  "subnormal": 0,
+  "peaks": [
+   {
+    "hz": 10500,
+    "db": -78.6
+   },
+   {
+    "hz": 3217,
+    "db": -79.7
+   },
+   {
+    "hz": 3240,
+    "db": -80.2
+   }
+  ],
+  "played": null
+ },
+ {
+  "inst": "duduk",
+  "tag": "as-live",
+  "section": "half-hole on the third hole, wobbling 30-70 %",
+  "start": 9.5,
+  "zero": false,
+  "rmsDb": -59.08816212369366,
+  "peakDb": -37.93974172807127,
+  "nan": 0,
+  "subnormal": 0,
+  "peaks": [
+   {
+    "hz": 2865,
+    "db": -73.4
+   },
+   {
+    "hz": 2848,
+    "db": -74.2
+   },
+   {
+    "hz": 2877,
+    "db": -74.2
+   }
+  ],
+  "played": null
+ },
+ {
+  "inst": "duduk",
+  "tag": "as-live",
+  "section": "fast trill on the fourth hole, 8 per second",
+  "start": 11.5,
+  "zero": false,
+  "rmsDb": -59.3343158408109,
+  "peakDb": -38.387242204231946,
+  "nan": 0,
+  "subnormal": 0,
+  "peaks": [
+   {
+    "hz": 3094,
+    "db": -75
+   },
+   {
+    "hz": 9281,
+    "db": -75.5
+   },
+   {
+    "hz": 3117,
+    "db": -77.5
+   }
+  ],
+  "played": null
+ },
+ {
+  "inst": "duduk",
+  "tag": "as-live",
+  "section": "fast random fingers, a new one every 50 ms",
+  "start": 13.5,
+  "zero": false,
+  "rmsDb": -59.709557484337566,
+  "peakDb": -36.676953181072506,
+  "nan": 0,
+  "subnormal": 0,
+  "peaks": [
+   {
+    "hz": 3592,
+    "db": -78.3
+   },
+   {
+    "hz": 3527,
+    "db": -78.8
+   },
+   {
+    "hz": 926,
+    "db": -79.5
+   }
+  ],
+  "played": null
+ },
+ {
+  "inst": "duduk",
+  "tag": "as-live",
+  "section": "all covered again, still",
+  "start": 15.5,
+  "zero": false,
+  "rmsDb": -58.38408710347376,
+  "peakDb": -36.796974155382195,
+  "nan": 0,
+  "subnormal": 0,
+  "peaks": [
+   {
+    "hz": 2807,
+    "db": -75.9
+   },
+   {
+    "hz": 2789,
+    "db": -76
+   },
+   {
+    "hz": 2010,
+    "db": -76.1
+   }
+  ],
+  "played": null
+ },
+ {
+  "inst": "cornemuseGStaple",
+  "tag": "as-live",
+  "section": "all covered, still",
+  "start": 0,
+  "zero": false,
+  "rmsDb": -65.30043727835232,
+  "peakDb": -40.1667536812495,
+  "nan": 0,
+  "subnormal": 0,
+  "peaks": [
+   {
+    "hz": 1271,
+    "db": -78.1
+   },
+   {
+    "hz": 1301,
+    "db": -79.4
+   },
+   {
+    "hz": 2883,
+    "db": -81.3
+   }
+  ],
+  "played": null
+ },
+ {
+  "inst": "cornemuseGStaple",
+  "tag": "as-live",
+  "section": "held fingering 1 (1111111)",
+  "start": 2,
+  "zero": false,
+  "rmsDb": -65.33319318991265,
+  "peakDb": -40.224723465767724,
+  "nan": 0,
+  "subnormal": 0,
+  "peaks": [
+   {
+    "hz": 1289,
+    "db": -77.9
+   },
+   {
+    "hz": 1271,
+    "db": -78
+   },
+   {
+    "hz": 2859,
+    "db": -82
+   }
+  ],
+  "played": {
+   "hz": 1395,
+   "db": -14.4
+  }
+ },
+ {
+  "inst": "cornemuseGStaple",
+  "tag": "as-live",
+  "section": "held fingering 2 (1111001)",
+  "start": 3,
+  "zero": false,
+  "rmsDb": -67.07401400261249,
+  "peakDb": -41.842480931263395,
+  "nan": 0,
+  "subnormal": 0,
+  "peaks": [
+   {
+    "hz": 1254,
+    "db": -79.3
+   },
+   {
+    "hz": 2561,
+    "db": -82.9
+   },
+   {
+    "hz": 2537,
+    "db": -83.8
+   }
+  ],
+  "played": {
+   "hz": 2443,
+   "db": -24.1
+  }
+ },
+ {
+  "inst": "cornemuseGStaple",
+  "tag": "as-live",
+  "section": "held fingering 3 (1110001)",
+  "start": 4,
+  "zero": false,
+  "rmsDb": -68.20144838967771,
+  "peakDb": -44.122540314877426,
+  "nan": 0,
+  "subnormal": 0,
+  "peaks": [
+   {
+    "hz": 3527,
+    "db": -81.9
+   },
+   {
+    "hz": 3498,
+    "db": -84.2
+   },
+   {
+    "hz": 3545,
+    "db": -84.4
+   }
+  ],
+  "played": {
+   "hz": 2596,
+   "db": -17.5
+  }
+ },
+ {
+  "inst": "cornemuseGStaple",
+  "tag": "as-live",
+  "section": "held fingering 4 (1000001)",
+  "start": 5,
+  "zero": false,
+  "rmsDb": -67.41018960077727,
+  "peakDb": -43.59439586024803,
+  "nan": 0,
+  "subnormal": 0,
+  "peaks": [
+   {
+    "hz": 3539,
+    "db": -83.1
+   },
+   {
+    "hz": 3885,
+    "db": -83.8
+   },
+   {
+    "hz": 3551,
+    "db": -84.5
+   }
+  ],
+  "played": {
+   "hz": 1963,
+   "db": -15
+  }
+ },
+ {
+  "inst": "cornemuseGStaple",
+  "tag": "as-live",
+  "section": "slow slide: holes open one by one, through half-holes",
+  "start": 6,
+  "zero": false,
+  "rmsDb": -67.1404245882225,
+  "peakDb": -39.54333347281905,
+  "nan": 0,
+  "subnormal": 0,
+  "peaks": [
+   {
+    "hz": 1330,
+    "db": -81.6
+   },
+   {
+    "hz": 1348,
+    "db": -81.6
+   },
+   {
+    "hz": 1307,
+    "db": -85.1
+   }
+  ],
+  "played": null
+ },
+ {
+  "inst": "cornemuseGStaple",
+  "tag": "as-live",
+  "section": "half-hole on the third hole, wobbling 30-70 %",
+  "start": 9.5,
+  "zero": false,
+  "rmsDb": -68.47366686288115,
+  "peakDb": -44.06965227707576,
+  "nan": 0,
+  "subnormal": 0,
+  "peaks": [
+   {
+    "hz": 3539,
+    "db": -84.1
+   },
+   {
+    "hz": 3516,
+    "db": -84.5
+   },
+   {
+    "hz": 3527,
+    "db": -84.6
+   }
+  ],
+  "played": null
+ },
+ {
+  "inst": "cornemuseGStaple",
+  "tag": "as-live",
+  "section": "fast trill on the fourth hole, 8 per second",
+  "start": 11.5,
+  "zero": false,
+  "rmsDb": -67.87690081402756,
+  "peakDb": -44.435626793946746,
+  "nan": 0,
+  "subnormal": 0,
+  "peaks": [
+   {
+    "hz": 1260,
+    "db": -83
+   },
+   {
+    "hz": 2549,
+    "db": -85.9
+   },
+   {
+    "hz": 3510,
+    "db": -86.6
+   }
+  ],
+  "played": null
+ },
+ {
+  "inst": "cornemuseGStaple",
+  "tag": "as-live",
+  "section": "fast random fingers, a new one every 50 ms",
+  "start": 13.5,
+  "zero": false,
+  "rmsDb": -67.48051432604848,
+  "peakDb": -41.29978016891592,
+  "nan": 0,
+  "subnormal": 0,
+  "peaks": [
+   {
+    "hz": 1289,
+    "db": -81.9
+   },
+   {
+    "hz": 1330,
+    "db": -83
+   },
+   {
+    "hz": 1271,
+    "db": -85.3
+   }
+  ],
+  "played": null
+ },
+ {
+  "inst": "cornemuseGStaple",
+  "tag": "as-live",
+  "section": "all covered again, still",
+  "start": 15.5,
+  "zero": false,
+  "rmsDb": -65.11833806422511,
+  "peakDb": -43.054425018186905,
+  "nan": 0,
+  "subnormal": 0,
+  "peaks": [
+   {
+    "hz": 1283,
+    "db": -77.2
+   },
+   {
+    "hz": 1307,
+    "db": -78
+   },
+   {
+    "hz": 1318,
+    "db": -79.3
+   }
+  ],
+  "played": null
+ },
+ {
+  "inst": "generationD",
+  "tag": "as-live",
+  "section": "all covered, still",
+  "start": 0,
+  "zero": false,
+  "rmsDb": -192.54606868538903,
+  "peakDb": -170.42130707968678,
+  "nan": 0,
+  "subnormal": 0,
+  "peaks": [
+   {
+    "hz": 592,
+    "db": -205.2
+   },
+   {
+    "hz": 3035,
+    "db": -210.6
+   },
+   {
+    "hz": 53,
+    "db": -210.7
+   }
+  ],
+  "played": null
+ },
+ {
+  "inst": "generationD",
+  "tag": "as-live",
+  "section": "held fingering 1 (1111111)",
+  "start": 2,
+  "zero": false,
+  "rmsDb": -193.64809040890577,
+  "peakDb": -175.1473418855823,
+  "nan": 0,
+  "subnormal": 0,
+  "peaks": [
+   {
+    "hz": 592,
+    "db": -205.9
+   },
+   {
+    "hz": 4313,
+    "db": -212.2
+   },
+   {
+    "hz": 3035,
+    "db": -212.2
+   }
+  ],
+  "played": {
+   "hz": 598,
+   "db": -27.4
+  }
+ },
+ {
+  "inst": "generationD",
+  "tag": "as-live",
+  "section": "held fingering 2 (1111001)",
+  "start": 3,
+  "zero": false,
+  "rmsDb": -192.73523337793563,
+  "peakDb": -171.1038713350136,
+  "nan": 0,
+  "subnormal": 0,
+  "peaks": [
+   {
+    "hz": 738,
+    "db": -205
+   },
+   {
+    "hz": 1488,
+    "db": -206.9
+   },
+   {
+    "hz": 1477,
+    "db": -207.8
+   }
+  ],
+  "played": {
+   "hz": 744,
+   "db": -19.1
+  }
+ },
+ {
+  "inst": "generationD",
+  "tag": "as-live",
+  "section": "held fingering 3 (1110001)",
+  "start": 4,
+  "zero": false,
+  "rmsDb": -192.39005255059328,
+  "peakDb": -169.59046360430358,
+  "nan": 0,
+  "subnormal": 0,
+  "peaks": [
+   {
+    "hz": 797,
+    "db": -206.5
+   },
+   {
+    "hz": 1600,
+    "db": -208.2
+   },
+   {
+    "hz": 2402,
+    "db": -209.6
+   }
+  ],
+  "played": {
+   "hz": 803,
+   "db": -19.3
+  }
+ },
+ {
+  "inst": "generationD",
+  "tag": "as-live",
+  "section": "held fingering 4 (1000001)",
+  "start": 5,
+  "zero": false,
+  "rmsDb": -189.07608665191043,
+  "peakDb": -167.70717957838394,
+  "nan": 0,
+  "subnormal": 0,
+  "peaks": [
+   {
+    "hz": 5824,
+    "db": -205.8
+   },
+   {
+    "hz": 1025,
+    "db": -207.1
+   },
+   {
+    "hz": 2045,
+    "db": -207.6
+   }
+  ],
+  "played": {
+   "hz": 1025,
+   "db": -27.3
+  }
+ },
+ {
+  "inst": "generationD",
+  "tag": "as-live",
+  "section": "slow slide: holes open one by one, through half-holes",
+  "start": 6,
+  "zero": false,
+  "rmsDb": -188.42735802080085,
+  "peakDb": -156.78321842906328,
+  "nan": 0,
+  "subnormal": 0,
+  "peaks": [
+   {
+    "hz": 2250,
+    "db": -203.3
+   },
+   {
+    "hz": 2625,
+    "db": -203.3
+   },
+   {
+    "hz": 9000,
+    "db": -203.5
+   }
+  ],
+  "played": null
+ },
+ {
+  "inst": "generationD",
+  "tag": "as-live",
+  "section": "half-hole on the third hole, wobbling 30-70 %",
+  "start": 9.5,
+  "zero": false,
+  "rmsDb": -180.6765912377182,
+  "peakDb": -154.98548083715608,
+  "nan": 0,
+  "subnormal": 0,
+  "peaks": [
+   {
+    "hz": 3375,
+    "db": -188.2
+   },
+   {
+    "hz": 4500,
+    "db": -189.9
+   },
+   {
+    "hz": 2625,
+    "db": -191.7
+   }
+  ],
+  "played": null
+ },
+ {
+  "inst": "generationD",
+  "tag": "as-live",
+  "section": "fast trill on the fourth hole, 8 per second",
+  "start": 11.5,
+  "zero": false,
+  "rmsDb": -183.04820088302392,
+  "peakDb": -154.05712994195764,
+  "nan": 0,
+  "subnormal": 0,
+  "peaks": [
+   {
+    "hz": 2232,
+    "db": -197.4
+   },
+   {
+    "hz": 1482,
+    "db": -197.7
+   },
+   {
+    "hz": 797,
+    "db": -197.8
+   }
+  ],
+  "played": null
+ },
+ {
+  "inst": "generationD",
+  "tag": "as-live",
+  "section": "fast random fingers, a new one every 50 ms",
+  "start": 13.5,
+  "zero": false,
+  "rmsDb": -168.74846640596405,
+  "peakDb": -138.42361780698138,
+  "nan": 0,
+  "subnormal": 0,
+  "peaks": [
+   {
+    "hz": 1143,
+    "db": -183.5
+   },
+   {
+    "hz": 1025,
+    "db": -184.9
+   },
+   {
+    "hz": 2232,
+    "db": -185.1
+   }
+  ],
+  "played": null
+ },
+ {
+  "inst": "generationD",
+  "tag": "as-live",
+  "section": "all covered again, still",
+  "start": 15.5,
+  "zero": false,
+  "rmsDb": -192.44332681958502,
+  "peakDb": -171.14532891291213,
+  "nan": 0,
+  "subnormal": 0,
+  "peaks": [
+   {
+    "hz": 586,
+    "db": -206.1
+   },
+   {
+    "hz": 1195,
+    "db": -210.4
+   },
+   {
+    "hz": 1178,
+    "db": -211.3
+   }
+  ],
+  "played": null
+ }
+]

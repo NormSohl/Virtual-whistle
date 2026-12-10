@@ -6,7 +6,7 @@
 // decoding (web/warbl-stream.js coverage() and pressurePa(), the page's breath gain and hole order). No MIDI, no
 // USB, no browser: the only thing between the simulated sensors and the measured samples is the engine.
 //
-//   node web/silence-check.js [outDir] [--inst key,key] [--wav] [--no-gate]
+//   node web/silence-check.js [outDir] [--inst key,key] [--wav] [--no-gate] [--demo] [--fingers [--still-breath]] [--offsets 4,8,..] [--gate G | --hyst CLOSE,OPEN]
 //
 // Prints a table and writes outDir/silence-check.json (default /tmp/silence-check). --wav also writes each
 // scenario's output as 32-bit float WAV (as the speakers get it, before the room reverb) and a +60 dB copy to
@@ -35,6 +35,25 @@ const WS = require('./warbl-stream.js');
 const SR = 48000, BLOCK = 128;
 // --no-gate: the page as it was before the breath gate (WS.gatePa), to hear the problem.
 const GATE = !flag('--no-gate');
+// --gate G: try another gate pressure for every instrument (0 below G, eased G..2G, as WS.gatePa); default the
+// page's: WS.GATE_REED_PA for the reeds, WS.GATE_PA for the whistles.
+// --hyst CLOSE,OPEN: a gate with hysteresis instead (opens above OPEN, closes below CLOSE, eased CLOSE..OPEN while
+// open), tried on 2026-12-10 and left out: it steps from 0 to OPEN Pa as it opens, a click on a slow swell.
+const easeGate = (G) => (pa) => (!(pa > G) ? 0 : pa >= 2 * G ? pa : pa * ((pa - G) / G) ** 2 * (3 - 2 * (pa - G) / G));
+function hystGate(CL, OP) {
+  let open = false;
+  return (pa) => {
+    if (!(pa > 0)) { open = false; return 0; }
+    if (!open && pa > OP) open = true; else if (open && pa < CL) open = false;
+    if (!open) return 0;
+    if (pa >= OP) return pa;
+    const u = (pa - CL) / (OP - CL);
+    return pa * u * u * (3 - 2 * u);
+  };
+}
+const newGate = () => (opt('--hyst') ? hystGate(...opt('--hyst').split(',').map(Number)) : opt('--gate') ? easeGate(+opt('--gate'))
+  : (pa, I) => WS.gatePa(pa, I.reed ? WS.GATE_REED_PA : WS.GATE_PA));   // the page's breathGatePa()
+let gate = newGate();                     // a fresh one for every run, as a fresh page
 
 function makeEngine(inst) {
   let Proc = null;
@@ -68,7 +87,8 @@ const gauss = () => { let u = 0; while (u === 0) u = rnd(); return Math.sqrt(-2 
 function frame(st) {
   const holes = Array(9).fill(0);
   const hole = (bit, cov) => {
-    const base = cov ? INFO.covered[bit] + 40 : INFO.baseline[bit] + 4;   // a covered hole reads past the threshold
+    // 0 open, 1 covered (reads past the threshold), in between a half-hole
+    const lo = INFO.baseline[bit] + 4, hi = INFO.covered[bit] + 40, base = lo + cov * (hi - lo);
     holes[bit] = Math.round(base + st.holeNoise * gauss());
   };
   WHISTLE_BITS.forEach((bit, i) => hole(bit, st.covered[i]));
@@ -82,7 +102,7 @@ function pageMessage(f, I, st) {
   const holes = WHISTLE_BITS.map((bit) => WS.coverage(INFO, f.holes[bit], bit));
   const thumb = WS.coverage(INFO, f.holes[8], 8), bell = WS.coverage(INFO, f.holes[0], 0);
   const raw = Math.max(0, WS.pressurePa(INFO, f.pressure));
-  const pa = (GATE ? WS.gatePa(raw) : raw) * BREATH_GAIN;
+  const pa = (GATE ? gate(raw, I) : raw) * BREATH_GAIN;
   const breath = Math.min(1.25, pa / 1500);
   let open;
   if (I.reed) {                                         // dudukOpen()
@@ -168,16 +188,19 @@ function scenarios(I, drone) {
 }
 
 function run(inst, drone, segs, measureS) {
-  const { p, I } = makeEngine(inst);
+  const { p, I: ALL } = makeEngine(inst), I = ALL[inst];   // this instrument's entry (reeds: dudukOpen() holes)
+  gate = newGate();
   const total = segs.reduce((a, [s]) => a + s, 0), n = Math.ceil(total * SR / BLOCK) * BLOCK;
   const y = new Float32Array(n), L = new Float32Array(BLOCK), R = new Float32Array(BLOCK);
   let si = 0, segEnd = segs[0][0], nextFrame = 0;
+  // A segment's state is fixed, or a function of the time since the segment began (moving fingers).
+  const stateAt = (tf) => { const S = segs[si][1]; return typeof S === 'function' ? S(tf - (segEnd - segs[si][0])) : S; };
   for (let b = 0; b < n; b += BLOCK) {
     const t = b / SR;
     while (t >= segEnd && si < segs.length - 1) { si++; segEnd += segs[si][0]; }
     // WARBL frames every 2 ms; the page sends each one to the engine; the newest before a block is what it uses.
     let msg = null;
-    while (nextFrame <= t + BLOCK / SR) { msg = pageMessage(frame(segs[si][1]), I, segs[si][1]); nextFrame += 0.002; }
+    while (nextFrame <= t + BLOCK / SR) { const st = stateAt(nextFrame); msg = pageMessage(frame(st), I, st); nextFrame += 0.002; }
     if (msg) p.port.onmessage({ data: msg });
     p.process([], [[L, R]]);
     y.set(L, b);
@@ -219,6 +242,81 @@ if (flag('--demo')) {
     const r = measure(y.subarray(Math.round(5.5 * SR))), nt = measure(y.subarray(Math.round(2.5 * SR), Math.round(3.4 * SR)));
     console.log(`${inst} ${tag}: note rms ${nt.rmsDb.toFixed(1)} dBFS; rest ${r.zero ? 'digital silence' : 'rms ' + r.rmsDb.toFixed(1) + ' dBFS, peak ' + r.peakDb.toFixed(1)}`);
   }
+  process.exit(0);
+}
+// --fingers: breath at rest the whole time (still WARBL, normal jitter, or --still-breath for a perfectly still
+// pressure sensor), fingers moving in six sections. Writes the clip and its +30 dB copy, and per section the level,
+// the strongest spectrum peaks, and the pitch the same fingering plays when blown, to hear whether the rest noise
+// follows the fingering.
+// --offsets a,b,..: resting WARBL whose ambient reading is off by that many Pa, with normal jitter (rest level), then
+// a slow swell (0 to 100 Pa over 1 s, under the softest reed note) and a quick attack (500 Pa within 20 ms):
+// the swell's level and peak, and the attack's time to reach -30 dBFS, so a gate change shows its cost.
+if (opt('--offsets')) {
+  for (const inst of (opt('--inst') || 'duduk,cornemuseGStaple').split(',')) {
+    const I = INSTS[inst], line = [];
+    for (const paOff of opt('--offsets').split(',').map(Number)) {
+      const r = measure(run(inst, null, [[3, base(Object.assign({ offset: Math.round(paOff * PA_COUNTS) }, JITTER))]], 2));
+      line.push(`${paOff} Pa ${r.zero ? 'silent' : r.rmsDb.toFixed(0)}`);
+    }
+    const sw = measure(run(inst, null, [[0.5, base(JITTER)], [1, (t) => base(Object.assign({ pa: 100 * t }, JITTER))]], 1));
+    const blow = I.reed ? 500 : 250;
+    const at = run(inst, null, [[0.5, base(JITTER)], [0.5, (t) => base(Object.assign({ pa: blow * Math.min(1, t / 0.02) }, JITTER))]], 0);
+    let k = Math.round(0.5 * SR); while (k < at.length && Math.abs(at[k]) < 0.0316) k++;
+    console.log(inst, '|', line.join(', '), `| swell to 100 Pa: ${sw.zero ? 'silent' : 'rms ' + sw.rmsDb.toFixed(0) + ', peak ' + sw.peakDb.toFixed(0)}`,
+      `| attack reaches -30 dBFS after ${((k / SR - 0.5) * 1000).toFixed(1)} ms`);
+  }
+  process.exit(0);
+}
+if (flag('--fingers')) {
+  const C = ALL_COVERED, F = [[1, 1, 1, 1, 1, 1, 1], [1, 1, 1, 1, 0, 0, 1], [1, 1, 1, 0, 0, 0, 1], [1, 0, 0, 0, 0, 0, 1]];
+  const smooth = (u) => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
+  const still = flag('--still-breath');
+  const out = [];
+  for (const inst of (opt('--inst') || 'duduk,cornemuseGStaple,generationD').split(',')) {
+    const I = INSTS[inst];
+    const drone = I.droneParts ? { on: true, level: 0.5, petitLevel: 0.5 } : I.drones ? { on: true, level: 0.6, note: I.droneDefault } : null;
+    const J = still ? { pNoise: 0, holeNoise: JITTER.holeNoise } : JITTER;
+    const st = (o) => base(Object.assign({ drone }, J, o));
+    let rs = 7;   // its own random fingers, so the clip is the same every run
+    const r2 = () => { rs = (rs * 1103515245 + 12345) >>> 0; return rs / 4294967296; };
+    const randomF = Array.from({ length: 40 }, () => Array.from({ length: 7 }, () => (r2() < 0.5 ? 1 : 0)));
+    const sections = [
+      ['all covered, still', 2, () => st({})],
+      ...F.map((c, k) => [`held fingering ${k + 1} (${c.join('')})`, 1, () => st({ covered: c })]),
+      ['slow slide: holes open one by one, through half-holes', 3.5,
+        (t) => st({ covered: C.map((_, i) => 1 - smooth((t / 3.5) * 7 - (6 - i))) })],
+      ['half-hole on the third hole, wobbling 30-70 %', 2,
+        (t) => st({ covered: [1, 1, 0.5 + 0.2 * Math.sin(2 * Math.PI * 3 * t), 0, 0, 0, 1] })],
+      ['fast trill on the fourth hole, 8 per second', 2,
+        (t) => st({ covered: [1, 1, 1, Math.floor(t * 16) % 2, 0, 0, 1] })],
+      ['fast random fingers, a new one every 50 ms', 2, (t) => st({ covered: randomF[Math.min(39, Math.floor(t / 0.05))] })],
+      ['all covered again, still', 1.5, () => st({})],
+    ];
+    const y = run(inst, drone, sections.map(([, s, f]) => [s, f]), 0);
+    const tag = (GATE ? 'with-gate' : 'as-live') + (still ? '-still-breath' : '');
+    wav16(path.join(outDir, `${inst}-fingers-${tag}.wav`), y);
+    if (!GATE) wav16(path.join(outDir, `${inst}-fingers-${tag}-plus30dB.wav`), y, Math.pow(10, 30 / 20));
+    let t0 = 0;
+    for (const [name, secs] of sections) {
+      const a = Math.round((t0 + 0.1) * SR), b = Math.round((t0 + secs) * SR);
+      const r = measure(y.subarray(a, b));
+      let played = null;
+      const held = name.match(/\((\d{7})\)/);
+      if (held && !still) {      // the pitch this fingering plays when blown
+        const c = held[1].split('').map(Number);
+        const z = run(inst, drone, [[1.5, base({ drone, covered: c, pa: I.reed ? 500 : 250 })]], 1);
+        played = spectrumPeaks(z, 1)[0];
+      }
+      const row = { inst, tag, section: name, start: t0, zero: r.zero, rmsDb: r.rmsDb, peakDb: r.peakDb, nan: r.nan, subnormal: r.subnormal, peaks: r.peaks, played };
+      out.push(row);
+      console.log([inst, tag, `${t0.toFixed(1)} s`, name,
+        r.zero ? 'digital silence' : `rms ${r.rmsDb.toFixed(1)} dBFS, peak ${r.peakDb.toFixed(1)}`,
+        r.peaks.map((q) => q.hz + ' Hz ' + q.db).join(', '), played ? `blown: ${played.hz} Hz` : '',
+        r.nan ? `NaN ${r.nan}` : '', r.subnormal ? `subnormal ${r.subnormal}` : ''].filter(Boolean).join(' | '));
+      t0 += secs;
+    }
+  }
+  fs.writeFileSync(path.join(outDir, `fingers-${GATE ? 'with-gate' : 'as-live'}${still ? '-still-breath' : ''}.json`), JSON.stringify(out, null, 1));
   process.exit(0);
 }
 const only = opt('--inst');
