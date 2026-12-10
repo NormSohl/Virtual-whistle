@@ -1139,7 +1139,7 @@ function onStreamMessage(d, type) {
   WHISTLE_BITS.forEach((bit, i) => { holes[i] = WS.coverage(streamInfo, fresh.holes[bit], bit); });
   thumb = WS.coverage(streamInfo, fresh.holes[8], 8);    // firmware hole 8 = thumb
   if (bell !== null) bellCov = bell;
-  const pa = Math.max(0, WS.pressurePa(streamInfo, fresh.pressure)) * breathGain;
+  const pa = WS.gatePa(Math.max(0, WS.pressurePa(streamInfo, fresh.pressure))) * breathGain;   // gate: a still WARBL's jitter is no breath
   breath = Math.min(MAX_BREATH, pa / 1500);
   send();                                              // to the audio engine every frame
   scheduleUi();                                        // screen at display rate
@@ -1167,7 +1167,7 @@ function onMidi(ev) {
   else if (d1 === 118) {
     const sensor = (d2 << 7) | lsbPressure;              // 10-bit, ~13.65 counts per mbar
     if (ambient === null) ambient = sensor;
-    const pa = Math.max(0, (sensor - ambient) * 100 / 13.65) * breathGain;
+    const pa = WS.gatePa(Math.max(0, (sensor - ambient) * 100 / 13.65)) * breathGain;
     setBreath(pa / 1500);
   }
 }

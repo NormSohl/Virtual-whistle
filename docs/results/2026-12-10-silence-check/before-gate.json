@@ -1,0 +1,3350 @@
+[
+ {
+  "inst": "generationD",
+  "drones": "none",
+  "scenario": "no breath, sensors perfectly still",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "generationD",
+  "drones": "none",
+  "scenario": "no breath, normal sensor jitter",
+  "peakDb": -170.76040240399954,
+  "rmsDb": -192.89253964905396,
+  "dc": -6.685660520065263e-14,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 586,
+    "db": -206.5
+   },
+   {
+    "hz": 1189,
+    "db": -208.5
+   },
+   {
+    "hz": 2420,
+    "db": -210.2
+   }
+  ]
+ },
+ {
+  "inst": "generationD",
+  "drones": "none",
+  "scenario": "pressure jitter only (holes still)",
+  "peakDb": -173.0331228095977,
+  "rmsDb": -193.84130272389197,
+  "dc": -1.2948161594587976e-13,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 592,
+    "db": -208.5
+   },
+   {
+    "hz": 1189,
+    "db": -211.3
+   },
+   {
+    "hz": 3674,
+    "db": -212.9
+   }
+  ]
+ },
+ {
+  "inst": "generationD",
+  "drones": "none",
+  "scenario": "hole jitter only (pressure still)",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "generationD",
+  "drones": "none",
+  "scenario": "ambient off by 2 Pa, sensors still",
+  "peakDb": -93.658527999459,
+  "rmsDb": -97.53840583608799,
+  "dc": -3.5471007400394415e-9,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 592,
+    "db": -94.6
+   },
+   {
+    "hz": 1775,
+    "db": -115.1
+   },
+   {
+    "hz": 1184,
+    "db": -125.5
+   }
+  ]
+ },
+ {
+  "inst": "generationD",
+  "drones": "none",
+  "scenario": "ambient off by 2 Pa (5 counts)",
+  "peakDb": -157.727212889522,
+  "rmsDb": -171.39429144983666,
+  "dc": -1.9762259795048631e-13,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 580,
+    "db": -185.7
+   },
+   {
+    "hz": 1184,
+    "db": -188
+   },
+   {
+    "hz": 2420,
+    "db": -189
+   }
+  ]
+ },
+ {
+  "inst": "generationD",
+  "drones": "none",
+  "scenario": "ambient off by 5 Pa (11 counts)",
+  "peakDb": -145.2255453815944,
+  "rmsDb": -160.73054404178262,
+  "dc": 4.135131223155808e-12,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 568,
+    "db": -171.5
+   },
+   {
+    "hz": 1184,
+    "db": -173.8
+   },
+   {
+    "hz": 2420,
+    "db": -179.2
+   }
+  ]
+ },
+ {
+  "inst": "generationD",
+  "drones": "none",
+  "scenario": "fingers moving, no breath",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "generationD",
+  "drones": "none",
+  "scenario": "after a note (1 s blown, then 3 s still)",
+  "peakDb": -158.12061958539798,
+  "rmsDb": -184.1671297726849,
+  "dc": 4.5043925415466207e-13,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 592,
+    "db": -190.5
+   },
+   {
+    "hz": 158,
+    "db": -198.4
+   },
+   {
+    "hz": 88,
+    "db": -198.8
+   }
+  ]
+ },
+ {
+  "inst": "generationDLowC",
+  "drones": "none",
+  "scenario": "no breath, sensors perfectly still",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "generationDLowC",
+  "drones": "none",
+  "scenario": "no breath, normal sensor jitter",
+  "peakDb": -171.07848997003205,
+  "rmsDb": -192.56778963302565,
+  "dc": 4.4641953767076273e-13,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 527,
+    "db": -204
+   },
+   {
+    "hz": 1061,
+    "db": -210.7
+   },
+   {
+    "hz": 2695,
+    "db": -211.9
+   }
+  ]
+ },
+ {
+  "inst": "generationDLowC",
+  "drones": "none",
+  "scenario": "pressure jitter only (holes still)",
+  "peakDb": -172.22286645053913,
+  "rmsDb": -192.87384939065055,
+  "dc": 1.598812843696345e-14,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 521,
+    "db": -205.9
+   },
+   {
+    "hz": 1061,
+    "db": -211
+   },
+   {
+    "hz": 47,
+    "db": -211.7
+   }
+  ]
+ },
+ {
+  "inst": "generationDLowC",
+  "drones": "none",
+  "scenario": "hole jitter only (pressure still)",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "generationDLowC",
+  "drones": "none",
+  "scenario": "ambient off by 2 Pa, sensors still",
+  "peakDb": -159.2341704253446,
+  "rmsDb": -172.37674873453298,
+  "dc": 2.0141840457258778e-14,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 1600,
+    "db": -190.6
+   },
+   {
+    "hz": 3246,
+    "db": -191.2
+   },
+   {
+    "hz": 3814,
+    "db": -191.3
+   }
+  ]
+ },
+ {
+  "inst": "generationDLowC",
+  "drones": "none",
+  "scenario": "ambient off by 2 Pa (5 counts)",
+  "peakDb": -93.22889232501517,
+  "rmsDb": -101.90661668940926,
+  "dc": 4.735110705642369e-9,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 527,
+    "db": -99.6
+   },
+   {
+    "hz": 1582,
+    "db": -118.2
+   },
+   {
+    "hz": 1055,
+    "db": -129.2
+   }
+  ]
+ },
+ {
+  "inst": "generationDLowC",
+  "drones": "none",
+  "scenario": "ambient off by 5 Pa (11 counts)",
+  "peakDb": -81.34247467145687,
+  "rmsDb": -86.64513257947617,
+  "dc": -1.27634772696672e-8,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 527,
+    "db": -84.9
+   },
+   {
+    "hz": 1576,
+    "db": -103
+   },
+   {
+    "hz": 2625,
+    "db": -115.1
+   }
+  ]
+ },
+ {
+  "inst": "generationDLowC",
+  "drones": "none",
+  "scenario": "fingers moving, no breath",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "generationDLowC",
+  "drones": "none",
+  "scenario": "after a note (1 s blown, then 3 s still)",
+  "peakDb": -156.99503901342155,
+  "rmsDb": -178.35085106212884,
+  "dc": 1.7252500908824542e-13,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 527,
+    "db": -188
+   },
+   {
+    "hz": 64,
+    "db": -192.1
+   },
+   {
+    "hz": 1055,
+    "db": -192.2
+   }
+  ]
+ },
+ {
+  "inst": "duduk",
+  "drones": "dam on A3",
+  "scenario": "no breath, sensors perfectly still",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "duduk",
+  "drones": "dam on A3",
+  "scenario": "no breath, normal sensor jitter",
+  "peakDb": -33.852413527362295,
+  "rmsDb": -57.9722176876446,
+  "dc": -3.6365623190768674e-9,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 2789,
+    "db": -75.2
+   },
+   {
+    "hz": 3967,
+    "db": -75.4
+   },
+   {
+    "hz": 3984,
+    "db": -75.4
+   }
+  ]
+ },
+ {
+  "inst": "duduk",
+  "drones": "dam on A3",
+  "scenario": "pressure jitter only (holes still)",
+  "peakDb": -34.08445378713526,
+  "rmsDb": -58.36131271365588,
+  "dc": 2.5222586011436805e-8,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 3979,
+    "db": -75.3
+   },
+   {
+    "hz": 2010,
+    "db": -75.9
+   },
+   {
+    "hz": 3240,
+    "db": -76.1
+   }
+  ]
+ },
+ {
+  "inst": "duduk",
+  "drones": "dam on A3",
+  "scenario": "hole jitter only (pressure still)",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "duduk",
+  "drones": "dam on A3",
+  "scenario": "ambient off by 2 Pa, sensors still",
+  "peakDb": -175.74932986409297,
+  "rmsDb": -181.85012169101608,
+  "dc": -7.052704288941271e-10,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 10471,
+    "db": -326.5
+   },
+   {
+    "hz": 10488,
+    "db": -327.3
+   },
+   {
+    "hz": 9996,
+    "db": -329.3
+   }
+  ]
+ },
+ {
+  "inst": "duduk",
+  "drones": "dam on A3",
+  "scenario": "ambient off by 2 Pa (5 counts)",
+  "peakDb": -34.08958331939872,
+  "rmsDb": -58.8664093178026,
+  "dc": -1.2191924978946268e-7,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 2813,
+    "db": -74.7
+   },
+   {
+    "hz": 2016,
+    "db": -75.1
+   },
+   {
+    "hz": 3984,
+    "db": -75.8
+   }
+  ]
+ },
+ {
+  "inst": "duduk",
+  "drones": "dam on A3",
+  "scenario": "ambient off by 5 Pa (11 counts)",
+  "peakDb": -39.05228241452412,
+  "rmsDb": -61.350441958250116,
+  "dc": 1.6971922700368773e-7,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 2016,
+    "db": -78.1
+   },
+   {
+    "hz": 2801,
+    "db": -78.3
+   },
+   {
+    "hz": 1641,
+    "db": -78.3
+   }
+  ]
+ },
+ {
+  "inst": "duduk",
+  "drones": "dam on A3",
+  "scenario": "fingers moving, no breath",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "duduk",
+  "drones": "dam on A3",
+  "scenario": "after a note (1 s blown, then 3 s still)",
+  "peakDb": -33.925413341464164,
+  "rmsDb": -57.68998573695184,
+  "dc": -6.231217093736258e-7,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 3973,
+    "db": -74.4
+   },
+   {
+    "hz": 2777,
+    "db": -74.9
+   },
+   {
+    "hz": 3598,
+    "db": -75
+   }
+  ]
+ },
+ {
+  "inst": "duduk",
+  "drones": "dam off",
+  "scenario": "no breath, sensors perfectly still",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "duduk",
+  "drones": "dam off",
+  "scenario": "no breath, normal sensor jitter",
+  "peakDb": -33.69866474435901,
+  "rmsDb": -58.050712735109975,
+  "dc": 8.436872370645143e-8,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 3967,
+    "db": -75.4
+   },
+   {
+    "hz": 2783,
+    "db": -75.6
+   },
+   {
+    "hz": 2795,
+    "db": -75.7
+   }
+  ]
+ },
+ {
+  "inst": "duduk",
+  "drones": "dam off",
+  "scenario": "pressure jitter only (holes still)",
+  "peakDb": -34.96223728446373,
+  "rmsDb": -57.640030058569955,
+  "dc": 2.2668545329250038e-7,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 2789,
+    "db": -75.1
+   },
+   {
+    "hz": 1998,
+    "db": -75.5
+   },
+   {
+    "hz": 3961,
+    "db": -75.6
+   }
+  ]
+ },
+ {
+  "inst": "duduk",
+  "drones": "dam off",
+  "scenario": "hole jitter only (pressure still)",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "duduk",
+  "drones": "dam off",
+  "scenario": "ambient off by 2 Pa, sensors still",
+  "peakDb": -175.74932986409297,
+  "rmsDb": -181.85012169101608,
+  "dc": -7.052704288941271e-10,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 10471,
+    "db": -326.5
+   },
+   {
+    "hz": 10488,
+    "db": -327.3
+   },
+   {
+    "hz": 9996,
+    "db": -329.3
+   }
+  ]
+ },
+ {
+  "inst": "duduk",
+  "drones": "dam off",
+  "scenario": "ambient off by 2 Pa (5 counts)",
+  "peakDb": -36.48639985822865,
+  "rmsDb": -58.72255683726009,
+  "dc": -1.4449830899548413e-7,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 2813,
+    "db": -74.9
+   },
+   {
+    "hz": 2027,
+    "db": -75.8
+   },
+   {
+    "hz": 3598,
+    "db": -76.9
+   }
+  ]
+ },
+ {
+  "inst": "duduk",
+  "drones": "dam off",
+  "scenario": "ambient off by 5 Pa (11 counts)",
+  "peakDb": -36.3528596088604,
+  "rmsDb": -60.63066267531834,
+  "dc": 6.718616932410715e-8,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 2039,
+    "db": -76.7
+   },
+   {
+    "hz": 2016,
+    "db": -77
+   },
+   {
+    "hz": 1641,
+    "db": -77.2
+   }
+  ]
+ },
+ {
+  "inst": "duduk",
+  "drones": "dam off",
+  "scenario": "fingers moving, no breath",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "duduk",
+  "drones": "dam off",
+  "scenario": "after a note (1 s blown, then 3 s still)",
+  "peakDb": -31.853738375236553,
+  "rmsDb": -57.55147748202515,
+  "dc": -2.849694737279171e-7,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 2795,
+    "db": -74.8
+   },
+   {
+    "hz": 2004,
+    "db": -75.1
+   },
+   {
+    "hz": 3967,
+    "db": -75.3
+   }
+  ]
+ },
+ {
+  "inst": "dudukX",
+  "drones": "dam on A3",
+  "scenario": "no breath, sensors perfectly still",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "dudukX",
+  "drones": "dam on A3",
+  "scenario": "no breath, normal sensor jitter",
+  "peakDb": -32.94176904177209,
+  "rmsDb": -59.02061975417116,
+  "dc": -3.15209353654311e-8,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 3996,
+    "db": -75.7
+   },
+   {
+    "hz": 2859,
+    "db": -75.9
+   },
+   {
+    "hz": 1629,
+    "db": -76
+   }
+  ]
+ },
+ {
+  "inst": "dudukX",
+  "drones": "dam on A3",
+  "scenario": "pressure jitter only (holes still)",
+  "peakDb": -33.10985917409282,
+  "rmsDb": -59.63909284537313,
+  "dc": -1.4122004454236522e-7,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 4014,
+    "db": -76.3
+   },
+   {
+    "hz": 2848,
+    "db": -76.4
+   },
+   {
+    "hz": 2859,
+    "db": -76.6
+   }
+  ]
+ },
+ {
+  "inst": "dudukX",
+  "drones": "dam on A3",
+  "scenario": "hole jitter only (pressure still)",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "dudukX",
+  "drones": "dam on A3",
+  "scenario": "ambient off by 2 Pa, sensors still",
+  "peakDb": -180.43763748644005,
+  "rmsDb": -186.5384317054581,
+  "dc": -4.110930944655154e-10,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 4840,
+    "db": -335
+   },
+   {
+    "hz": 14543,
+    "db": -335.1
+   },
+   {
+    "hz": 5303,
+    "db": -335.3
+   }
+  ]
+ },
+ {
+  "inst": "dudukX",
+  "drones": "dam on A3",
+  "scenario": "ambient off by 2 Pa (5 counts)",
+  "peakDb": -33.259853035278226,
+  "rmsDb": -59.307656750196145,
+  "dc": 1.2556426583794124e-8,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 2039,
+    "db": -75.4
+   },
+   {
+    "hz": 1664,
+    "db": -75.6
+   },
+   {
+    "hz": 1646,
+    "db": -76.2
+   }
+  ]
+ },
+ {
+  "inst": "dudukX",
+  "drones": "dam on A3",
+  "scenario": "ambient off by 5 Pa (11 counts)",
+  "peakDb": -37.269371399640235,
+  "rmsDb": -61.65788817356508,
+  "dc": 4.913452090972529e-7,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 1658,
+    "db": -78.2
+   },
+   {
+    "hz": 2865,
+    "db": -78.4
+   },
+   {
+    "hz": 1641,
+    "db": -78.7
+   }
+  ]
+ },
+ {
+  "inst": "dudukX",
+  "drones": "dam on A3",
+  "scenario": "fingers moving, no breath",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "dudukX",
+  "drones": "dam on A3",
+  "scenario": "after a note (1 s blown, then 3 s still)",
+  "peakDb": -33.23824859604202,
+  "rmsDb": -58.871294047900655,
+  "dc": -5.739475529749195e-8,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 2854,
+    "db": -75.4
+   },
+   {
+    "hz": 1629,
+    "db": -75.9
+   },
+   {
+    "hz": 3996,
+    "db": -76
+   }
+  ]
+ },
+ {
+  "inst": "dudukX",
+  "drones": "dam off",
+  "scenario": "no breath, sensors perfectly still",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "dudukX",
+  "drones": "dam off",
+  "scenario": "no breath, normal sensor jitter",
+  "peakDb": -33.256630899919884,
+  "rmsDb": -59.107091705496195,
+  "dc": -2.7795511495301572e-8,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 3996,
+    "db": -75.1
+   },
+   {
+    "hz": 2854,
+    "db": -75.2
+   },
+   {
+    "hz": 1629,
+    "db": -75.4
+   }
+  ]
+ },
+ {
+  "inst": "dudukX",
+  "drones": "dam off",
+  "scenario": "pressure jitter only (holes still)",
+  "peakDb": -33.12365133991335,
+  "rmsDb": -58.774265820718554,
+  "dc": 4.384674989505044e-8,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 4020,
+    "db": -74.7
+   },
+   {
+    "hz": 2842,
+    "db": -75.6
+   },
+   {
+    "hz": 1611,
+    "db": -75.8
+   }
+  ]
+ },
+ {
+  "inst": "dudukX",
+  "drones": "dam off",
+  "scenario": "hole jitter only (pressure still)",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "dudukX",
+  "drones": "dam off",
+  "scenario": "ambient off by 2 Pa, sensors still",
+  "peakDb": -180.43763748644005,
+  "rmsDb": -186.5384317054581,
+  "dc": -4.110930944655154e-10,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 4840,
+    "db": -335
+   },
+   {
+    "hz": 14543,
+    "db": -335.1
+   },
+   {
+    "hz": 5303,
+    "db": -335.3
+   }
+  ]
+ },
+ {
+  "inst": "dudukX",
+  "drones": "dam off",
+  "scenario": "ambient off by 2 Pa (5 counts)",
+  "peakDb": -35.46579463631528,
+  "rmsDb": -59.51510038660294,
+  "dc": -9.146345596033427e-8,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 1646,
+    "db": -75
+   },
+   {
+    "hz": 2854,
+    "db": -75.5
+   },
+   {
+    "hz": 2871,
+    "db": -75.7
+   }
+  ]
+ },
+ {
+  "inst": "dudukX",
+  "drones": "dam off",
+  "scenario": "ambient off by 5 Pa (11 counts)",
+  "peakDb": -36.98670525811177,
+  "rmsDb": -61.71183347518513,
+  "dc": -2.0513873040231095e-7,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 2063,
+    "db": -77.4
+   },
+   {
+    "hz": 1664,
+    "db": -77.6
+   },
+   {
+    "hz": 1652,
+    "db": -78
+   }
+  ]
+ },
+ {
+  "inst": "dudukX",
+  "drones": "dam off",
+  "scenario": "fingers moving, no breath",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "dudukX",
+  "drones": "dam off",
+  "scenario": "after a note (1 s blown, then 3 s still)",
+  "peakDb": -31.97668548426599,
+  "rmsDb": -58.916594290270666,
+  "dc": 2.547218328327489e-7,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 2854,
+    "db": -74.6
+   },
+   {
+    "hz": 2842,
+    "db": -75.3
+   },
+   {
+    "hz": 2021,
+    "db": -75.4
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseCOctave",
+  "drones": "both drones 0.5",
+  "scenario": "no breath, sensors perfectly still",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "cornemuseCOctave",
+  "drones": "both drones 0.5",
+  "scenario": "no breath, normal sensor jitter",
+  "peakDb": -37.87418502355278,
+  "rmsDb": -63.59466760337695,
+  "dc": 4.584256254740992e-9,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 979,
+    "db": -76
+   },
+   {
+    "hz": 990,
+    "db": -76.3
+   },
+   {
+    "hz": 850,
+    "db": -76.8
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseCOctave",
+  "drones": "both drones 0.5",
+  "scenario": "pressure jitter only (holes still)",
+  "peakDb": -40.421808510446915,
+  "rmsDb": -63.735815684149735,
+  "dc": -1.2589367290129216e-8,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 838,
+    "db": -75.5
+   },
+   {
+    "hz": 984,
+    "db": -75.7
+   },
+   {
+    "hz": 1688,
+    "db": -77.9
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseCOctave",
+  "drones": "both drones 0.5",
+  "scenario": "hole jitter only (pressure still)",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "cornemuseCOctave",
+  "drones": "both drones 0.5",
+  "scenario": "ambient off by 2 Pa, sensors still",
+  "peakDb": -203.09721023218682,
+  "rmsDb": -209.19799381267518,
+  "dc": -3.026649355304855e-11,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 850,
+    "db": -340.3
+   },
+   {
+    "hz": 838,
+    "db": -341
+   },
+   {
+    "hz": 2432,
+    "db": -341.5
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseCOctave",
+  "drones": "both drones 0.5",
+  "scenario": "ambient off by 2 Pa (5 counts)",
+  "peakDb": -38.38135470561934,
+  "rmsDb": -62.401506948943705,
+  "dc": 7.652445299825376e-8,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 850,
+    "db": -75.5
+   },
+   {
+    "hz": 861,
+    "db": -75.8
+   },
+   {
+    "hz": 979,
+    "db": -76.8
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseCOctave",
+  "drones": "both drones 0.5",
+  "scenario": "ambient off by 5 Pa (11 counts)",
+  "peakDb": -40.139206560164446,
+  "rmsDb": -63.32345277881928,
+  "dc": -1.115010326445028e-7,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 861,
+    "db": -75.3
+   },
+   {
+    "hz": 961,
+    "db": -77.1
+   },
+   {
+    "hz": 1711,
+    "db": -77.6
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseCOctave",
+  "drones": "both drones 0.5",
+  "scenario": "fingers moving, no breath",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "cornemuseCOctave",
+  "drones": "both drones 0.5",
+  "scenario": "after a note (1 s blown, then 3 s still)",
+  "peakDb": -40.39758774758731,
+  "rmsDb": -63.574930930224475,
+  "dc": 1.4087941962294249e-8,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 973,
+    "db": -75.1
+   },
+   {
+    "hz": 844,
+    "db": -75.2
+   },
+   {
+    "hz": 984,
+    "db": -75.3
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseCOctave",
+  "drones": "grand muted",
+  "scenario": "no breath, sensors perfectly still",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "cornemuseCOctave",
+  "drones": "grand muted",
+  "scenario": "no breath, normal sensor jitter",
+  "peakDb": -40.58439423726781,
+  "rmsDb": -63.9215008873842,
+  "dc": 1.2234014094993547e-8,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 984,
+    "db": -75.5
+   },
+   {
+    "hz": 850,
+    "db": -77.3
+   },
+   {
+    "hz": 1688,
+    "db": -78.1
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseCOctave",
+  "drones": "grand muted",
+  "scenario": "pressure jitter only (holes still)",
+  "peakDb": -37.86402553673764,
+  "rmsDb": -64.09049021794944,
+  "dc": 5.916931484865421e-9,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 850,
+    "db": -76
+   },
+   {
+    "hz": 838,
+    "db": -76.8
+   },
+   {
+    "hz": 984,
+    "db": -77.2
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseCOctave",
+  "drones": "grand muted",
+  "scenario": "hole jitter only (pressure still)",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "cornemuseCOctave",
+  "drones": "grand muted",
+  "scenario": "ambient off by 2 Pa, sensors still",
+  "peakDb": -203.09721023218682,
+  "rmsDb": -209.19799381267518,
+  "dc": -3.026649355304855e-11,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 850,
+    "db": -340.3
+   },
+   {
+    "hz": 838,
+    "db": -341
+   },
+   {
+    "hz": 2432,
+    "db": -341.5
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseCOctave",
+  "drones": "grand muted",
+  "scenario": "ambient off by 2 Pa (5 counts)",
+  "peakDb": -38.49971787797856,
+  "rmsDb": -62.40541593627859,
+  "dc": -6.146198903002794e-8,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 844,
+    "db": -75.4
+   },
+   {
+    "hz": 979,
+    "db": -76.2
+   },
+   {
+    "hz": 1688,
+    "db": -76.6
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseCOctave",
+  "drones": "grand muted",
+  "scenario": "ambient off by 5 Pa (11 counts)",
+  "peakDb": -39.96177239768214,
+  "rmsDb": -63.45528834328415,
+  "dc": -5.532853809319301e-8,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 979,
+    "db": -76.5
+   },
+   {
+    "hz": 855,
+    "db": -77
+   },
+   {
+    "hz": 896,
+    "db": -77.7
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseCOctave",
+  "drones": "grand muted",
+  "scenario": "fingers moving, no breath",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "cornemuseCOctave",
+  "drones": "grand muted",
+  "scenario": "after a note (1 s blown, then 3 s still)",
+  "peakDb": -38.12523777276616,
+  "rmsDb": -63.645460145625094,
+  "dc": -2.2623681388401885e-8,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 844,
+    "db": -75.2
+   },
+   {
+    "hz": 580,
+    "db": -76.7
+   },
+   {
+    "hz": 984,
+    "db": -77
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseCOctave",
+  "drones": "both muted",
+  "scenario": "no breath, sensors perfectly still",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "cornemuseCOctave",
+  "drones": "both muted",
+  "scenario": "no breath, normal sensor jitter",
+  "peakDb": -40.38443973232047,
+  "rmsDb": -64.36002202635021,
+  "dc": 7.651320452917165e-8,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 844,
+    "db": -77
+   },
+   {
+    "hz": 984,
+    "db": -77
+   },
+   {
+    "hz": 973,
+    "db": -77.1
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseCOctave",
+  "drones": "both muted",
+  "scenario": "pressure jitter only (holes still)",
+  "peakDb": -40.48713291275537,
+  "rmsDb": -64.29738629286084,
+  "dc": 8.220724698501195e-9,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 973,
+    "db": -76.1
+   },
+   {
+    "hz": 580,
+    "db": -77.5
+   },
+   {
+    "hz": 844,
+    "db": -77.8
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseCOctave",
+  "drones": "both muted",
+  "scenario": "hole jitter only (pressure still)",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "cornemuseCOctave",
+  "drones": "both muted",
+  "scenario": "ambient off by 2 Pa, sensors still",
+  "peakDb": -203.09721023218682,
+  "rmsDb": -209.19799381267518,
+  "dc": -3.026649355304855e-11,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 850,
+    "db": -340.3
+   },
+   {
+    "hz": 838,
+    "db": -341
+   },
+   {
+    "hz": 2432,
+    "db": -341.5
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseCOctave",
+  "drones": "both muted",
+  "scenario": "ambient off by 2 Pa (5 counts)",
+  "peakDb": -37.919897861236294,
+  "rmsDb": -61.87722875675281,
+  "dc": -4.192640079743922e-9,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 844,
+    "db": -74.8
+   },
+   {
+    "hz": 967,
+    "db": -75.7
+   },
+   {
+    "hz": 979,
+    "db": -75.7
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseCOctave",
+  "drones": "both muted",
+  "scenario": "ambient off by 5 Pa (11 counts)",
+  "peakDb": -41.44240366132185,
+  "rmsDb": -63.590662752675954,
+  "dc": 5.305543626040373e-8,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 855,
+    "db": -76.4
+   },
+   {
+    "hz": 967,
+    "db": -77.7
+   },
+   {
+    "hz": 938,
+    "db": -78.1
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseCOctave",
+  "drones": "both muted",
+  "scenario": "fingers moving, no breath",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "cornemuseCOctave",
+  "drones": "both muted",
+  "scenario": "after a note (1 s blown, then 3 s still)",
+  "peakDb": -40.40479891712518,
+  "rmsDb": -64.4086321800538,
+  "dc": -5.718884696333711e-8,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 973,
+    "db": -76.6
+   },
+   {
+    "hz": 844,
+    "db": -77.8
+   },
+   {
+    "hz": 586,
+    "db": -78.4
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseCOctaveEqual",
+  "drones": "both drones 0.5",
+  "scenario": "no breath, sensors perfectly still",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "cornemuseCOctaveEqual",
+  "drones": "both drones 0.5",
+  "scenario": "no breath, normal sensor jitter",
+  "peakDb": -44.75243308261396,
+  "rmsDb": -67.74530301056954,
+  "dc": 8.628368741084635e-8,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 844,
+    "db": -78.6
+   },
+   {
+    "hz": 990,
+    "db": -80.1
+   },
+   {
+    "hz": 580,
+    "db": -81.5
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseCOctaveEqual",
+  "drones": "both drones 0.5",
+  "scenario": "pressure jitter only (holes still)",
+  "peakDb": -44.7499706906938,
+  "rmsDb": -67.87609266082185,
+  "dc": 1.596154629419459e-8,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 979,
+    "db": -79.1
+   },
+   {
+    "hz": 844,
+    "db": -81.8
+   },
+   {
+    "hz": 1688,
+    "db": -83
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseCOctaveEqual",
+  "drones": "both drones 0.5",
+  "scenario": "hole jitter only (pressure still)",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "cornemuseCOctaveEqual",
+  "drones": "both drones 0.5",
+  "scenario": "ambient off by 2 Pa, sensors still",
+  "peakDb": -206.885766151984,
+  "rmsDb": -212.9865434638342,
+  "dc": -1.9567467764276307e-11,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 838,
+    "db": -344
+   },
+   {
+    "hz": 1904,
+    "db": -344.7
+   },
+   {
+    "hz": 855,
+    "db": -344.7
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseCOctaveEqual",
+  "drones": "both drones 0.5",
+  "scenario": "ambient off by 2 Pa (5 counts)",
+  "peakDb": -42.084696135566695,
+  "rmsDb": -65.87849984493906,
+  "dc": -1.6285857250420098e-9,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 984,
+    "db": -78.9
+   },
+   {
+    "hz": 961,
+    "db": -79.8
+   },
+   {
+    "hz": 850,
+    "db": -80.4
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseCOctaveEqual",
+  "drones": "both drones 0.5",
+  "scenario": "ambient off by 5 Pa (11 counts)",
+  "peakDb": -44.62765142018304,
+  "rmsDb": -67.44685284310073,
+  "dc": 2.391767315514104e-8,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 855,
+    "db": -80.5
+   },
+   {
+    "hz": 955,
+    "db": -82
+   },
+   {
+    "hz": 1705,
+    "db": -82.3
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseCOctaveEqual",
+  "drones": "both drones 0.5",
+  "scenario": "fingers moving, no breath",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "cornemuseCOctaveEqual",
+  "drones": "both drones 0.5",
+  "scenario": "after a note (1 s blown, then 3 s still)",
+  "peakDb": -44.70834306246238,
+  "rmsDb": -68.30694823864587,
+  "dc": 3.2576054383880324e-9,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 979,
+    "db": -80.6
+   },
+   {
+    "hz": 844,
+    "db": -81.2
+   },
+   {
+    "hz": 580,
+    "db": -82.3
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseCOctaveEqual",
+  "drones": "grand muted",
+  "scenario": "no breath, sensors perfectly still",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "cornemuseCOctaveEqual",
+  "drones": "grand muted",
+  "scenario": "no breath, normal sensor jitter",
+  "peakDb": -44.80043689521441,
+  "rmsDb": -68.24627584550211,
+  "dc": 6.763562060219108e-8,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 984,
+    "db": -80.4
+   },
+   {
+    "hz": 838,
+    "db": -81.6
+   },
+   {
+    "hz": 855,
+    "db": -82
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseCOctaveEqual",
+  "drones": "grand muted",
+  "scenario": "pressure jitter only (holes still)",
+  "peakDb": -44.658276885706734,
+  "rmsDb": -68.16608025940374,
+  "dc": -3.1621430525064865e-8,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 967,
+    "db": -80.8
+   },
+   {
+    "hz": 838,
+    "db": -81.2
+   },
+   {
+    "hz": 979,
+    "db": -81.4
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseCOctaveEqual",
+  "drones": "grand muted",
+  "scenario": "hole jitter only (pressure still)",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "cornemuseCOctaveEqual",
+  "drones": "grand muted",
+  "scenario": "ambient off by 2 Pa, sensors still",
+  "peakDb": -206.885766151984,
+  "rmsDb": -212.9865434638342,
+  "dc": -1.9567467764276307e-11,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 838,
+    "db": -344
+   },
+   {
+    "hz": 1904,
+    "db": -344.7
+   },
+   {
+    "hz": 855,
+    "db": -344.7
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseCOctaveEqual",
+  "drones": "grand muted",
+  "scenario": "ambient off by 2 Pa (5 counts)",
+  "peakDb": -43.926592739735725,
+  "rmsDb": -65.93546893085899,
+  "dc": 2.5816226856543076e-8,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 961,
+    "db": -79.4
+   },
+   {
+    "hz": 1705,
+    "db": -79.5
+   },
+   {
+    "hz": 844,
+    "db": -79.7
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseCOctaveEqual",
+  "drones": "grand muted",
+  "scenario": "ambient off by 5 Pa (11 counts)",
+  "peakDb": -43.99731945950431,
+  "rmsDb": -67.32977373490125,
+  "dc": 7.223825152961651e-8,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 873,
+    "db": -81.4
+   },
+   {
+    "hz": 838,
+    "db": -81.8
+   },
+   {
+    "hz": 955,
+    "db": -82.1
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseCOctaveEqual",
+  "drones": "grand muted",
+  "scenario": "fingers moving, no breath",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "cornemuseCOctaveEqual",
+  "drones": "grand muted",
+  "scenario": "after a note (1 s blown, then 3 s still)",
+  "peakDb": -44.64425816405747,
+  "rmsDb": -67.75302657082992,
+  "dc": -1.2682754154776214e-8,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 984,
+    "db": -79.1
+   },
+   {
+    "hz": 844,
+    "db": -79.7
+   },
+   {
+    "hz": 967,
+    "db": -81.2
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseCOctaveEqual",
+  "drones": "both muted",
+  "scenario": "no breath, sensors perfectly still",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "cornemuseCOctaveEqual",
+  "drones": "both muted",
+  "scenario": "no breath, normal sensor jitter",
+  "peakDb": -44.72863103384087,
+  "rmsDb": -67.3510820545185,
+  "dc": -8.309829324247333e-8,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 979,
+    "db": -79.1
+   },
+   {
+    "hz": 844,
+    "db": -80
+   },
+   {
+    "hz": 1699,
+    "db": -81.2
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseCOctaveEqual",
+  "drones": "both muted",
+  "scenario": "pressure jitter only (holes still)",
+  "peakDb": -44.75408508669783,
+  "rmsDb": -67.16052997459354,
+  "dc": -3.273224416569925e-8,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 979,
+    "db": -78.3
+   },
+   {
+    "hz": 844,
+    "db": -78.9
+   },
+   {
+    "hz": 861,
+    "db": -82.5
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseCOctaveEqual",
+  "drones": "both muted",
+  "scenario": "hole jitter only (pressure still)",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "cornemuseCOctaveEqual",
+  "drones": "both muted",
+  "scenario": "ambient off by 2 Pa, sensors still",
+  "peakDb": -206.885766151984,
+  "rmsDb": -212.9865434638342,
+  "dc": -1.9567467764276307e-11,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 838,
+    "db": -344
+   },
+   {
+    "hz": 1904,
+    "db": -344.7
+   },
+   {
+    "hz": 855,
+    "db": -344.7
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseCOctaveEqual",
+  "drones": "both muted",
+  "scenario": "ambient off by 2 Pa (5 counts)",
+  "peakDb": -42.400836823355675,
+  "rmsDb": -65.9016026649267,
+  "dc": -2.111507357204177e-8,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 844,
+    "db": -78.9
+   },
+   {
+    "hz": 861,
+    "db": -79.9
+   },
+   {
+    "hz": 979,
+    "db": -80.3
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseCOctaveEqual",
+  "drones": "both muted",
+  "scenario": "ambient off by 5 Pa (11 counts)",
+  "peakDb": -43.66772626788869,
+  "rmsDb": -66.94771818885152,
+  "dc": -1.3341477781883549e-8,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 979,
+    "db": -80
+   },
+   {
+    "hz": 879,
+    "db": -80.7
+   },
+   {
+    "hz": 961,
+    "db": -81
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseCOctaveEqual",
+  "drones": "both muted",
+  "scenario": "fingers moving, no breath",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "cornemuseCOctaveEqual",
+  "drones": "both muted",
+  "scenario": "after a note (1 s blown, then 3 s still)",
+  "peakDb": -44.719004772703286,
+  "rmsDb": -68.27761136717261,
+  "dc": 4.429858579794073e-8,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 979,
+    "db": -80.8
+   },
+   {
+    "hz": 844,
+    "db": -80.8
+   },
+   {
+    "hz": 1693,
+    "db": -83.1
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseGStaple",
+  "drones": "both drones 0.5",
+  "scenario": "no breath, sensors perfectly still",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "cornemuseGStaple",
+  "drones": "both drones 0.5",
+  "scenario": "no breath, normal sensor jitter",
+  "peakDb": -40.401213763448624,
+  "rmsDb": -64.95492421296393,
+  "dc": 1.44190585827537e-8,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 1283,
+    "db": -77.8
+   },
+   {
+    "hz": 2859,
+    "db": -81.9
+   },
+   {
+    "hz": 1318,
+    "db": -82
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseGStaple",
+  "drones": "both drones 0.5",
+  "scenario": "pressure jitter only (holes still)",
+  "peakDb": -40.410334194980294,
+  "rmsDb": -65.47982419198179,
+  "dc": -7.771807293649197e-9,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 1289,
+    "db": -78.4
+   },
+   {
+    "hz": 1266,
+    "db": -79
+   },
+   {
+    "hz": 1307,
+    "db": -81
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseGStaple",
+  "drones": "both drones 0.5",
+  "scenario": "hole jitter only (pressure still)",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "cornemuseGStaple",
+  "drones": "both drones 0.5",
+  "scenario": "ambient off by 2 Pa, sensors still",
+  "peakDb": -201.99865732136215,
+  "rmsDb": -208.09945123481893,
+  "dc": -3.434703389815725e-11,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 1277,
+    "db": -341.2
+   },
+   {
+    "hz": 1494,
+    "db": -341.8
+   },
+   {
+    "hz": 1512,
+    "db": -342.1
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseGStaple",
+  "drones": "both drones 0.5",
+  "scenario": "ambient off by 2 Pa (5 counts)",
+  "peakDb": -38.145777111194576,
+  "rmsDb": -62.52186678775302,
+  "dc": -6.0454640659624025e-9,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 1283,
+    "db": -74.8
+   },
+   {
+    "hz": 1266,
+    "db": -76.6
+   },
+   {
+    "hz": 1330,
+    "db": -77.6
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseGStaple",
+  "drones": "both drones 0.5",
+  "scenario": "ambient off by 5 Pa (11 counts)",
+  "peakDb": -37.970968619177526,
+  "rmsDb": -63.97846419296188,
+  "dc": -4.15582690702597e-9,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 1289,
+    "db": -78.6
+   },
+   {
+    "hz": 1271,
+    "db": -79.2
+   },
+   {
+    "hz": 1260,
+    "db": -79.4
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseGStaple",
+  "drones": "both drones 0.5",
+  "scenario": "fingers moving, no breath",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "cornemuseGStaple",
+  "drones": "both drones 0.5",
+  "scenario": "after a note (1 s blown, then 3 s still)",
+  "peakDb": -40.03536843233782,
+  "rmsDb": -65.98180068809576,
+  "dc": 5.795158024998439e-8,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 1295,
+    "db": -78.4
+   },
+   {
+    "hz": 1271,
+    "db": -80.6
+   },
+   {
+    "hz": 1330,
+    "db": -82.1
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseGStaple",
+  "drones": "grand muted",
+  "scenario": "no breath, sensors perfectly still",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "cornemuseGStaple",
+  "drones": "grand muted",
+  "scenario": "no breath, normal sensor jitter",
+  "peakDb": -40.42908741928745,
+  "rmsDb": -65.55537254815485,
+  "dc": 3.252882973391625e-8,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 1277,
+    "db": -77.7
+   },
+   {
+    "hz": 1295,
+    "db": -78.6
+   },
+   {
+    "hz": 1266,
+    "db": -79
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseGStaple",
+  "drones": "grand muted",
+  "scenario": "pressure jitter only (holes still)",
+  "peakDb": -40.17399931090091,
+  "rmsDb": -65.01887398881877,
+  "dc": -1.7112004612566954e-8,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 1295,
+    "db": -76.7
+   },
+   {
+    "hz": 1277,
+    "db": -77.9
+   },
+   {
+    "hz": 1330,
+    "db": -80.5
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseGStaple",
+  "drones": "grand muted",
+  "scenario": "hole jitter only (pressure still)",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "cornemuseGStaple",
+  "drones": "grand muted",
+  "scenario": "ambient off by 2 Pa, sensors still",
+  "peakDb": -201.99865732136215,
+  "rmsDb": -208.09945123481893,
+  "dc": -3.434703389815725e-11,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 1277,
+    "db": -341.2
+   },
+   {
+    "hz": 1494,
+    "db": -341.8
+   },
+   {
+    "hz": 1512,
+    "db": -342.1
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseGStaple",
+  "drones": "grand muted",
+  "scenario": "ambient off by 2 Pa (5 counts)",
+  "peakDb": -36.41844995066686,
+  "rmsDb": -62.674306635628156,
+  "dc": 2.076939794921559e-8,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 1289,
+    "db": -75.9
+   },
+   {
+    "hz": 1266,
+    "db": -78
+   },
+   {
+    "hz": 1330,
+    "db": -78.3
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseGStaple",
+  "drones": "grand muted",
+  "scenario": "ambient off by 5 Pa (11 counts)",
+  "peakDb": -38.02612123008703,
+  "rmsDb": -64.1767038110867,
+  "dc": -4.07390398678327e-9,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 1277,
+    "db": -78.4
+   },
+   {
+    "hz": 1301,
+    "db": -78.5
+   },
+   {
+    "hz": 1324,
+    "db": -79.6
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseGStaple",
+  "drones": "grand muted",
+  "scenario": "fingers moving, no breath",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "cornemuseGStaple",
+  "drones": "grand muted",
+  "scenario": "after a note (1 s blown, then 3 s still)",
+  "peakDb": -40.17258815422851,
+  "rmsDb": -64.63520858822291,
+  "dc": -8.946161034328881e-8,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 1277,
+    "db": -78.1
+   },
+   {
+    "hz": 1307,
+    "db": -78.2
+   },
+   {
+    "hz": 1260,
+    "db": -80.3
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseGStaple",
+  "drones": "both muted",
+  "scenario": "no breath, sensors perfectly still",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "cornemuseGStaple",
+  "drones": "both muted",
+  "scenario": "no breath, normal sensor jitter",
+  "peakDb": -40.55319889537354,
+  "rmsDb": -65.2891667432608,
+  "dc": 4.242328681909602e-9,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 1277,
+    "db": -78.3
+   },
+   {
+    "hz": 1295,
+    "db": -78.6
+   },
+   {
+    "hz": 1313,
+    "db": -81.2
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseGStaple",
+  "drones": "both muted",
+  "scenario": "pressure jitter only (holes still)",
+  "peakDb": -40.39280958008898,
+  "rmsDb": -65.0363926330804,
+  "dc": -9.582975655253224e-9,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 1289,
+    "db": -78.7
+   },
+   {
+    "hz": 1277,
+    "db": -78.7
+   },
+   {
+    "hz": 1313,
+    "db": -81.7
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseGStaple",
+  "drones": "both muted",
+  "scenario": "hole jitter only (pressure still)",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "cornemuseGStaple",
+  "drones": "both muted",
+  "scenario": "ambient off by 2 Pa, sensors still",
+  "peakDb": -201.99865732136215,
+  "rmsDb": -208.09945123481893,
+  "dc": -3.434703389815725e-11,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 1277,
+    "db": -341.2
+   },
+   {
+    "hz": 1494,
+    "db": -341.8
+   },
+   {
+    "hz": 1512,
+    "db": -342.1
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseGStaple",
+  "drones": "both muted",
+  "scenario": "ambient off by 2 Pa (5 counts)",
+  "peakDb": -36.48239814890865,
+  "rmsDb": -62.6874691095734,
+  "dc": 1.4634963729510027e-8,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 1295,
+    "db": -77
+   },
+   {
+    "hz": 1277,
+    "db": -77.2
+   },
+   {
+    "hz": 1330,
+    "db": -79.3
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseGStaple",
+  "drones": "both muted",
+  "scenario": "ambient off by 5 Pa (11 counts)",
+  "peakDb": -38.27082520027142,
+  "rmsDb": -63.89193492458964,
+  "dc": 9.276682230371924e-10,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 1295,
+    "db": -76.9
+   },
+   {
+    "hz": 1330,
+    "db": -78.3
+   },
+   {
+    "hz": 1260,
+    "db": -80.3
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseGStaple",
+  "drones": "both muted",
+  "scenario": "fingers moving, no breath",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "cornemuseGStaple",
+  "drones": "both muted",
+  "scenario": "after a note (1 s blown, then 3 s still)",
+  "peakDb": -40.17229769896778,
+  "rmsDb": -64.96382223100169,
+  "dc": 1.2386173060676934e-8,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 1295,
+    "db": -78.3
+   },
+   {
+    "hz": 1271,
+    "db": -78.4
+   },
+   {
+    "hz": 1260,
+    "db": -79.1
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseGStapleEqual",
+  "drones": "both drones 0.5",
+  "scenario": "no breath, sensors perfectly still",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "cornemuseGStapleEqual",
+  "drones": "both drones 0.5",
+  "scenario": "no breath, normal sensor jitter",
+  "peakDb": -43.222491320486114,
+  "rmsDb": -67.8672968692546,
+  "dc": 3.6006325009282395e-8,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 1313,
+    "db": -81
+   },
+   {
+    "hz": 1289,
+    "db": -81.4
+   },
+   {
+    "hz": 1271,
+    "db": -83.9
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseGStapleEqual",
+  "drones": "both drones 0.5",
+  "scenario": "pressure jitter only (holes still)",
+  "peakDb": -43.171828334745555,
+  "rmsDb": -68.08860807324274,
+  "dc": 1.1544665922597353e-8,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 1289,
+    "db": -80.6
+   },
+   {
+    "hz": 1330,
+    "db": -83.9
+   },
+   {
+    "hz": 1318,
+    "db": -84.2
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseGStapleEqual",
+  "drones": "both drones 0.5",
+  "scenario": "hole jitter only (pressure still)",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "cornemuseGStapleEqual",
+  "drones": "both drones 0.5",
+  "scenario": "ambient off by 2 Pa, sensors still",
+  "peakDb": -205.37156776437877,
+  "rmsDb": -211.4723787110642,
+  "dc": -2.3293935286647216e-11,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 1500,
+    "db": -344.7
+   },
+   {
+    "hz": 1535,
+    "db": -344.9
+   },
+   {
+    "hz": 1301,
+    "db": -345
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseGStapleEqual",
+  "drones": "both drones 0.5",
+  "scenario": "ambient off by 2 Pa (5 counts)",
+  "peakDb": -40.223715735962784,
+  "rmsDb": -65.45697168323896,
+  "dc": 2.1175523910478092e-9,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 1295,
+    "db": -78.1
+   },
+   {
+    "hz": 1330,
+    "db": -79.6
+   },
+   {
+    "hz": 2871,
+    "db": -82.3
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseGStapleEqual",
+  "drones": "both drones 0.5",
+  "scenario": "ambient off by 5 Pa (11 counts)",
+  "peakDb": -39.94585970657964,
+  "rmsDb": -65.99310197556358,
+  "dc": -5.026829952451082e-9,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 1301,
+    "db": -79.9
+   },
+   {
+    "hz": 1324,
+    "db": -80.3
+   },
+   {
+    "hz": 1283,
+    "db": -80.5
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseGStapleEqual",
+  "drones": "both drones 0.5",
+  "scenario": "fingers moving, no breath",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "cornemuseGStapleEqual",
+  "drones": "both drones 0.5",
+  "scenario": "after a note (1 s blown, then 3 s still)",
+  "peakDb": -43.16298856853146,
+  "rmsDb": -67.8053673035168,
+  "dc": -1.5532392061308002e-8,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 1283,
+    "db": -80.1
+   },
+   {
+    "hz": 1301,
+    "db": -81.1
+   },
+   {
+    "hz": 1324,
+    "db": -83.7
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseGStapleEqual",
+  "drones": "grand muted",
+  "scenario": "no breath, sensors perfectly still",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "cornemuseGStapleEqual",
+  "drones": "grand muted",
+  "scenario": "no breath, normal sensor jitter",
+  "peakDb": -41.60731522637249,
+  "rmsDb": -67.9372137924011,
+  "dc": 4.167928971337877e-9,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 1301,
+    "db": -81
+   },
+   {
+    "hz": 1277,
+    "db": -82.5
+   },
+   {
+    "hz": 1324,
+    "db": -83.4
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseGStapleEqual",
+  "drones": "grand muted",
+  "scenario": "pressure jitter only (holes still)",
+  "peakDb": -43.48462168506286,
+  "rmsDb": -68.25472052998703,
+  "dc": -4.049704868804941e-8,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 1313,
+    "db": -79.3
+   },
+   {
+    "hz": 1283,
+    "db": -82.1
+   },
+   {
+    "hz": 2813,
+    "db": -85.3
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseGStapleEqual",
+  "drones": "grand muted",
+  "scenario": "hole jitter only (pressure still)",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "cornemuseGStapleEqual",
+  "drones": "grand muted",
+  "scenario": "ambient off by 2 Pa, sensors still",
+  "peakDb": -205.37156776437877,
+  "rmsDb": -211.4723787110642,
+  "dc": -2.3293935286647216e-11,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 1500,
+    "db": -344.7
+   },
+   {
+    "hz": 1535,
+    "db": -344.9
+   },
+   {
+    "hz": 1301,
+    "db": -345
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseGStapleEqual",
+  "drones": "grand muted",
+  "scenario": "ambient off by 2 Pa (5 counts)",
+  "peakDb": -39.86757189124815,
+  "rmsDb": -65.34180700060074,
+  "dc": -2.5469128834924395e-9,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 1301,
+    "db": -79.4
+   },
+   {
+    "hz": 1283,
+    "db": -79.8
+   },
+   {
+    "hz": 1324,
+    "db": -80.5
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseGStapleEqual",
+  "drones": "grand muted",
+  "scenario": "ambient off by 5 Pa (11 counts)",
+  "peakDb": -41.30503834328751,
+  "rmsDb": -66.83413525642976,
+  "dc": -1.7108301860931559e-9,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 1313,
+    "db": -80.4
+   },
+   {
+    "hz": 1295,
+    "db": -80.9
+   },
+   {
+    "hz": 1277,
+    "db": -82.3
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseGStapleEqual",
+  "drones": "grand muted",
+  "scenario": "fingers moving, no breath",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "cornemuseGStapleEqual",
+  "drones": "grand muted",
+  "scenario": "after a note (1 s blown, then 3 s still)",
+  "peakDb": -43.31414239733036,
+  "rmsDb": -68.27613324051818,
+  "dc": -4.521343596518088e-8,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 1301,
+    "db": -79.1
+   },
+   {
+    "hz": 1324,
+    "db": -81.5
+   },
+   {
+    "hz": 1277,
+    "db": -82.9
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseGStapleEqual",
+  "drones": "both muted",
+  "scenario": "no breath, sensors perfectly still",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "cornemuseGStapleEqual",
+  "drones": "both muted",
+  "scenario": "no breath, normal sensor jitter",
+  "peakDb": -43.27313022174881,
+  "rmsDb": -68.10606037684956,
+  "dc": 2.3177164942936574e-8,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 1301,
+    "db": -80.5
+   },
+   {
+    "hz": 1289,
+    "db": -81.4
+   },
+   {
+    "hz": 1271,
+    "db": -82.4
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseGStapleEqual",
+  "drones": "both muted",
+  "scenario": "pressure jitter only (holes still)",
+  "peakDb": -41.01362265172079,
+  "rmsDb": -68.38315145163514,
+  "dc": 1.1477526721960217e-8,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 1295,
+    "db": -81.7
+   },
+   {
+    "hz": 1277,
+    "db": -82.4
+   },
+   {
+    "hz": 1313,
+    "db": -83
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseGStapleEqual",
+  "drones": "both muted",
+  "scenario": "hole jitter only (pressure still)",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "cornemuseGStapleEqual",
+  "drones": "both muted",
+  "scenario": "ambient off by 2 Pa, sensors still",
+  "peakDb": -205.37156776437877,
+  "rmsDb": -211.4723787110642,
+  "dc": -2.3293935286647216e-11,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 1500,
+    "db": -344.7
+   },
+   {
+    "hz": 1535,
+    "db": -344.9
+   },
+   {
+    "hz": 1301,
+    "db": -345
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseGStapleEqual",
+  "drones": "both muted",
+  "scenario": "ambient off by 2 Pa (5 counts)",
+  "peakDb": -39.332920941637454,
+  "rmsDb": -65.23493990494451,
+  "dc": 1.0329131528446159e-8,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 1301,
+    "db": -78.3
+   },
+   {
+    "hz": 1318,
+    "db": -78.9
+   },
+   {
+    "hz": 1283,
+    "db": -79.6
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseGStapleEqual",
+  "drones": "both muted",
+  "scenario": "ambient off by 5 Pa (11 counts)",
+  "peakDb": -41.025763532006394,
+  "rmsDb": -66.79124871816313,
+  "dc": -8.681771554210533e-9,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 1313,
+    "db": -80.9
+   },
+   {
+    "hz": 1301,
+    "db": -81.3
+   },
+   {
+    "hz": 1289,
+    "db": -81.7
+   }
+  ]
+ },
+ {
+  "inst": "cornemuseGStapleEqual",
+  "drones": "both muted",
+  "scenario": "fingers moving, no breath",
+  "peakDb": null,
+  "rmsDb": null,
+  "dc": 0,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": true,
+  "peaks": []
+ },
+ {
+  "inst": "cornemuseGStapleEqual",
+  "drones": "both muted",
+  "scenario": "after a note (1 s blown, then 3 s still)",
+  "peakDb": -43.018910316486384,
+  "rmsDb": -67.55989782030548,
+  "dc": 3.753414201803887e-9,
+  "nan": 0,
+  "subnormal": 0,
+  "zero": false,
+  "peaks": [
+   {
+    "hz": 1295,
+    "db": -78.3
+   },
+   {
+    "hz": 1330,
+    "db": -81.5
+   },
+   {
+    "hz": 1318,
+    "db": -82.2
+   }
+  ]
+ }
+]

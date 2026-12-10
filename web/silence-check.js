@@ -1,0 +1,249 @@
+// Silence check: does the play page's engine make sound when nobody is blowing?
+//
+// Runs the page's own audio code offline in node: the model files exactly as web/build.py inlines them, and the
+// AudioWorklet processor (the PROC source) taken straight out of web/play.template.html. A simulated WARBL drives
+// it: sensor readings (nine 10-bit hole values, 14-bit pressure) turned into holes and breath with the page's own
+// decoding (web/warbl-stream.js coverage() and pressurePa(), the page's breath gain and hole order). No MIDI, no
+// USB, no browser: the only thing between the simulated sensors and the measured samples is the engine.
+//
+//   node web/silence-check.js [outDir] [--inst key,key] [--wav] [--no-gate]
+//
+// Prints a table and writes outDir/silence-check.json (default /tmp/silence-check). --wav also writes each
+// scenario's output as 32-bit float WAV (as the speakers get it, before the room reverb) and a +60 dB copy to
+// hear the floor.
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const WEB = __dirname;
+const args = process.argv.slice(2);
+const outDir = args[0] && !args[0].startsWith('--') ? args[0] : '/tmp/silence-check';
+const flag = (k) => args.includes(k);
+const opt = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; };
+fs.mkdirSync(outDir, { recursive: true });
+
+// ---------------------------------------------------------------- the page's engine, as the browser loads it
+const modelSrc = ['whistle-model.js', 'reed-model.js', 'chanter-model.js', 'pitch-tracker.js']
+  .map((f) => fs.readFileSync(path.join(WEB, f), 'utf8')).join('\n');
+const template = fs.readFileSync(path.join(WEB, 'play.template.html'), 'utf8');
+const m = template.match(/const PROC = `([\s\S]*?)`;/);
+if (!m) throw new Error('PROC (the AudioWorklet source) not found in play.template.html');
+const PROC = m[1];
+const WS = require('./warbl-stream.js');
+
+const SR = 48000, BLOCK = 128;
+// --no-gate: the page as it was before the breath gate (WS.gatePa), to hear the problem.
+const GATE = !flag('--no-gate');
+
+function makeEngine(inst) {
+  let Proc = null;
+  const ctx = {
+    sampleRate: SR, currentFrame: 0, console,
+    AudioWorkletProcessor: class { constructor() { this.port = { postMessage() {}, onmessage: null }; } },
+    registerProcessor: (name, cls) => { Proc = cls; },
+    module: undefined,
+  };
+  vm.createContext(ctx);
+  // Same text as the worklet module the page builds (modelSrc + '\n' + PROC), plus one line to reach the tables.
+  vm.runInContext(modelSrc + '\n' + PROC + '\nthis.__I = VW_INSTRUMENTS;', ctx, { filename: 'worklet.js' });
+  const p = new Proc();
+  p.port.onmessage({ data: { wall: 'release', inst } });   // as sendWall() (wallMode = 'release')
+  return { p, ctx, I: ctx.__I };
+}
+
+// ---------------------------------------------------------------- the simulated WARBL
+// Calibration as STREAM_INFO would report it. Holes: baseline ~60, covered ~820 (10-bit). Pressure: ambient 1800.
+const INFO = { baseline: Array(9).fill(60), covered: Array(9).fill(820), ambient: 1800 };
+INFO.span = INFO.covered.map((c, i) => Math.max(1, c - INFO.baseline[i]));
+const PA_COUNTS = 2.184;            // counts per Pa (both sensor types)
+const BREATH_GAIN = 0.75;            // BREATH_GAIN_TUNED / effort (effort 1)
+const WHISTLE_BITS = [7, 6, 5, 4, 3, 2, 1];
+let seed = 1;
+const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+const gauss = () => { let u = 0; while (u === 0) u = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rnd()); };
+
+// One sensor frame: covered[0..6] page holes L1..R4 (1 covered), thumb, bell, pressure in Pa above ambient,
+// with sensor noise (hole counts, pressure counts) and an ambient offset (counts) when asked.
+function frame(st) {
+  const holes = Array(9).fill(0);
+  const hole = (bit, cov) => {
+    const base = cov ? INFO.covered[bit] + 40 : INFO.baseline[bit] + 4;   // a covered hole reads past the threshold
+    holes[bit] = Math.round(base + st.holeNoise * gauss());
+  };
+  WHISTLE_BITS.forEach((bit, i) => hole(bit, st.covered[i]));
+  hole(8, st.thumb); hole(0, st.bell);
+  const p = INFO.ambient + st.offset + st.pa * PA_COUNTS + st.pNoise * gauss();
+  return { holes, pressure: Math.max(0, Math.min(16383, Math.round(p))) };
+}
+
+// The page's onStreamMessage + message(), minus the DOM: sensor frame -> what the engine is sent.
+function pageMessage(f, I, st) {
+  const holes = WHISTLE_BITS.map((bit) => WS.coverage(INFO, f.holes[bit], bit));
+  const thumb = WS.coverage(INFO, f.holes[8], 8), bell = WS.coverage(INFO, f.holes[0], 0);
+  const raw = Math.max(0, WS.pressurePa(INFO, f.pressure));
+  const pa = (GATE ? WS.gatePa(raw) : raw) * BREATH_GAIN;
+  const breath = Math.min(1.25, pa / 1500);
+  let open;
+  if (I.reed) {                                         // dudukOpen()
+    const u = 1 - thumb, o = new Array(10);
+    if (I.thumbLinear) { o[0] = 0; o[1] = Math.max(0, Math.min(1, u)); }
+    else { o[0] = Math.max(0, Math.min(1, (u - 0.75) / 0.25)); o[1] = Math.max(0, Math.min(1, u / 0.5)); }
+    for (let i = 0; i < 7; i++) o[2 + i] = 1 - holes[i];
+    o[9] = I.bell !== false ? 1 - bell : 0;
+    open = o;
+  } else open = holes.map((h) => 1 - h);
+  return { holes: open, breath, lip: 0, drone: st.drone };
+}
+
+// ---------------------------------------------------------------- measurement
+const db = (x) => (x > 0 ? 20 * Math.log10(x) : -Infinity);
+function fft(re, im) {
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) {
+    let bit = n >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit;
+    if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; }
+  }
+  for (let len = 2; len <= n; len <<= 1) {
+    const a = -2 * Math.PI / len, wr = Math.cos(a), wi = Math.sin(a);
+    for (let i = 0; i < n; i += len) {
+      let cr = 1, ci = 0;
+      for (let k = 0; k < len / 2; k++) {
+        const ur = re[i + k], ui = im[i + k], vr = re[i + k + len / 2] * cr - im[i + k + len / 2] * ci, vi = re[i + k + len / 2] * ci + im[i + k + len / 2] * cr;
+        re[i + k] = ur + vr; im[i + k] = ui + vi; re[i + k + len / 2] = ur - vr; im[i + k + len / 2] = ui - vi;
+        const t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t;
+      }
+    }
+  }
+}
+// Peak frequencies of the window (Hann, averaged 8192-point frames), dB re full scale sine.
+function spectrumPeaks(x, k = 3) {
+  const N = 8192; if (x.length < N) return [];
+  const acc = new Float64Array(N / 2), w = Float64Array.from({ length: N }, (_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N));
+  let frames = 0;
+  for (let o = 0; o + N <= x.length; o += N / 2, frames++) {
+    const re = new Float64Array(N), im = new Float64Array(N);
+    for (let i = 0; i < N; i++) re[i] = x[o + i] * w[i];
+    fft(re, im);
+    for (let i = 0; i < N / 2; i++) acc[i] += re[i] * re[i] + im[i] * im[i];
+  }
+  const mag = Array.from(acc, (v) => Math.sqrt(v / frames) / (N / 4));   // full-scale sine -> 1
+  const peaks = [];
+  for (let i = 2; i < N / 2 - 1; i++) if (mag[i] > mag[i - 1] && mag[i] >= mag[i + 1]) peaks.push([i * SR / N, mag[i]]);
+  peaks.sort((a, b) => b[1] - a[1]);
+  return peaks.slice(0, k).map(([f, a]) => ({ hz: Math.round(f), db: Math.round(db(a) * 10) / 10 }));
+}
+function measure(x) {
+  let peak = 0, s2 = 0, s = 0, nan = 0, sub = 0;
+  for (const v of x) {
+    if (!Number.isFinite(v)) { nan++; continue; }
+    const a = Math.abs(v); if (a > peak) peak = a;
+    s2 += v * v; s += v;
+    if (a > 0 && a < 1.1754944e-38) sub++;
+  }
+  const n = x.length, rms = Math.sqrt(s2 / n);
+  return { peakDb: db(peak), rmsDb: db(rms), dc: s / n, nan, subnormal: sub, zero: peak === 0, peaks: rms > 0 ? spectrumPeaks(x) : [] };
+}
+
+// ---------------------------------------------------------------- scenarios
+// segs: [seconds, state] played in order; the measured window is the last `measure` seconds.
+const ALL_COVERED = [1, 1, 1, 1, 1, 1, 1];
+const base = (o) => Object.assign({ covered: ALL_COVERED, thumb: 1, bell: 1, pa: 0, offset: 0, pNoise: 0, holeNoise: 0, drone: null }, o);
+const JITTER = { pNoise: 1.0, holeNoise: 2.0 };   // ~0.5 Pa and ~0.3 % of a hole's span, about what a still WARBL reads
+function scenarios(I, drone) {
+  const blow = I.reed ? 500 : 250;                    // Pa at the WARBL for a mid-register note
+  const fingerings = [ALL_COVERED, [1, 1, 1, 0, 0, 0, 1], [1, 0, 0, 0, 0, 0, 1], [0, 0, 0, 0, 0, 0, 0]];
+  const cycle = []; for (let r = 0; r < 3; r++) for (const c of fingerings) cycle.push([0.25, base({ covered: c, drone })]);
+  return [
+    ['no breath, sensors perfectly still', [[3, base({ drone })]], 2],
+    ['no breath, normal sensor jitter', [[3, base(Object.assign({ drone }, JITTER))]], 2],
+    ['pressure jitter only (holes still)', [[3, base({ drone, pNoise: JITTER.pNoise })]], 2],
+    ['hole jitter only (pressure still)', [[3, base({ drone, holeNoise: JITTER.holeNoise })]], 2],
+    ['ambient off by 2 Pa, sensors still', [[3, base({ drone, offset: 5 })]], 2],
+    ['ambient off by 2 Pa (5 counts)', [[3, base(Object.assign({ drone, offset: 5 }, JITTER))]], 2],
+    ['ambient off by 5 Pa (11 counts)', [[3, base(Object.assign({ drone, offset: 11 }, JITTER))]], 2],
+    ['fingers moving, no breath', cycle, 2],
+    ['after a note (1 s blown, then 3 s still)', [[1, base(Object.assign({ drone, pa: blow }, JITTER))], [3, base(Object.assign({ drone }, JITTER))]], 1.5],
+  ];
+}
+
+function run(inst, drone, segs, measureS) {
+  const { p, I } = makeEngine(inst);
+  const total = segs.reduce((a, [s]) => a + s, 0), n = Math.ceil(total * SR / BLOCK) * BLOCK;
+  const y = new Float32Array(n), L = new Float32Array(BLOCK), R = new Float32Array(BLOCK);
+  let si = 0, segEnd = segs[0][0], nextFrame = 0;
+  for (let b = 0; b < n; b += BLOCK) {
+    const t = b / SR;
+    while (t >= segEnd && si < segs.length - 1) { si++; segEnd += segs[si][0]; }
+    // WARBL frames every 2 ms; the page sends each one to the engine; the newest before a block is what it uses.
+    let msg = null;
+    while (nextFrame <= t + BLOCK / SR) { msg = pageMessage(frame(segs[si][1]), I, segs[si][1]); nextFrame += 0.002; }
+    if (msg) p.port.onmessage({ data: msg });
+    p.process([], [[L, R]]);
+    y.set(L, b);
+  }
+  return measureS ? y.subarray(n - Math.round(measureS * SR)) : y;
+}
+
+// 16-bit PCM, plays anywhere (iPad Files, browsers).
+function wav16(file, x, gain = 1) {
+  const n = x.length, buf = Buffer.alloc(44 + 2 * n);
+  buf.write('RIFF', 0); buf.writeUInt32LE(36 + 2 * n, 4); buf.write('WAVE', 8); buf.write('fmt ', 12);
+  buf.writeUInt32LE(16, 16); buf.writeUInt16LE(1, 20); buf.writeUInt16LE(1, 22); buf.writeUInt32LE(SR, 24);
+  buf.writeUInt32LE(SR * 2, 28); buf.writeUInt16LE(2, 32); buf.writeUInt16LE(16, 34); buf.write('data', 36); buf.writeUInt32LE(2 * n, 40);
+  for (let i = 0; i < n; i++) buf.writeInt16LE(Math.round(32767 * Math.max(-1, Math.min(1, x[i] * gain))), 44 + 2 * i);
+  fs.writeFileSync(file, buf);
+}
+function wav(file, x, gain = 1) {
+  const n = x.length, buf = Buffer.alloc(44 + 4 * n);
+  buf.write('RIFF', 0); buf.writeUInt32LE(36 + 4 * n, 4); buf.write('WAVE', 8); buf.write('fmt ', 12);
+  buf.writeUInt32LE(16, 16); buf.writeUInt16LE(3, 20); buf.writeUInt16LE(1, 22); buf.writeUInt32LE(SR, 24);
+  buf.writeUInt32LE(SR * 4, 28); buf.writeUInt16LE(4, 32); buf.writeUInt16LE(32, 34); buf.write('data', 36); buf.writeUInt32LE(4 * n, 40);
+  for (let i = 0; i < n; i++) buf.writeFloatLE(Math.max(-1, Math.min(1, x[i] * gain)), 44 + 4 * i);
+  fs.writeFileSync(file, buf);
+}
+
+// ---------------------------------------------------------------- main
+const { I: INSTS } = makeEngine('generationD');
+// --demo: listening clips. 2 s resting, a 1.5 s note, 5 s resting (still WARBL, normal jitter), as the speakers
+// get it; plus the rest alone 30 dB up. Default drones as the page sets them.
+if (flag('--demo')) {
+  for (const inst of (opt('--inst') || 'duduk,cornemuseGStaple,generationD').split(',')) {
+    const I = INSTS[inst];
+    const drone = I.droneParts ? { on: true, level: 0.5, petitLevel: 0.5 } : I.drones ? { on: true, level: 0.6, note: I.droneDefault } : null;
+    const rest = base(Object.assign({ drone }, JITTER)), note = base(Object.assign({ drone, pa: I.reed ? 500 : 250, covered: [1, 1, 1, 0, 0, 0, 1] }, JITTER));
+    const y = run(inst, drone, [[2, rest], [1.5, note], [5, rest]], 0);
+    const tag = GATE ? 'with-gate' : 'as-live';
+    wav16(path.join(outDir, `${inst}-${tag}.wav`), y);
+    wav16(path.join(outDir, `${inst}-${tag}-rest-plus30dB.wav`), y.subarray(Math.round(5.5 * SR)), Math.pow(10, 30 / 20));
+    const r = measure(y.subarray(Math.round(5.5 * SR))), nt = measure(y.subarray(Math.round(2.5 * SR), Math.round(3.4 * SR)));
+    console.log(`${inst} ${tag}: note rms ${nt.rmsDb.toFixed(1)} dBFS; rest ${r.zero ? 'digital silence' : 'rms ' + r.rmsDb.toFixed(1) + ' dBFS, peak ' + r.peakDb.toFixed(1)}`);
+  }
+  process.exit(0);
+}
+const only = opt('--inst');
+const keys = only ? only.split(',') : Object.keys(INSTS);
+const results = [];
+for (const inst of keys) {
+  const I = INSTS[inst];
+  const drones = [['none', null]];
+  if (I.droneParts) drones.splice(0, 1, ['both drones 0.5', { on: true, level: 0.5, petitLevel: 0.5 }], ['grand muted', { on: true, level: 0, petitLevel: 0.5 }], ['both muted', null]);
+  else if (I.drones) drones.splice(0, 1, ['dam on A3', { on: true, level: 0.6, note: I.droneDefault }], ['dam off', null]);
+  for (const [dName, drone] of drones) {
+    for (const [sName, segs, mS] of scenarios(I, drone)) {
+      const y = run(inst, drone, segs, mS);
+      const r = Object.assign({ inst, drones: dName, scenario: sName }, measure(y));
+      results.push(r);
+      const pk = r.peaks.map((q) => q.hz + ' Hz ' + q.db).join(', ');
+      console.log([inst, dName, sName, r.zero ? 'digital silence' : `peak ${r.peakDb.toFixed(1)} dBFS, rms ${r.rmsDb.toFixed(1)} dBFS`,
+        r.nan ? `NaN ${r.nan}` : '', r.subnormal ? `subnormal ${r.subnormal}` : '', pk].filter(Boolean).join(' | '));
+      if (flag('--wav')) {
+        const f = `${inst}_${dName}_${sName}`.replace(/[^A-Za-z0-9]+/g, '-').replace(/-+$/, '');
+        wav(path.join(outDir, f + '.wav'), y);
+        wav(path.join(outDir, f + '_plus60dB.wav'), y, 1000);
+      }
+    }
+  }
+}
+fs.writeFileSync(path.join(outDir, 'silence-check.json'), JSON.stringify(results, null, 1));
+console.log(`\nwrote ${path.join(outDir, 'silence-check.json')}`);

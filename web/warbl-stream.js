@@ -82,9 +82,22 @@ const WarblStream = (() => {
   // 0 open .. 1 fully covered, for firmware hole index i.
   const coverage = (info, raw, i) => Math.max(0, Math.min(1, (raw - info.baseline[i]) / info.span[i]));
   const pressurePa = (info, p) => (p - info.ambient) * PA_PER_COUNT;
+  // Breath gate (2026-12-10, web/silence-check.js): a still WARBL's pressure jitters by a count or two around
+  // ambient (about 0.5 Pa). Passed straight on, each 2 ms frame's step reaches the reed instruments as a click
+  // (their breath map climbs steeply near zero and reed flow goes as the square root of pressure), a crackle about
+  // 35 dB under a played note with nobody blowing. Below GATE_PA: no breath. GATE_PA..2 GATE_PA: eased in
+  // (pa x smoothstep), continuous and smooth at both ends. From 2 GATE_PA up: unchanged, so every played note,
+  // its tuning and its register breaks stay as they were (the lowest notes need about 100 Pa).
+  const GATE_PA = 8;
+  function gatePa(pa) {
+    if (!(pa > GATE_PA)) return 0;
+    if (pa >= 2 * GATE_PA) return pa;
+    const u = (pa - GATE_PA) / GATE_PA;
+    return pa * u * u * (3 - 2 * u);
+  }
   const seqStep = (cur, prev) => (cur - prev + SEQ_MOD) % SEQ_MOD;
   const tsMs = (cur, prev) => ((cur - prev + TS_MOD) % TS_MOD) * 1000 / TS_HZ;
 
-  return { FRAME, BATCH, INFO, config, requestInfo, messageType, decodeFrame, decodeBatch, decodeInfo, coverage, pressurePa, seqStep, tsMs };
+  return { FRAME, BATCH, INFO, config, requestInfo, messageType, decodeFrame, decodeBatch, decodeInfo, coverage, pressurePa, GATE_PA, gatePa, seqStep, tsMs };
 })();
 if (typeof module !== 'undefined') module.exports = WarblStream;

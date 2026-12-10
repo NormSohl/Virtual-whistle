@@ -109,3 +109,25 @@ def test_commands_and_rejects():
                         [0xF0, 0, 3, 15, 3, 0x20, 0x00, 0xF7], [0xF0, 0, 3, 15, 3, 0x21, 0xF7]]
     assert r["seq"] == [1, 0]
     assert abs(r["ts"] - 1000) < 1e-9
+
+
+def test_breath_gate():
+    """A still WARBL's pressure jitter is no breath; above twice the gate pressure passes unchanged (2026-12-10)."""
+    js = ("const WS = require(process.argv[1]); const g = WS.GATE_PA; const xs = [];"
+          "for (let p = 0; p <= 4 * g; p += g / 50) xs.push([p, WS.gatePa(p)]);"
+          "console.log(JSON.stringify({ g, xs, neg: WS.gatePa(-3), nan: WS.gatePa(NaN) }));")
+    out = json.loads(subprocess.run(["node", "-e", js, str(ROOT / "web" / "warbl-stream.js")],
+                                    capture_output=True, text=True, check=True).stdout)
+    g, xs = out["g"], out["xs"]
+    assert out["neg"] == 0 and out["nan"] == 0
+    assert 4 <= g <= 10                                   # well over the jitter, far under the softest note (~100 Pa)
+    for p, y in xs:
+        if p <= g:
+            assert y == 0
+        elif p >= 2 * g:
+            assert y == p
+        else:
+            assert 0 <= y <= p
+    ys = [y for _, y in xs]
+    assert all(b >= a for a, b in zip(ys, ys[1:]))        # never goes down as pressure rises
+    assert max(b - a for a, b in zip(ys, ys[1:])) < 4 * (g / 50)   # no step: slope stays small through the knee
