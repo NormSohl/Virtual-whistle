@@ -1,0 +1,119 @@
+{
+  "format": "vw-instrument",
+  "schema_version": "0.1.0",
+  "id": "duduk-a",
+  "version": "2026.12.01",
+  "engine": {"model": "vw.reed/1", "min_engine": "1.0.0"},
+  "meta": {
+    "a4_hz": 440,
+    "name": "Duduk (A)",
+    "family": "duduk",
+    "tuning": "natural scale",
+    "description": "Duduk in A after Maugeais & Dalmont (2024); reed and holes fitted with the C++ model."
+  },
+  "air": {"temp_c": 30, "dispersion": 0.991, "wall_loss": 1},
+  "bore": {"origin": "reed tip", "profile_mm": [[0, 12], [407, 12]], "reed_section_mm": 53},
+  "holes": [
+    {"id": "top", "pos_mm": 45, "shift_mm": 0, "dia_mm": 9.538, "chimney_mm": 5, "side": "front"},
+    {"id": "Th", "pos_mm": 57.3, "shift_mm": -0.43, "dia_mm": 11.5, "chimney_mm": 5, "side": "back"},
+    {"id": "L1", "pos_mm": 79.2, "shift_mm": 0, "dia_mm": 9.718, "chimney_mm": 5, "side": "front"},
+    {"id": "L2", "pos_mm": 111.2, "shift_mm": 0, "dia_mm": 11.5, "chimney_mm": 5, "side": "front"},
+    {"id": "L3", "pos_mm": 143.2, "shift_mm": 0, "dia_mm": 8.784, "chimney_mm": 5, "side": "front"},
+    {"id": "R1", "pos_mm": 170.7, "shift_mm": -4.51, "dia_mm": 11.5, "chimney_mm": 5, "side": "front"},
+    {"id": "R2", "pos_mm": 201.2, "shift_mm": 0, "dia_mm": 10.947, "chimney_mm": 5, "side": "front"},
+    {"id": "R3", "pos_mm": 231.7, "shift_mm": 0, "dia_mm": 6.792, "chimney_mm": 5, "side": "front"},
+    {"id": "R4", "pos_mm": 260.1, "shift_mm": -1.77, "dia_mm": 11.5, "chimney_mm": 5, "side": "front"},
+    {"id": "back", "pos_mm": 297.6, "shift_mm": 0, "dia_mm": 9.905, "chimney_mm": 5, "side": "back"}
+  ],
+  "exciter": {
+    "type": "reed",
+    "opening_mm": 0.3,
+    "stiffness_pa_per_m": 15000000,
+    "resonance_hz": 480,
+    "q": 3.3,
+    "width_mm": 18,
+    "cavity_cm3": 7.22918169
+  },
+  "controls": {
+    "holes": [
+      {"hole": "top", "sensor": "T", "curve": [[0.75, 0], [1, 1]]},
+      {"hole": "Th", "sensor": "T", "curve": [[0, 0], [0.5, 1]]},
+      {"hole": "L1", "sensor": "L1", "curve": [[0, 0], [1, 1]]},
+      {"hole": "L2", "sensor": "L2", "curve": [[0, 0], [1, 1]]},
+      {"hole": "L3", "sensor": "L3", "curve": [[0, 0], [1, 1]]},
+      {"hole": "R1", "sensor": "R1", "curve": [[0, 0], [1, 1]]},
+      {"hole": "R2", "sensor": "R2", "curve": [[0, 0], [1, 1]]},
+      {"hole": "R3", "sensor": "R3", "curve": [[0, 0], [1, 1]]},
+      {"hole": "R4", "sensor": "R4", "curve": [[0, 0], [1, 1]]},
+      {"hole": "back", "sensor": "B", "curve": [[0, 0], [1, 1]]}
+    ],
+    "breath": {
+      "unit": "closing_pressure",
+      "gate_pa": 12,
+      "pad_max": 1.25,
+      "curve": [[0, 0], [0.05, 0.3], [1.25, 1]],
+      "bands": [[0.31, 1, "sounds"], [0.44, 0.6, "steadiest pitch"]]
+    },
+    "lip": {
+      "type": "reed_resonance",
+      "max_down_cents": 200,
+      "up_opening_scale": 0.5,
+      "depths_cents": [50, 100, 150, 200],
+      "freq_scale_by_natural_fingering": [
+        [0.5076, 0.4601, 0.4166, 0.3754],
+        [0.5748, 0.5193, 0.4695, 0.4229],
+        [0.6562, 0.5927, 0.5348, 0.4807],
+        [0.7007, 0.6328, 0.5703, 0.5122],
+        [0.7963, 0.7169, 0.6425, 0.5755],
+        [0.8797, 0.7847, 0.6983, 0.625],
+        [0.8863, 0.7856, 0.6997, 0.6277],
+        [0.8824, 0.7859, 0.7031, 0.6301],
+        [0.8893, 0.7914, 0.7128, 0.6707],
+        [0.8818, 0.8101, 0.7691, 0.7395],
+        [0.8974, 0.8433, 0.807, 0.7828]
+      ],
+      "freq_scale_by_pattern": {}
+    }
+  },
+  "fingerings": {
+    "notation": "warbl9",
+    "pinch_open": 0.5,
+    "chart": [
+      {"note": "E3", "pattern": "xxxxxxxxx"},
+      {"note": "F#3", "pattern": "xxxxxxxxo"},
+      {"note": "G#3", "pattern": "xxxxxxxoo"},
+      {"note": "A3", "pattern": "xxxxxxooo"},
+      {"note": "B3", "pattern": "xxxxxoooo"},
+      {"note": "C#4", "pattern": "xxxxooooo"},
+      {"note": "D4", "pattern": "xxxoooooo"},
+      {"note": "E4", "pattern": "xxooooooo"},
+      {"note": "F#4", "pattern": "xoooooooo"},
+      {"note": "G#4", "pattern": "hoooooooo"},
+      {"note": "A4", "pattern": "ooooooooo"}
+    ]
+  },
+  "drones": {
+    "kind": "dam",
+    "label": "Dam volume",
+    "default_level": 0.6,
+    "max_level": 1,
+    "notes": [
+      {"pattern": "xxxxxxxx-", "label": "Dam on E3"},
+      {"pattern": "xxxxxxoo-", "label": "Dam on A3 (tonic)"},
+      {"pattern": "xxxxxooo-", "label": "Dam on B3"},
+      {"pattern": "xxxxoooo-", "label": "Dam on C#4"},
+      {"pattern": "xxxooooo-", "label": "Dam on D4"},
+      {"pattern": "xxoooooo-", "label": "Dam on E4"}
+    ],
+    "default_pattern": "xxxxxxoo-",
+    "breath": 0.52,
+    "starts_at": 0.31,
+    "hold_s": 1
+  },
+  "output": {
+    "raw_peak": 136.2252,
+    "target_peak": 1100,
+    "pitch_tracker": {"fmin": 140, "fmax": 1000, "window": 0.008},
+    "midi_center_note": 60
+  }
+}

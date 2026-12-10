@@ -1,0 +1,163 @@
+// Writes every instrument on the play page (and the drones they use) in the draft vw-instrument format 0.1.
+//   node tools/instruments/export.js . data/instruments
+// Values are read from the page's own model files (engine.js) and play.template.html, not retyped.
+const fs = require('fs'), path = require('path'), vm = require('vm');
+const repo = process.argv[2], out = process.argv[3];
+const E = require('./engine.js')(repo);
+const tpl = fs.readFileSync(path.join(repo, 'web/play.template.html'), 'utf8');
+const grab = (name) => { const m = tpl.match(new RegExp('const ' + name + ' = ([\\s\\S]*?\\n[\\]}]);')); return vm.runInNewContext('(' + m[1] + ')'); };
+const REG = grab('REG'), NOTES = grab('NOTES');
+const SCHEMA = '0.1.0', ENGINE = '1.0.0';
+const SENS = ['T', 'L1', 'L2', 'L3', 'R1', 'R2', 'R3', 'R4', 'B'];
+const files = [];
+// Numbers to 9 significant digits (drops float noise such as 116.52499999999998); short arrays on one line.
+const tidy = (v) => (typeof v === 'number' ? +v.toPrecision(9) : Array.isArray(v) ? v.map(tidy) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, tidy(x)])) : v);
+function fmt(v, ind = '') {
+  const flat = (a) => Array.isArray(a) && a.every((x) => x === null || typeof x !== 'object' || (Array.isArray(x) && x.every((y) => typeof y !== 'object' || y === null)));
+  if (Array.isArray(v)) {
+    const line = (a) => (Array.isArray(a) ? '[' + a.map(line).join(', ') + ']' : JSON.stringify(a));
+    if (flat(v) && line(v).length < 110) return line(v);
+    return '[\n' + v.map((x) => ind + '  ' + fmt(x, ind + '  ')).join(',\n') + '\n' + ind + ']';
+  }
+  if (v && typeof v === 'object') {
+    const one = JSON.stringify(v);
+    if (one.length < 100 && !Object.values(v).some((x) => x && typeof x === 'object' && !flat(x))) return '{' + Object.entries(v).map(([k, x]) => JSON.stringify(k) + ': ' + fmt(x, ind)).join(', ') + '}';
+    return '{\n' + Object.entries(v).map(([k, x]) => ind + '  ' + JSON.stringify(k) + ': ' + fmt(x, ind + '  ')).join(',\n') + '\n' + ind + '}';
+  }
+  return JSON.stringify(v);
+}
+const write = (o) => { o = tidy(o); fs.writeFileSync(path.join(out, o.id + '.json'), fmt(o) + '\n'); files.push(o); };
+const head = (id, version, model, meta) => ({ format: 'vw-instrument', schema_version: SCHEMA, id, version,
+  engine: { model, min_engine: ENGINE }, meta: Object.assign({ a4_hz: 440 }, meta) });
+
+// ------------------------------------------------------------------ whistles (engine vw.flue/1)
+const S = E.VW_DEFAULT_SETTINGS;
+function whistle(id, name, g6, lowC, desc) {
+  const top = 263.4, edge = [144.65, 123.6, 100.65, 79.5, 60.15, 35.0], dia = [4.45, 5.8, 5.1, 4.75, 6.0, 6.0];
+  const holes = edge.map((e, i) => ({ id: String(i + 1), pos_mm: top - (e + dia[i] / 2), dia_mm: dia[i], chimney_mm: 0.4, side: 'front' }));
+  let length = top;
+  if (lowC) { holes.push({ id: 'R4', pos_mm: 259.6, dia_mm: 8.4, chimney_mm: 0.4, side: 'front' }); length = 298.2; }
+  const fingers = lowC ? 7 : 6;
+  const pat = (p) => '-' + p.padEnd(7, '-') + '-';
+  const chart = NOTES.filter(([, p]) => p.length === 6 || lowC).map(([n, p]) => {
+    const r = REG[p];
+    return { note: n, pattern: pat(p), breath_bands: r };   // [first register, second register], page breath
+  });
+  return Object.assign(head(id, '2026.11.30', 'vw.flue/1', { name, family: 'whistle', tuning: 'as measured', description: desc }), {
+    air: { temp_c: S.tempC, dispersion: S.dispersion, wall_loss: 1, wall_loss_mode: 'release_only' },
+    bore: { origin: 'window', profile_mm: [[0, 11.8], [length, 11.8]] },
+    holes,
+    exciter: { type: 'jet', window_length_mm: 5.0, window_width_mm: 7.7, window_wall_mm: 2.0, window_scale: 0.92,
+      max_pressure_pa: S.maxPressurePa, jet_ratio: S.jetRatio, jet_reflection: S.jetReflection, jet_gain: S.jetGain,
+      noise_gain: S.noiseGain, jet_offset: S.jetOffset, jet_strouhal: S.jetStrouhal, jet_lowpass_order: S.jetLpOrder,
+      jet_cutoff_hz: S.jetCutoffHz, jet_delay_rise: S.jetDelayRise, foot_loss: S.footLoss, radiation: S.radiation },
+    controls: {
+      holes: holes.map((h, i) => ({ hole: h.id, sensor: SENS[1 + i], curve: [[0, 0], [1, 1]] })),
+      breath: { unit: 'max_pressure', gate_pa: 8, curve: [[0, 0], [1.25, 1.25]], pad_max: 1.25 },
+    },
+    fingerings: { notation: 'warbl9', chart },
+    output: { raw_peak: 1100, target_peak: 1100, pitch_tracker: {}, midi_center_note: 86 },
+  });
+}
+write(whistle('generation-d', 'Generation D', null, false, "Norm's Generation D penny whistle, from the calibrated impedance model."));
+write(whistle('generation-d-low-c', 'Generation D + low C (R4)', null, true, 'Generation D lengthened with a low C hole for the R4 little finger (open by default).'));
+
+// ------------------------------------------------------------------ duduks (engine vw.reed/1)
+const R = E.VW_REED_DEFAULT;
+const toSensors = (p10) => { const t = { xx: 'x', xo: 'h', oo: 'o' }[p10.slice(0, 2)] || '?'; return t + p10.slice(2, 9) + p10[9]; };
+const chartToSensors = (c, bell) => c[0] + [...c.slice(1)].map((b) => (b === '1' ? 'x' : 'o')).join('') + bell;
+function duduk(id, name, p, extended, desc) {
+  const area = Math.PI * 6 * 6;   // mm2, 12 mm bore
+  const holeIds = ['top', 'Th', 'L1', 'L2', 'L3', 'R1', 'R2', 'R3', 'R4', 'back'];
+  const holes = p.holePos.map((x, i) => ({ id: holeIds[i], pos_mm: x, shift_mm: p.holeShift[i], dia_mm: p.holeDia[i], chimney_mm: 5, side: i === 1 || i === 9 ? 'back' : 'front' }));
+  const natural = [['E3', 0], ['F#3', 1], ['G#3', 2], ['A3', 3], ['B3', 4], ['C#4', 5], ['D4', 6], ['E4', 7], ['F#4', 8], ['G#4', 9], ['A4', 10]]
+    .map(([nm, n]) => ({ note: nm, pattern: toSensors(Array.from({ length: 10 }, (_, i) => (i >= 10 - n ? 'o' : 'x')).join('')) }));
+  const chart = extended ? p.chart.map(([nm, c]) => ({ note: nm, pattern: chartToSensors(c, '-') })) : natural;
+  const map = [
+    { hole: 'top', sensor: 'T', curve: [[0.75, 0], [1, 1]] },   // a full thumb lift also opens the top front hole
+    { hole: 'Th', sensor: 'T', curve: [[0, 0], [0.5, 1]] },     // half off already opens the back thumb hole
+    ...['L1', 'L2', 'L3', 'R1', 'R2', 'R3', 'R4'].map((s) => ({ hole: s, sensor: s, curve: [[0, 0], [1, 1]] })),
+    extended ? { hole: 'back', fixed: 0 } : { hole: 'back', sensor: 'B', curve: [[0, 0], [1, 1]] },
+  ];
+  return Object.assign(head(id, extended ? '2026.12.01' : '2026.12.01', 'vw.reed/1', { name, family: 'duduk', tuning: extended ? 'natural scale plus forks' : 'natural scale', description: desc }), {
+    air: { temp_c: 30, dispersion: 0.991, wall_loss: 1 },
+    bore: { origin: 'reed tip', profile_mm: [[0, 12], [p.reedLength + (p.length || 354), 12]], reed_section_mm: p.reedLength },
+    holes,
+    exciter: { type: 'reed', opening_mm: R.opening * 1000, stiffness_pa_per_m: R.stiffness, resonance_hz: R.freqHz, q: R.q, width_mm: R.width * 1000,
+      cavity_cm3: p.reedVolume * area / 1000 },
+    controls: {
+      holes: map,
+      breath: { unit: 'closing_pressure', gate_pa: 12, pad_max: 1.25, curve: [[0, 0], [0.05, 0.30], [1.25, 1.0]],
+        bands: [[0.31, 1.0, 'sounds'], [0.44, 0.60, 'steadiest pitch']] },
+      lip: { type: 'reed_resonance', max_down_cents: E.VW_DUDUK_LIP_CENTS, up_opening_scale: 0.5, depths_cents: p.lipDepths,
+        freq_scale_by_natural_fingering: p.lipFreqScale,
+        freq_scale_by_pattern: Object.fromEntries(Object.entries(p.lipFork || {}).map(([k, v]) => [toSensors(k), v])) },
+    },
+    fingerings: { notation: 'warbl9', pinch_open: 0.5, chart },
+    drones: { kind: 'dam', label: 'Dam volume', default_level: 0.6, max_level: 1,
+      notes: E.VW_DAM_NOTES.filter(([v]) => v !== 'off').map(([v, l]) => ({ pattern: chartToSensors(v, '-'), label: l })),
+      default_pattern: chartToSensors('x1111100', '-'), breath: E.VW_DAM_BREATH, starts_at: E.VW_DAM_START, hold_s: E.VW_DAM_HOLD_S },
+    output: { raw_peak: p.rawPeak, target_peak: 1100, pitch_tracker: { fmin: 140, fmax: 1000, window: 0.008 }, midi_center_note: 60 },
+  });
+}
+write(duduk('duduk-a', 'Duduk (A)', E.VW_DUDUK_A, false, 'Duduk in A after Maugeais & Dalmont (2024); reed and holes fitted with the C++ model.'));
+write(duduk('duduk-a-extended', 'Duduk (A), extended', E.VW_DUDUK_X, true, 'Seven front fingers and thumb, no lower back hole; accidentals by cross-fingering.'));
+
+// ------------------------------------------------------------------ drones and cornemuses (engine vw.chanter/1)
+const D = E.VW_DOUBLE_REED_DEFAULT;
+const reedOut = (r) => ({ type: 'staple_reed', opening_mm: r.opening * 1000, stiffness_pa_per_m: r.stiffness, resonance_hz: r.freqHz, q: r.q,
+  width_mm: r.width * 1000, staple_area_mm2: r.stapleArea * 1e6, recovery: r.recovery });
+function drone(id, d, name) {
+  const r = Object.assign({}, D, d.reed);
+  return Object.assign(head(id, '2026.12.04', 'vw.chanter/1', { name, family: 'drone', role: 'component', note: d.note }), {
+    air: { temp_c: d.tempC, dispersion: 0.991, wall_loss: 1 },
+    bore: { origin: 'reed tip', profile_mm: d.profX.map((x, i) => [x, d.profD[i]]), max_step_mm: d.maxStep },
+    holes: [],
+    exciter: Object.assign(reedOut(r), { cavity_cm3: d.reedVolume }),
+    output: { raw_peak: d.rawPeak, fundamental_peak: d.h1 },
+  });
+}
+write(drone('drone-grand-c2', E.VW_DRONE_C, 'Grand bourdon (C2)'));
+write(drone('drone-grand-g2', E.VW_DRONE_G, 'Grand bourdon (G2)'));
+write(drone('drone-petit-c3', E.VW_DRONE_CP, 'Petit bourdon (C3)'));
+write(drone('drone-petit-g3', E.VW_DRONE_GP, 'Petit bourdon (G3)'));
+
+function cornemuse(id, name, d, key, tuning, isG, trimDb, thumbHalf, bandsMap) {
+  const r = Object.assign({}, D, d.reed);
+  const holeIds = ['Th', 'L1', 'L2', 'L3', 'R1', 'R2', 'R3', 'R4'];
+  const holes = d.holePos.map((x, i) => ({ id: i < d.fingerHoles ? holeIds[i] : 'vent' + (i - d.fingerHoles + 1), pos_mm: x, dia_mm: d.holeDia[i], chimney_mm: d.holeWall[i], side: i === 0 ? 'back' : 'front' }));
+  const map = holes.map((h, i) => (i < d.fingerHoles ? { hole: h.id, sensor: SENS[i], curve: [[0, 0], [1, 1]] } : { hole: h.id, fixed: 1 }));
+  const I = E.VW_INSTRUMENTS[key];
+  const cr = I.breathMap;
+  return Object.assign(head(id, '2026.12.04', 'vw.chanter/1', { name, family: 'cornemuse', tuning, description: isG ? 'The 16 pouces (G) on a cone-shaped reed staple; A5, B5 and C6 overblown.' : 'The 23 pouces (C) on a cone-shaped reed staple; D5, E5 and F5 overblown.' }), {
+    air: { temp_c: d.tempC, dispersion: 0.991, wall_loss: 1 },
+    bore: { origin: 'reed tip', profile_mm: d.profX.map((x, i) => [x, d.profD[i]]), max_step_mm: d.maxStep },
+    holes,
+    exciter: Object.assign(reedOut(r), { cavity_cm3: d.reedVolume }),
+    controls: {
+      holes: map,
+      breath: { unit: 'closing_pressure', gate_pa: 12, pad_max: 1.25, curve: [[0, 0], [0.05, 0.42], [1.25, 0.95]], bands: cr.bands },
+    },
+    fingerings: { notation: 'warbl9', pinch_open: +(1 - thumbHalf).toFixed(6), chart: d.chart.map(([nm, c]) => ({ note: nm, pattern: chartToSensors(c, '-') })) },
+    drones: { kind: 'bourdons', trim_db: trimDb, balance_ref: E.VW_DRONE_REF, bag: { starts_at: E.VW_DRONE_BAG[0], hold_between: [E.VW_DRONE_BAG[1], E.VW_DRONE_BAG[2]], hold_s: E.VW_DRONE_HOLD_S, fade_s: E.VW_DRONE_FADE_S },
+      parts: [
+        { key: 'level', instrument: isG ? 'drone-grand-g2' : 'drone-grand-c2', label: 'Grand bourdon (' + (isG ? 'G2' : 'C2') + ')', default_level: 0.5, max_level: 1.5, rel_db: 0 },
+        { key: 'petitLevel', instrument: isG ? 'drone-petit-g3' : 'drone-petit-c3', label: 'Petit bourdon (' + (isG ? 'G3' : 'C3') + ')', default_level: 0.5, max_level: 1.5, rel_db: E.VW_PETIT_DB, match_fundamental: true },
+      ] },
+    output: { raw_peak: d.rawPeak, target_peak: 1100, pitch_tracker: I.tracker, midi_center_note: I.midiNote },
+  });
+}
+write(cornemuse('cornemuse-23-c', 'Grande cornemuse bourbonnaise, 23 pouces (C)', E.VW_CORNEMUSE_C_STAPLE, 'cornemuseCOctave', 'just (against the drones)', false, 3.0, 0.6));
+write(cornemuse('cornemuse-23-c-equal', 'Grande cornemuse bourbonnaise, 23 pouces (C), equal tempered', E.VW_CORNEMUSE_C_STAPLE_EQUAL, 'cornemuseCOctaveEqual', 'equal', false, -0.9, 0.6));
+write(cornemuse('cornemuse-16-g', 'Cornemuse bourbonnaise, 16 pouces (G)', E.VW_CORNEMUSE_G_STAPLE, 'cornemuseGStaple', 'just (against the drones)', true, 8.7, 0.8));
+write(cornemuse('cornemuse-16-g-equal', 'Cornemuse bourbonnaise, 16 pouces (G), equal tempered', E.VW_CORNEMUSE_G_STAPLE_EQUAL, 'cornemuseGStapleEqual', 'equal', true, 5.7, 0.8));
+
+// ------------------------------------------------------------------ index
+const crypto = require('crypto');
+const index = { format: 'vw-index', schema_version: SCHEMA, updated: '2026-12-10', instruments: files.map((o) => {
+  const buf = fs.readFileSync(path.join(out, o.id + '.json'));
+  return { id: o.id, version: o.version, name: o.meta.name, role: o.meta.role || 'playable', model: o.engine.model, min_engine: o.engine.min_engine,
+    url: o.id + '.json', bytes: buf.length, sha256: crypto.createHash('sha256').update(buf).digest('hex') };
+}) };
+fs.writeFileSync(path.join(out, 'index.json'), fmt(index) + '\n');
+console.log(files.length, 'instruments written; index.json');

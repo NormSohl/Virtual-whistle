@@ -1,0 +1,121 @@
+{
+  "format": "vw-instrument",
+  "schema_version": "0.1.0",
+  "id": "cornemuse-16-g",
+  "version": "2026.12.04",
+  "engine": {"model": "vw.chanter/1", "min_engine": "1.0.0"},
+  "meta": {
+    "a4_hz": 440,
+    "name": "Cornemuse bourbonnaise, 16 pouces (G)",
+    "family": "cornemuse",
+    "tuning": "just (against the drones)",
+    "description": "The 16 pouces (G) on a cone-shaped reed staple; A5, B5 and C6 overblown."
+  },
+  "air": {"temp_c": 20, "dispersion": 0.991, "wall_loss": 1},
+  "bore": {
+    "origin": "reed tip",
+    "profile_mm": [
+      [0, 1.830619],
+      [5.333, 1.85],
+      [20, 2.6],
+      [22.667, 2.6],
+      [34.666, 2.6],
+      [239.653, 7],
+      [409.903, 10],
+      [451.583, 18.667]
+    ],
+    "max_step_mm": 15
+  },
+  "holes": [
+    {"id": "Th", "pos_mm": 107.233, "dia_mm": 1.7, "chimney_mm": 7.125465, "side": "back"},
+    {"id": "L1", "pos_mm": 130.633, "dia_mm": 3.539, "chimney_mm": 6.897162, "side": "front"},
+    {"id": "L2", "pos_mm": 139.473, "dia_mm": 2.329, "chimney_mm": 6.810914, "side": "front"},
+    {"id": "L3", "pos_mm": 159.523, "dia_mm": 2.159, "chimney_mm": 6.615294, "side": "front"},
+    {"id": "R1", "pos_mm": 209.103, "dia_mm": 4.189, "chimney_mm": 6.131563, "side": "front"},
+    {"id": "R2", "pos_mm": 230.133, "dia_mm": 5, "chimney_mm": 5.926383, "side": "front"},
+    {"id": "R3", "pos_mm": 263.233, "dia_mm": 6, "chimney_mm": 5.625747, "side": "front"},
+    {"id": "R4", "pos_mm": 291.773, "dia_mm": 3.794, "chimney_mm": 5.374293, "side": "front"},
+    {"id": "vent1", "pos_mm": 340.973, "dia_mm": 4.529726, "chimney_mm": 4.940813, "side": "front"}
+  ],
+  "exciter": {
+    "type": "staple_reed",
+    "opening_mm": 0.2,
+    "stiffness_pa_per_m": 55000000,
+    "resonance_hz": 6750,
+    "q": 12,
+    "width_mm": 3.333,
+    "staple_area_mm2": 2.632,
+    "recovery": 0.8,
+    "cavity_cm3": 0.09
+  },
+  "controls": {
+    "holes": [
+      {"hole": "Th", "sensor": "T", "curve": [[0, 0], [1, 1]]},
+      {"hole": "L1", "sensor": "L1", "curve": [[0, 0], [1, 1]]},
+      {"hole": "L2", "sensor": "L2", "curve": [[0, 0], [1, 1]]},
+      {"hole": "L3", "sensor": "L3", "curve": [[0, 0], [1, 1]]},
+      {"hole": "R1", "sensor": "R1", "curve": [[0, 0], [1, 1]]},
+      {"hole": "R2", "sensor": "R2", "curve": [[0, 0], [1, 1]]},
+      {"hole": "R3", "sensor": "R3", "curve": [[0, 0], [1, 1]]},
+      {"hole": "R4", "sensor": "R4", "curve": [[0, 0], [1, 1]]},
+      {"hole": "vent1", "fixed": 1}
+    ],
+    "breath": {
+      "unit": "closing_pressure",
+      "gate_pa": 12,
+      "pad_max": 1.25,
+      "curve": [[0, 0], [0.05, 0.42], [1.25, 0.95]],
+      "bands": [[0.3, 0.95, "sounds"], [0.44, 0.5, "steadiest pitch"], [0.75, 0.95, "overblows: A5, B5, C6"]]
+    }
+  },
+  "fingerings": {
+    "notation": "warbl9",
+    "pinch_open": 0.2,
+    "chart": [
+      {"note": "F4", "pattern": "xxxxxxxx-"},
+      {"note": "G4", "pattern": "xxxxxxxo-"},
+      {"note": "A4", "pattern": "xxxxxxoo-"},
+      {"note": "B4", "pattern": "xxxxxooo-"},
+      {"note": "C5", "pattern": "xxxxoooo-"},
+      {"note": "D5", "pattern": "xxxooooo-"},
+      {"note": "E5", "pattern": "xxoooooo-"},
+      {"note": "F5", "pattern": "xoxxoooo-"},
+      {"note": "F#5", "pattern": "xooooooo-"},
+      {"note": "G5", "pattern": "ooxooooo-"},
+      {"note": "A5", "pattern": "hxxxxxoo-"},
+      {"note": "B5", "pattern": "hxxxxooo-"},
+      {"note": "C6", "pattern": "xxxxoooo-"}
+    ]
+  },
+  "drones": {
+    "kind": "bourdons",
+    "trim_db": 8.7,
+    "balance_ref": 0.0441,
+    "bag": {"starts_at": 0.3, "hold_between": [0.42, 0.56], "hold_s": 1, "fade_s": 0.1},
+    "parts": [
+      {
+        "key": "level",
+        "instrument": "drone-grand-g2",
+        "label": "Grand bourdon (G2)",
+        "default_level": 0.5,
+        "max_level": 1.5,
+        "rel_db": 0
+      },
+      {
+        "key": "petitLevel",
+        "instrument": "drone-petit-g3",
+        "label": "Petit bourdon (G3)",
+        "default_level": 0.5,
+        "max_level": 1.5,
+        "rel_db": -8,
+        "match_fundamental": true
+      }
+    ]
+  },
+  "output": {
+    "raw_peak": 6638.47998,
+    "target_peak": 1100,
+    "pitch_tracker": {"fmin": 300, "fmax": 1800, "window": 0.006},
+    "midi_center_note": 67
+  }
+}
