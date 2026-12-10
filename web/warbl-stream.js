@@ -82,9 +82,26 @@ const WarblStream = (() => {
   // 0 open .. 1 fully covered, for firmware hole index i.
   const coverage = (info, raw, i) => Math.max(0, Math.min(1, (raw - info.baseline[i]) / info.span[i]));
   const pressurePa = (info, p) => (p - info.ambient) * PA_PER_COUNT;
+  // Breath gate (2026-12-10, web/silence-check.js): a still WARBL's pressure jitters by a count or two around
+  // ambient (about 0.5 Pa). Passed straight on, each 2 ms frame's step reaches the reed instruments as a click
+  // (their breath map climbs steeply near zero and reed flow goes as the square root of pressure), a crackle about
+  // 35 dB under a played note with nobody blowing. Below the gate pressure g: no breath. g..2g: eased in
+  // (pa x smoothstep), continuous and smooth at both ends. From 2g up: unchanged, so every played note, its
+  // tuning and its register breaks stay as they were. No smoothing in time, so no added delay.
+  // g = GATE_PA (8) for the whistles, which sound from about 16 Pa; GATE_REED_PA (12) for the duduks and
+  // cornemuses, which sound from about 80 Pa: silent with a resting reading up to about 10 Pa off zero, where 8 Pa
+  // crackled from 7. (Hysteresis was tried and left out: opening steps from 0 to its opening pressure, a click on
+  // a slow swell, -21 dBFS against -35.)
+  const GATE_PA = 8, GATE_REED_PA = 12;
+  function gatePa(pa, g = GATE_PA) {
+    if (!(pa > g)) return 0;
+    if (pa >= 2 * g) return pa;
+    const u = (pa - g) / g;
+    return pa * u * u * (3 - 2 * u);
+  }
   const seqStep = (cur, prev) => (cur - prev + SEQ_MOD) % SEQ_MOD;
   const tsMs = (cur, prev) => ((cur - prev + TS_MOD) % TS_MOD) * 1000 / TS_HZ;
 
-  return { FRAME, BATCH, INFO, config, requestInfo, messageType, decodeFrame, decodeBatch, decodeInfo, coverage, pressurePa, seqStep, tsMs };
+  return { FRAME, BATCH, INFO, config, requestInfo, messageType, decodeFrame, decodeBatch, decodeInfo, coverage, pressurePa, GATE_PA, GATE_REED_PA, gatePa, seqStep, tsMs };
 })();
 if (typeof module !== 'undefined') module.exports = WarblStream;

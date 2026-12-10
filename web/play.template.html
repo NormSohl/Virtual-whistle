@@ -380,6 +380,7 @@ let ctx = null, node = null, sp = null;
 // Duduk only: thumb and bell sensors are played (1 = covered), and the lip (-1..1) bends the reed.
 let thumb = 1, bellCov = 1, lip = 0, lipSlider = 0, lipTilt = 0;
 const isReed = () => !!VW_INSTRUMENTS[inst].reed;
+const breathGatePa = () => (isReed() ? WS.GATE_REED_PA : WS.GATE_PA);   // reeds sound from ~80 Pa, whistles from ~16
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 // Duduk holes 1-10 (bore order: 1 top front, 2 back thumb, 3-9 front, 10 lower back) from the WARBL sensors
 // (decided 2026-12-01): L1-R4 = holes 3-9; thumb = hole 2, and a full lift also opens hole 1; bell = hole 10.
@@ -1139,7 +1140,7 @@ function onStreamMessage(d, type) {
   WHISTLE_BITS.forEach((bit, i) => { holes[i] = WS.coverage(streamInfo, fresh.holes[bit], bit); });
   thumb = WS.coverage(streamInfo, fresh.holes[8], 8);    // firmware hole 8 = thumb
   if (bell !== null) bellCov = bell;
-  const pa = Math.max(0, WS.pressurePa(streamInfo, fresh.pressure)) * breathGain;
+  const pa = WS.gatePa(Math.max(0, WS.pressurePa(streamInfo, fresh.pressure)), breathGatePa()) * breathGain;   // gate: a still WARBL's jitter is no breath
   breath = Math.min(MAX_BREATH, pa / 1500);
   send();                                              // to the audio engine every frame
   scheduleUi();                                        // screen at display rate
@@ -1167,7 +1168,7 @@ function onMidi(ev) {
   else if (d1 === 118) {
     const sensor = (d2 << 7) | lsbPressure;              // 10-bit, ~13.65 counts per mbar
     if (ambient === null) ambient = sensor;
-    const pa = Math.max(0, (sensor - ambient) * 100 / 13.65) * breathGain;
+    const pa = WS.gatePa(Math.max(0, (sensor - ambient) * 100 / 13.65), breathGatePa()) * breathGain;
     setBreath(pa / 1500);
   }
 }

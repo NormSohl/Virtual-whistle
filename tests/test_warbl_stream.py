@@ -109,3 +109,32 @@ def test_commands_and_rejects():
                         [0xF0, 0, 3, 15, 3, 0x20, 0x00, 0xF7], [0xF0, 0, 3, 15, 3, 0x21, 0xF7]]
     assert r["seq"] == [1, 0]
     assert abs(r["ts"] - 1000) < 1e-9
+
+
+def test_breath_gate():
+    """A still WARBL's pressure jitter is no breath; above twice the gate pressure passes unchanged (2026-12-10).
+    Whistles use GATE_PA, the reed instruments the higher GATE_REED_PA."""
+    js = ("const WS = require(process.argv[1]); const out = { g: WS.GATE_PA, gr: WS.GATE_REED_PA, runs: [] };"
+          "for (const g of [WS.GATE_PA, WS.GATE_REED_PA]) { const xs = [];"
+          "  for (let p = 0; p <= 4 * g; p += g / 50) xs.push([p, WS.gatePa(p, g)]);"
+          "  out.runs.push({ g, xs, neg: WS.gatePa(-3, g), nan: WS.gatePa(NaN, g) }); }"
+          "out.dflt = WS.gatePa(1.5 * WS.GATE_PA) === WS.gatePa(1.5 * WS.GATE_PA, WS.GATE_PA);"
+          "console.log(JSON.stringify(out));")
+    out = json.loads(subprocess.run(["node", "-e", js, str(ROOT / "web" / "warbl-stream.js")],
+                                    capture_output=True, text=True, check=True).stdout)
+    assert out["dflt"]
+    assert 4 <= out["g"] <= 10                            # well over the jitter, under the softest whistle note (~16 Pa)
+    assert out["g"] < out["gr"] <= 20                     # reeds: more room for a drifting rest, far under ~80 Pa
+    for r in out["runs"]:
+        g, xs = r["g"], r["xs"]
+        assert r["neg"] == 0 and r["nan"] == 0
+        for p, y in xs:
+            if p <= g:
+                assert y == 0
+            elif p >= 2 * g:
+                assert y == p
+            else:
+                assert 0 <= y <= p
+        ys = [y for _, y in xs]
+        assert all(b >= a for a, b in zip(ys, ys[1:]))    # never goes down as pressure rises
+        assert max(b - a for a, b in zip(ys, ys[1:])) < 4 * (g / 50)   # no step: slope stays small through the knee
