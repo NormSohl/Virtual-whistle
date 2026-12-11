@@ -209,7 +209,9 @@ function vwDudukPageBreath(reedBreath) {   // inverse, for the pad's bands
 class VwDuduk {
   constructor(sampleRate, p = VW_DUDUK_A) {
     this.p = p;
-    this.m = new VwReedInstrument(vwDudukGeometry(p), VW_REED_DEFAULT, { sampleRate });
+    // p.reed / p.breathFn: set when the instrument comes from a file (web/instrument-loader.js); same values as the defaults.
+    this.m = new VwReedInstrument(vwDudukGeometry(p), p.reed || VW_REED_DEFAULT, { sampleRate });
+    this.breathFn = p.breathFn || vwDudukBreath;
     this.nh = this.m.nh;
     this.lip = 0; this.modelBreath = 0; this.openScale = 1; this.freqScale = 1;
     // Fork lip rows as [open flags per hole, row], matched without allocating (setLip runs every block)
@@ -228,7 +230,7 @@ class VwDuduk {
   }
   setOpenness(i, o, force) { this.m.setOpenness(i, o, force); }
   setBreath(b) {
-    this.modelBreath = vwDudukBreath(b); this.m.setBreath(this.modelBreath);
+    this.modelBreath = this.breathFn(b); this.m.setBreath(this.modelBreath);
     if (this.dam) {   // the dam player: steady breath at the steadiest pitch, ramped in/out over ~70 ms of blocks
       // Norm 2026-12-04, as the cornemuse drones: no dam until the melody sounds, and it plays on until the
       // melody has been quiet for VW_DAM_HOLD_S (counted in process()), then dies away.

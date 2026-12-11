@@ -1,0 +1,139 @@
+{
+  "format": "vw-index",
+  "schema_version": "0.2.0",
+  "updated": "2026-12-10",
+  "instruments": [
+    {
+      "id": "generation-d",
+      "version": "2026.11.30",
+      "name": "Generation D",
+      "role": "playable",
+      "model": "vw.flue/1",
+      "min_engine": "1.0.0",
+      "url": "generation-d.json",
+      "bytes": 2970,
+      "sha256": "0ff78e87380a9d609e52d672dcc90cfa8636828b38ce4524ee4b37aa239ad2d6"
+    },
+    {
+      "id": "generation-d-low-c",
+      "version": "2026.11.30",
+      "name": "Generation D + low C (R4)",
+      "role": "playable",
+      "model": "vw.flue/1",
+      "min_engine": "1.0.0",
+      "url": "generation-d-low-c.json",
+      "bytes": 3245,
+      "sha256": "24dee27d95e87a1c372c03f2354ba04377508cc731dfe2ffc84b60ab8f539b32"
+    },
+    {
+      "id": "duduk-a",
+      "version": "2026.12.01",
+      "name": "Duduk (A)",
+      "role": "playable",
+      "model": "vw.reed/1",
+      "min_engine": "1.0.0",
+      "url": "duduk-a.json",
+      "bytes": 4708,
+      "sha256": "d474b6add57183747cfcb62d824855c3a1e59d729ff3c0565e6af771b686bcd3"
+    },
+    {
+      "id": "duduk-a-extended",
+      "version": "2026.12.01",
+      "name": "Duduk (A), extended",
+      "role": "playable",
+      "model": "vw.reed/1",
+      "min_engine": "1.0.0",
+      "url": "duduk-a-extended.json",
+      "bytes": 5209,
+      "sha256": "a7f067c526b837de1ec2102a6308314b0fc38904255dcf65fe52e34def088031"
+    },
+    {
+      "id": "drone-grand-c2",
+      "version": "2026.12.04",
+      "name": "Grand bourdon (C2)",
+      "role": "component",
+      "model": "vw.chanter/1",
+      "min_engine": "1.0.0",
+      "url": "drone-grand-c2.json",
+      "bytes": 845,
+      "sha256": "0b5d36b8d985917c5ec1dcaffddf81542da0736015993cde4ec5c525c6cffae9"
+    },
+    {
+      "id": "drone-grand-g2",
+      "version": "2026.12.04",
+      "name": "Grand bourdon (G2)",
+      "role": "component",
+      "model": "vw.chanter/1",
+      "min_engine": "1.0.0",
+      "url": "drone-grand-g2.json",
+      "bytes": 909,
+      "sha256": "c68a0ea68388364de4373e350b1d2f9e196ff378baca7b216f267ed4f95ad125"
+    },
+    {
+      "id": "drone-petit-c3",
+      "version": "2026.12.04",
+      "name": "Petit bourdon (C3)",
+      "role": "component",
+      "model": "vw.chanter/1",
+      "min_engine": "1.0.0",
+      "url": "drone-petit-c3.json",
+      "bytes": 920,
+      "sha256": "94cf048a8a3b1aa1897188499f059b4e5abd21564af40cc9cb9e145311824963"
+    },
+    {
+      "id": "drone-petit-g3",
+      "version": "2026.12.04",
+      "name": "Petit bourdon (G3)",
+      "role": "component",
+      "model": "vw.chanter/1",
+      "min_engine": "1.0.0",
+      "url": "drone-petit-g3.json",
+      "bytes": 906,
+      "sha256": "29cc254fe28510c71e0d6034b1c23235aa3d4d0e8504660b28bc80fa766ea1e1"
+    },
+    {
+      "id": "cornemuse-23-c",
+      "version": "2026.12.04",
+      "name": "Grande cornemuse bourbonnaise, 23 pouces (C)",
+      "role": "playable",
+      "model": "vw.chanter/1",
+      "min_engine": "1.0.0",
+      "url": "cornemuse-23-c.json",
+      "bytes": 4274,
+      "sha256": "d136d73bab93a2214f196352499d62029555414762e9b54f08688fa72778b07f"
+    },
+    {
+      "id": "cornemuse-23-c-equal",
+      "version": "2026.12.04",
+      "name": "Grande cornemuse bourbonnaise, 23 pouces (C), equal tempered",
+      "role": "playable",
+      "model": "vw.chanter/1",
+      "min_engine": "1.0.0",
+      "url": "cornemuse-23-c-equal.json",
+      "bytes": 4279,
+      "sha256": "f46120d248e96b430e50d8d8c1920c2874823f31ac55916aed18b67fa573c6ab"
+    },
+    {
+      "id": "cornemuse-16-g",
+      "version": "2026.12.04",
+      "name": "Cornemuse bourbonnaise, 16 pouces (G)",
+      "role": "playable",
+      "model": "vw.chanter/1",
+      "min_engine": "1.0.0",
+      "url": "cornemuse-16-g.json",
+      "bytes": 4295,
+      "sha256": "5d6ba7733aad592d1eb068faf058c0886c5b3c0b82e0027a1aaac3164c787fbb"
+    },
+    {
+      "id": "cornemuse-16-g-equal",
+      "version": "2026.12.04",
+      "name": "Cornemuse bourbonnaise, 16 pouces (G), equal tempered",
+      "role": "playable",
+      "model": "vw.chanter/1",
+      "min_engine": "1.0.0",
+      "url": "cornemuse-16-g-equal.json",
+      "bytes": 4299,
+      "sha256": "e961b5b8f6cba5243ec4a2a348d38e89d8d0863224b0962a2c09198d1bbc3a80"
+    }
+  ]
+}
