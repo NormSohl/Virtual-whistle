@@ -16,8 +16,9 @@ turns them into the page's instruments. They are the page's built-in set, so it 
 
 ## Files
 
-- `index.json` (`format: vw-index`): every file with id, version, name, role (`playable` or `component`), model, min_engine, url, bytes, sha256.
-  Its order is the page's menu order.
+- `index.json` (`format: vw-index`): every file with id, version, name, folder (as the file's), role (`playable` or `component`), model, min_engine, url, bytes, sha256.
+  Its order is the page's menu order; a folder opens in the menu where its first instrument comes. The folder is in the
+  index too, so a catalogue of instruments to download can be shown in its folders before any file is fetched.
 - `<id>.json` (`format: vw-instrument`): one instrument. Drones are their own `component` files, used by id.
 
 ## Fields
@@ -25,10 +26,15 @@ turns them into the page's instruments. They are the page's built-in set, so it 
 Numbers are full precision, in the units the engine takes (the field name says which: `_mm`, `_m`, `_m2`, `_hz`, `_pa`, `_kpa`, `_cm3`),
 so loading copies them and the sound stays bit-identical.
 
-- `schema_version`: this format's version. The loader reads one major.minor (0.2 while it is a draft); others are skipped.
+- `schema_version`: this format's version. The loader reads one major.minor (0.2 while it is a draft, any 0.2.x); others are skipped.
+  0.2.1 added the optional `meta.folder`; a 0.2.0 file still loads, and an older page reading a 0.2.1 file ignores the folder.
 - `id`, `version`: the file's name and its own date version.
 - `engine.model`: `vw.flue/1` (whistle, web/whistle-model.js), `vw.reed/1` (duduk, web/reed-model.js), `vw.chanter/1` (cornemuse chanter and drones, web/chanter-model.js). A model whose sound changes gets a new number. `engine.min_engine`: oldest engine build that plays the file.
 - `meta`: name, family, tuning, A4 pitch, description; `role: component` for a part such as a drone.
+  `folder` (optional, 0.2.1): where the instrument sits in the picker, as a list of folder names from the top, so variations
+  of one instrument sit together: `["Duduks"]`, or `["Cornemuses bourbonnaises", "23 pouces (C)"]` for a folder inside a
+  folder (at most 4 deep, names up to 60 characters). No folder, or one the loader can't use, puts the instrument at the
+  top level of the menu; it is still played. Components have none.
 - `air`: temperature, dispersion, wall loss and its mode.
 - `bore`: `profile_mm` as [position, diameter] points from `origin`; `max_step_mm` (chanter); `reed_section_mm` (duduk, above its body; the duduk's holes are measured from the body top).
 - `holes`: id, position, diameter, chimney, optional fitted `shift_mm`, side.

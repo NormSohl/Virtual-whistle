@@ -1,12 +1,13 @@
 {
   "format": "vw-instrument",
-  "schema_version": "0.2.0",
+  "schema_version": "0.2.1",
   "id": "duduk-a",
   "version": "2026.12.01",
   "engine": {"model": "vw.reed/1", "min_engine": "1.0.0"},
   "meta": {
     "a4_hz": 440,
     "name": "Duduk (A)",
+    "folder": ["Duduks"],
     "family": "duduk",
     "tuning": "natural scale",
     "description": "Duduk in A after Maugeais & Dalmont (2024); reed and holes fitted with the C++ model."

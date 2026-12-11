@@ -1,51 +1,55 @@
 {
   "format": "vw-index",
-  "schema_version": "0.2.0",
-  "updated": "2026-12-10",
+  "schema_version": "0.2.1",
+  "updated": "2026-12-11",
   "instruments": [
     {
       "id": "generation-d",
       "version": "2026.11.30",
       "name": "Generation D",
+      "folder": ["Whistles"],
       "role": "playable",
       "model": "vw.flue/1",
       "min_engine": "1.0.0",
       "url": "generation-d.json",
-      "bytes": 2970,
-      "sha256": "0ff78e87380a9d609e52d672dcc90cfa8636828b38ce4524ee4b37aa239ad2d6"
+      "bytes": 2998,
+      "sha256": "31a446fa422a905fcd0be18d7fd897b019bcc286452ad85eedf6cab17080bd8f"
     },
     {
       "id": "generation-d-low-c",
       "version": "2026.11.30",
       "name": "Generation D + low C (R4)",
+      "folder": ["Whistles"],
       "role": "playable",
       "model": "vw.flue/1",
       "min_engine": "1.0.0",
       "url": "generation-d-low-c.json",
-      "bytes": 3245,
-      "sha256": "24dee27d95e87a1c372c03f2354ba04377508cc731dfe2ffc84b60ab8f539b32"
+      "bytes": 3273,
+      "sha256": "3dc922504c3f29a1813f724ab0965fd199b974491c300f4cd5b3fa379806928d"
     },
     {
       "id": "duduk-a",
       "version": "2026.12.01",
       "name": "Duduk (A)",
+      "folder": ["Duduks"],
       "role": "playable",
       "model": "vw.reed/1",
       "min_engine": "1.0.0",
       "url": "duduk-a.json",
-      "bytes": 4708,
-      "sha256": "d474b6add57183747cfcb62d824855c3a1e59d729ff3c0565e6af771b686bcd3"
+      "bytes": 4734,
+      "sha256": "64e55e5e7783eb8fc29bf5219ad415ba30c4980715efcffffc49d323ec0fba9a"
     },
     {
       "id": "duduk-a-extended",
       "version": "2026.12.01",
       "name": "Duduk (A), extended",
+      "folder": ["Duduks"],
       "role": "playable",
       "model": "vw.reed/1",
       "min_engine": "1.0.0",
       "url": "duduk-a-extended.json",
-      "bytes": 5209,
-      "sha256": "a7f067c526b837de1ec2102a6308314b0fc38904255dcf65fe52e34def088031"
+      "bytes": 5235,
+      "sha256": "e55246408d90aa96fe283259b5361101f51190f4eca8df3830c61189a2662668"
     },
     {
       "id": "drone-grand-c2",
@@ -56,7 +60,7 @@
       "min_engine": "1.0.0",
       "url": "drone-grand-c2.json",
       "bytes": 845,
-      "sha256": "0b5d36b8d985917c5ec1dcaffddf81542da0736015993cde4ec5c525c6cffae9"
+      "sha256": "7834ef5b2cc350d3950be74b055960ecf2d9e0fbb92e981ed8166d41f48a8c89"
     },
     {
       "id": "drone-grand-g2",
@@ -67,7 +71,7 @@
       "min_engine": "1.0.0",
       "url": "drone-grand-g2.json",
       "bytes": 909,
-      "sha256": "c68a0ea68388364de4373e350b1d2f9e196ff378baca7b216f267ed4f95ad125"
+      "sha256": "4e4009263e84b6861db880a88641e30faa5c19fc49a95bd4f0dc9a562af37745"
     },
     {
       "id": "drone-petit-c3",
@@ -78,7 +82,7 @@
       "min_engine": "1.0.0",
       "url": "drone-petit-c3.json",
       "bytes": 920,
-      "sha256": "94cf048a8a3b1aa1897188499f059b4e5abd21564af40cc9cb9e145311824963"
+      "sha256": "177b4e57cb5c377c240447e261622041a05e49ed2848b762998f2d497c609abc"
     },
     {
       "id": "drone-petit-g3",
@@ -89,51 +93,55 @@
       "min_engine": "1.0.0",
       "url": "drone-petit-g3.json",
       "bytes": 906,
-      "sha256": "29cc254fe28510c71e0d6034b1c23235aa3d4d0e8504660b28bc80fa766ea1e1"
+      "sha256": "6402a9ff0850e9691294d6651178ef27087977868ae4ba273cfae2e014e7b9ad"
     },
     {
       "id": "cornemuse-23-c",
       "version": "2026.12.04",
       "name": "Grande cornemuse bourbonnaise, 23 pouces (C)",
+      "folder": ["Cornemuses bourbonnaises", "23 pouces (C)"],
       "role": "playable",
       "model": "vw.chanter/1",
       "min_engine": "1.0.0",
       "url": "cornemuse-23-c.json",
-      "bytes": 4274,
-      "sha256": "d136d73bab93a2214f196352499d62029555414762e9b54f08688fa72778b07f"
+      "bytes": 4335,
+      "sha256": "e1aa8f2e9f9d26e87c83369a42fc1e448b2ec8080bd2f273edb5fecd2059fd3d"
     },
     {
       "id": "cornemuse-23-c-equal",
       "version": "2026.12.04",
       "name": "Grande cornemuse bourbonnaise, 23 pouces (C), equal tempered",
+      "folder": ["Cornemuses bourbonnaises", "23 pouces (C)"],
       "role": "playable",
       "model": "vw.chanter/1",
       "min_engine": "1.0.0",
       "url": "cornemuse-23-c-equal.json",
-      "bytes": 4279,
-      "sha256": "f46120d248e96b430e50d8d8c1920c2874823f31ac55916aed18b67fa573c6ab"
+      "bytes": 4340,
+      "sha256": "1ac27919bda52418d00b602e50cd9457dcc8b522478c9d258c7456c969ee976f"
     },
     {
       "id": "cornemuse-16-g",
       "version": "2026.12.04",
       "name": "Cornemuse bourbonnaise, 16 pouces (G)",
+      "folder": ["Cornemuses bourbonnaises", "16 pouces (G)"],
       "role": "playable",
       "model": "vw.chanter/1",
       "min_engine": "1.0.0",
       "url": "cornemuse-16-g.json",
-      "bytes": 4295,
-      "sha256": "5d6ba7733aad592d1eb068faf058c0886c5b3c0b82e0027a1aaac3164c787fbb"
+      "bytes": 4356,
+      "sha256": "9b628153310e5adb5e072f37006f0be0b09df78110f1837aa75669c10c342c19"
     },
     {
       "id": "cornemuse-16-g-equal",
       "version": "2026.12.04",
       "name": "Cornemuse bourbonnaise, 16 pouces (G), equal tempered",
+      "folder": ["Cornemuses bourbonnaises", "16 pouces (G)"],
       "role": "playable",
       "model": "vw.chanter/1",
       "min_engine": "1.0.0",
       "url": "cornemuse-16-g-equal.json",
-      "bytes": 4299,
-      "sha256": "e961b5b8f6cba5243ec4a2a348d38e89d8d0863224b0962a2c09198d1bbc3a80"
+      "bytes": 4360,
+      "sha256": "6545e5f3c83a05e25fbdb3621cb05a3492bf436d78b5546227e4d811e258fa6c"
     }
   ]
 }

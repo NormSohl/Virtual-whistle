@@ -1,12 +1,13 @@
 {
   "format": "vw-instrument",
-  "schema_version": "0.2.0",
+  "schema_version": "0.2.1",
   "id": "cornemuse-16-g",
   "version": "2026.12.04",
   "engine": {"model": "vw.chanter/1", "min_engine": "1.0.0"},
   "meta": {
     "a4_hz": 440,
     "name": "Cornemuse bourbonnaise, 16 pouces (G)",
+    "folder": ["Cornemuses bourbonnaises", "16 pouces (G)"],
     "family": "cornemuse",
     "tuning": "just (against the drones)",
     "description": "The 16 pouces (G) on a cone-shaped reed staple; A5, B5 and C6 overblown."

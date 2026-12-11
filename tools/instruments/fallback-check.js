@@ -46,5 +46,17 @@ rejected('not instrument files', [null, 'junk', {}, { format: 'vw-instrument' }]
   const { target, r } = install([f]);
   say(Object.keys(target).join() === KEYS.concat('duduk-a-test').join() && r.used['duduk-a-test'] === 'extra', 'a good new instrument goes at the end of the menu');
 }
+// Folders (schema 0.2.1) are only for the menu: a file without one, from before them, or with one the page can't use,
+// is still played, at the top level of the menu.
+{
+  const f = copy('duduk-a'); f.id = 'duduk-a-old'; f.schema_version = '0.2.0'; delete f.meta.folder;
+  const g = copy('duduk-a'); g.id = 'duduk-a-odd-folder'; g.meta.folder = ['Duduks', '', 42];
+  const h = copy('duduk-a'); h.id = 'duduk-a-new-folder'; h.meta.folder = ['Duduks', 'Test'];
+  const { target, r } = install([f, g, h]);
+  const ok = !r.problems.length && r.used['duduk-a-old'] === 'extra' && r.used['duduk-a-odd-folder'] === 'extra'
+    && target['duduk-a-old'].folder.length === 0 && target['duduk-a-odd-folder'].folder.length === 0
+    && target['duduk-a-new-folder'].folder.join('/') === 'Duduks/Test' && target.duduk.folder.join('/') === 'Duduks';
+  say(ok, 'a 0.2.0 file with no folder, and one with an unusable folder, still play (top level); a nested folder is kept');
+}
 console.log(fails ? fails + ' failed' : 'all passed');
 process.exit(fails ? 1 : 0);

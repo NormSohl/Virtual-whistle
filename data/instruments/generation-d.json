@@ -1,12 +1,13 @@
 {
   "format": "vw-instrument",
-  "schema_version": "0.2.0",
+  "schema_version": "0.2.1",
   "id": "generation-d",
   "version": "2026.11.30",
   "engine": {"model": "vw.flue/1", "min_engine": "1.0.0"},
   "meta": {
     "a4_hz": 440,
     "name": "Generation D",
+    "folder": ["Whistles"],
     "family": "whistle",
     "tuning": "as measured",
     "description": "Norm's Generation D penny whistle, from the calibrated impedance model."
