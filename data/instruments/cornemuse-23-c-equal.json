@@ -1,12 +1,13 @@
 {
   "format": "vw-instrument",
-  "schema_version": "0.2.0",
+  "schema_version": "0.2.1",
   "id": "cornemuse-23-c-equal",
   "version": "2026.12.04",
   "engine": {"model": "vw.chanter/1", "min_engine": "1.0.0"},
   "meta": {
     "a4_hz": 440,
     "name": "Grande cornemuse bourbonnaise, 23 pouces (C), equal tempered",
+    "folder": ["Cornemuses bourbonnaises", "23 pouces (C)"],
     "family": "cornemuse",
     "tuning": "equal",
     "description": "The 23 pouces (C) on a cone-shaped reed staple; D5, E5 and F5 overblown."

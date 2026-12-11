@@ -1,4 +1,4 @@
-// Writes every instrument on the play page (and the drones they use) in the draft vw-instrument format 0.1.
+// Writes every instrument on the play page (and the drones they use) in the draft vw-instrument format 0.2.
 //   node tools/instruments/export.js . data/instruments
 // Values are read from the page's own model files (engine.js) and play.template.html, not retyped.
 const fs = require('fs'), path = require('path'), vm = require('vm');
@@ -7,7 +7,7 @@ const E = require('./engine.js')(repo);
 const tpl = fs.readFileSync(path.join(repo, 'web/play.template.html'), 'utf8');
 const grab = (name) => { const m = tpl.match(new RegExp('const ' + name + ' = ([\\s\\S]*?\\n[\\]}]);')); return vm.runInNewContext('(' + m[1] + ')'); };
 const REG = grab('REG'), NOTES = grab('NOTES');
-const SCHEMA = '0.2.0', ENGINE = '1.0.0';
+const SCHEMA = '0.2.1', ENGINE = '1.0.0';   // 0.2.1: optional meta.folder
 const SENS = ['T', 'L1', 'L2', 'L3', 'R1', 'R2', 'R3', 'R4', 'B'];
 const files = [];
 // Numbers are written at full precision (JSON keeps every double exactly), in the units each engine takes, so the page
@@ -27,7 +27,18 @@ function fmt(v, ind = '') {
   }
   return JSON.stringify(v);
 }
-const write = (o) => { fs.writeFileSync(path.join(out, o.id + '.json'), fmt(o) + '\n'); files.push(o); };
+// The picker's folders: each playable instrument's folder path from the top (meta.folder). Variations of one
+// instrument share a folder; a nested folder is a longer path. Components (drones) have none.
+const FOLDERS = {
+  'generation-d': ['Whistles'], 'generation-d-low-c': ['Whistles'],
+  'duduk-a': ['Duduks'], 'duduk-a-extended': ['Duduks'],
+  'cornemuse-23-c': ['Cornemuses bourbonnaises', '23 pouces (C)'], 'cornemuse-23-c-equal': ['Cornemuses bourbonnaises', '23 pouces (C)'],
+  'cornemuse-16-g': ['Cornemuses bourbonnaises', '16 pouces (G)'], 'cornemuse-16-g-equal': ['Cornemuses bourbonnaises', '16 pouces (G)'],
+};
+const write = (o) => {
+  if (FOLDERS[o.id]) o.meta = Object.fromEntries(Object.entries(o.meta).flatMap(([k, v]) => (k === 'name' ? [[k, v], ['folder', FOLDERS[o.id]]] : [[k, v]])));
+  fs.writeFileSync(path.join(out, o.id + '.json'), fmt(o) + '\n'); files.push(o);
+};
 const head = (id, version, model, meta) => ({ format: 'vw-instrument', schema_version: SCHEMA, id, version,
   engine: { model, min_engine: ENGINE }, meta: Object.assign({ a4_hz: 440 }, meta) });
 
@@ -157,9 +168,9 @@ write(cornemuse('cornemuse-16-g-equal', 'Cornemuse bourbonnaise, 16 pouces (G), 
 
 // ------------------------------------------------------------------ index
 const crypto = require('crypto');
-const index = { format: 'vw-index', schema_version: SCHEMA, updated: '2026-12-10', instruments: files.map((o) => {
+const index = { format: 'vw-index', schema_version: SCHEMA, updated: '2026-12-11', instruments: files.map((o) => {
   const buf = fs.readFileSync(path.join(out, o.id + '.json'));
-  return { id: o.id, version: o.version, name: o.meta.name, role: o.meta.role || 'playable', model: o.engine.model, min_engine: o.engine.min_engine,
+  return { id: o.id, version: o.version, name: o.meta.name, ...(o.meta.folder ? { folder: o.meta.folder } : {}), role: o.meta.role || 'playable', model: o.engine.model, min_engine: o.engine.min_engine,
     url: o.id + '.json', bytes: buf.length, sha256: crypto.createHash('sha256').update(buf).digest('hex') };
 }) };
 fs.writeFileSync(path.join(out, 'index.json'), fmt(index) + '\n');

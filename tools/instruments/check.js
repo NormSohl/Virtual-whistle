@@ -71,6 +71,16 @@ for (const [id, key] of Object.entries(E1.VW_PAGE_KEYS)) {
   say(m < 1e-12, `${id}: sensor -> hole curves = the page's mapping (largest difference ${m.toExponential(1)})`);
 }
 
+// 3b. Folders (meta.folder, schema 0.2.1): every playable file has one the loader keeps as written, the page entry
+// carries it, and the index lists the same one, so a catalogue can show the folders before any file is fetched.
+const index = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8'));
+for (const [id, f] of Object.entries(files)) {
+  if (f.meta.role === 'component') continue;
+  const key = E1.VW_PAGE_KEYS[id] || id, folder = E1.vwFolder(f), ix = index.instruments.find((e) => e.id === id);
+  const ok = folder.length > 0 && same(folder, f.meta.folder) && same(E1.VW_INSTRUMENTS[key].folder, folder) && ix && same(ix.folder, f.meta.folder);
+  say(ok, `${id}: folder ${JSON.stringify(f.meta.folder)}${ok ? ' (file, page entry and index agree)' : ' -- missing, rejected or not the same in the page entry or index'}`);
+}
+
 // 4. Render: hand-written entry vs file, the same control script, every sample compared (bit-identical expected).
 const FS = 96000, N = Math.round(0.6 * FS);
 for (const key of keys0) {

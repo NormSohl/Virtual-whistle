@@ -19,7 +19,7 @@ module.exports = function loadEngine(repo, filesDir) {
     const index = JSON.parse(fs.readFileSync(path.join(filesDir, 'index.json'), 'utf8'));
     extra = '\nconst VW_BUILTIN_FILES = [\n' + index.instruments.map((e) => fs.readFileSync(path.join(filesDir, e.url), 'utf8').trim()).join(',\n') + '\n];\n'
       + fs.readFileSync(path.join(web, 'instrument-loader.js'), 'utf8');
-    names.push('VW_BUILTIN_FILES', 'vwCheckInstrument', 'vwPageEntry', 'vwInstallInstruments', 'vwCurve', 'vwBreathFn', 'VW_PAGE_KEYS', 'VW_MIN_MODEL_RATE');
+    names.push('VW_BUILTIN_FILES', 'vwCheckInstrument', 'vwFolder', 'vwPageEntry', 'vwInstallInstruments', 'vwCurve', 'vwBreathFn', 'VW_PAGE_KEYS', 'VW_MIN_MODEL_RATE');
   }
   const ctx = { Math, Float64Array, Int32Array, Array, Object, Number, Set, Map, Error, console };
   vm.createContext(ctx);
