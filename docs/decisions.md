@@ -148,3 +148,4 @@ One line each: date, decision, reason.
 ## 2026-12-10: three-hole pipe prototype (branch three-hole-pipe, not on the page)
 - Norm: add a three-hole pipe with French and English fingering. French = galoubet tone-tone-tone (thumb a whole step), English = tabor pipe tone-tone-semitone (thumb a semitone); both played from the 2nd harmonic. Prototype pipes: galoubet in B♭ and English pipe in D, on the whistle engine unchanged (tune/three_hole_pipe.js; docs/results/2026-12-10-three-hole-pipe.md).
 - Proposed WARBL mapping: thumb = thumb hole, L1 = index, L2 = middle (left hand, as on a real pipe); other sensors ignored.
+- 2026-12-11: English pipe in D chosen for morris (Norm). Refit to photo sizes of the Henry Potter pipe (LoC DCM 1339) with a straight 8.0 mm bore from Norm's bore:length ratios (Norm: assume a straight bore). Every note within 8 cents except the bottom D at -27; the French galoubet is unchanged.

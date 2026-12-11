@@ -7,23 +7,27 @@
 //   node tune/three_hole_pipe.js render french|english out.raw   tongued scale up and down, float32 raw, 96 kHz
 //
 // Holes in bore order: thumb (back, nearest the window), index, middle (nearest the foot). Patterns are written
-// thumb-index-middle, 'x' closed, 'o' open. Both pipes: 7.2 mm cylindrical bore (bore:length about 1:36-1:38,
-// near the 1:40 of a Fabre galoubet), 3 mm wall at the holes, window 3.0 x 5.0 mm (estimates, not measured).
+// thumb-index-middle, 'x' closed, 'o' open. Straight cylindrical bores, 3 mm wall at the holes, window 3.0 x 5.0 mm.
+// Galoubet: 7.2 mm bore (bore:length about 1:36, near the 1:40 of a Fabre galoubet), all sizes estimated.
+// English pipe: sized from photos of the Henry Potter ivory pipe (Library of Congress DCM 1339, 313.5 mm overall,
+// labium ~279 mm from the foot, front holes 62.0 and 41.1 mm from the foot, outside diameter ~14 mm at the holes);
+// bore 8.0 mm from Norm's bore:length ratios (straight bore assumed, Norm 2026-12-11). The thumb hole is not
+// visible in the photos, so its place and size are fitted. See docs/results/2026-12-10-three-hole-pipe.md.
 const { VwWhistle } = require('../web/whistle-model.js');
 
 const SR = 96000;
-const BORE = 7.2, WALL = 3.0, WINDOW = [3.0, 5.0, 1.5];   // mm
+const WALL = 3.0, WINDOW = [3.0, 5.0, 1.5];   // mm
 
 // x = [length window-to-foot, thumb, index, middle hole centres from the foot, three diameters] (mm).
-// Fitted with `fit` below against the real-time model (2026-12-10).
+// Fitted with `fit` below against the real-time model (French 2026-12-10, English refit to the Potter sizes 2026-12-11).
 const PIPES = {
   // French fingering: tone, tone, tone, then a semitone at the register change (Provençal galoubet "in B♭",
   // all closed = E♭). Played from the 2nd harmonic: E♭6 F G A | B♭6 C7 D7 | E♭7 F G A7.
-  french: { name: 'Galoubet in B♭ (French fingering)', x: [259.4, 85.3, 59.94, 38.14, 4.88, 6.25, 5.25],
+  french: { name: 'Galoubet in B♭ (French fingering)', bore: 7.2, x: [259.4, 85.3, 59.94, 38.14, 4.88, 6.25, 5.25],
     chart: { xxx: ['Eb6', 'Bb6', 'Eb7', 'G7', 'Bb7'], xxo: ['F6', 'C7', 'F7'], xoo: ['G6', 'D7', 'G7'], ooo: ['A6', 'A7'] } },
   // English fingering: tone, tone, semitone (the thumb gives the semitone), then a tone at the register change
   // (English tabor pipe in D, all closed = D). D6 E F♯ G | A6 B C♯7 D7 | E7 F♯ G7.
-  english: { name: 'Tabor pipe in D (English fingering)', x: [273.21, 73.04, 60.08, 37.21, 4.52, 5.68, 4.9],
+  english: { name: 'Tabor pipe in D (English fingering)', bore: 8.0, x: [273.77, 75.55, 63.18, 39.81, 5.73, 6.96, 6.38],
     chart: { xxx: ['D6', 'A6', 'D7', 'A7'], xxo: ['E6', 'B6', 'E7'], xoo: ['F#6', 'C#7', 'F#7'], ooo: ['G6', 'D7', 'G7'] } },
 };
 
@@ -31,13 +35,13 @@ const PIPES = {
 const SCALES = {
   french: [['xxx', 0.18, 'Eb6'], ['xxo', 0.2, 'F6'], ['xoo', 0.24, 'G6'], ['ooo', 0.3, 'A6'], ['xxx', 0.38, 'Bb6'],
     ['xxo', 0.44, 'C7'], ['xoo', 0.54, 'D7'], ['xxx', 0.62, 'Eb7'], ['xxo', 0.76, 'F7'], ['xoo', 0.86, 'G7'], ['ooo', 0.94, 'A7']],
-  english: [['xxx', 0.16, 'D6'], ['xxo', 0.2, 'E6'], ['xoo', 0.22, 'F#6'], ['ooo', 0.26, 'G6'], ['xxx', 0.36, 'A6'],
-    ['xxo', 0.42, 'B6'], ['xoo', 0.5, 'C#7'], ['ooo', 0.54, 'D7'], ['xxo', 0.68, 'E7'], ['xoo', 0.82, 'F#7'], ['ooo', 0.86, 'G7']],
+  english: [['xxx', 0.14, 'D6'], ['xxo', 0.2, 'E6'], ['xoo', 0.22, 'F#6'], ['ooo', 0.28, 'G6'], ['xxx', 0.36, 'A6'],
+    ['xxo', 0.4, 'B6'], ['xoo', 0.48, 'C#7'], ['ooo', 0.52, 'D7'], ['xxo', 0.68, 'E7'], ['xoo', 0.8, 'F#7'], ['ooo', 0.84, 'G7']],
 };
 
-function geometry(x) {
+function geometry(x, bore) {
   const [L, p1, p2, p3, d1, d2, d3] = x, mm = (v) => v / 1000;
-  return { boreRadius: mm(BORE / 2), length: mm(L), holePos: [L - p1, L - p2, L - p3].map(mm),
+  return { boreRadius: mm(bore / 2), length: mm(L), holePos: [L - p1, L - p2, L - p3].map(mm),
     holeRadius: [d1, d2, d3].map((d) => mm(d / 2)), chimney: [mm(WALL), mm(WALL), mm(WALL)],
     windowLength: mm(WINDOW[0]), windowWidth: mm(WINDOW[1]), windowWall: mm(WINDOW[2]), windowScale: 1.0 };
 }
@@ -78,10 +82,10 @@ function score(sw, notes) {
 }
 function cost(pipe, x, verbose) {
   const [L, p1, p2, p3, ...d] = x;
-  if (!(L > 150 && p1 > p2 + 6 && p2 > p3 + 6 && p3 > 8 && d.every((v) => v >= 3 && v <= 6.5))) return 1e9;
+  if (!(L > 150 && p1 > p2 + 6 && p2 > p3 + 6 && p3 > 8 && d.every((v) => v >= 3 && v <= 8))) return 1e9;
   let e = 0;
   for (const [pat, notes] of Object.entries(PIPES[pipe].chart)) {
-    let sw; try { sw = sweep(geometry(x), pat); } catch (err) { return 1e9; }
+    let sw; try { sw = sweep(geometry(x, PIPES[pipe].bore), pat); } catch (err) { return 1e9; }
     const sc = score(sw, notes);
     sc.forEach((s, i) => { const wgt = i < 3 ? 1 : 0.4; e += s.miss ? 1e4 * wgt : wgt * (s.c * s.c + 200 / s.n); });
     if (verbose) console.log(pat, sc.map((s) => s.miss ? `${s.t}: not reached` : `${s.t} ${s.c >= 0 ? '+' : ''}${s.c.toFixed(0)} c (breath ${s.lo}-${s.hi})`).join(', '));
@@ -105,7 +109,7 @@ function fit(pipe) {
 }
 // Tongued scale up and down: each note 0.42 s, breath to zero for 35 ms between notes (taborers tongue every note).
 function render(pipe, out) {
-  const w = new VwWhistle(geometry(PIPES[pipe].x), { sampleRate: SR }), up = SCALES[pipe];
+  const w = new VwWhistle(geometry(PIPES[pipe].x, PIPES[pipe].bore), { sampleRate: SR }), up = SCALES[pipe];
   const seq = [...up, ...up.slice(0, -1).reverse()], y = []; let b = 0;
   for (const [pat, target] of seq) {
     for (let i = 0, n = Math.round(0.42 * SR); i < n; i++) {
@@ -126,7 +130,7 @@ if (require.main === module) {
   if (!PIPES[pipe]) { console.error('pipe: french or english'); process.exit(2); }
   if (cmd === 'eval') console.log('cost', cost(pipe, PIPES[pipe].x, true).toFixed(0));
   else if (cmd === 'fit') fit(pipe);
-  else if (cmd === 'sweep') for (const pat of Object.keys(PIPES[pipe].chart)) console.log(pat, sweep(geometry(PIPES[pipe].x), pat).map((r) => `${r.b}:${noteName(r.f)}`).join(' '));
+  else if (cmd === 'sweep') for (const pat of Object.keys(PIPES[pipe].chart)) console.log(pat, sweep(geometry(PIPES[pipe].x, PIPES[pipe].bore), pat).map((r) => `${r.b}:${noteName(r.f)}`).join(' '));
   else if (cmd === 'render') render(pipe, out);
 }
 module.exports = { PIPES, SCALES, geometry, sweep, score };

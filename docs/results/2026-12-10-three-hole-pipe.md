@@ -58,3 +58,33 @@ accidental still has to be found.
   instrument, or the Blowing effort setting, would bring them in.
 - Pitch tracker for MIDI out: its fmax is 3200 Hz; this pipe plays up to ~3.5 kHz (needs a per-instrument tracker setting).
 - Strong breath hysteresis (a register holds on the way down); tonguing each note resets it, as players do.
+
+## 2026-12-11: English pipe refit to the Henry Potter pipe
+
+Norm picked the English pipe in D (the morris key) and asked for a straight bore sized from his bore:length ratios.
+Sizes from photos of the Henry Potter ivory pipe (Library of Congress DCM 1339), scaled to its 313.5 mm length
+(measured by the Mac session from Norm's NAS files, about ±0.5 mm on positions, ±0.3 mm on diameters):
+
+| | Photo | Model (fitted) |
+|---|---|---|
+| Labium to foot | ~279 mm | 273.8 mm |
+| Index hole centre from foot | 62.0 mm | 63.2 mm |
+| Middle hole centre from foot | 41.1 mm | 39.8 mm |
+| Index hole diameter | 6.4 x 6.1 mm (likely ~0.5 mm small) | 7.0 mm |
+| Middle hole diameter | 7.3 x 6.7 mm (likely ~0.5 mm small) | 6.4 mm |
+| Thumb hole | not visible | 75.6 mm from foot, 5.7 mm |
+| Bore | not measurable; 8.0 mm from Norm's ratios (sounding length / bore 31.5-38) | 8.0 mm straight |
+| Outside diameter at the holes | 13.9-14.1 mm | 3 mm wall |
+
+The fit was held near the photo sizes and fitted the thumb hole freely. Same holes, same wall and window as before.
+
+Results (`node tune/three_hole_pipe.js eval english`): D6 -27 (breath 0.08-0.2), E6 +6, F♯6 -2, G6 -7, A6 -10
+(0.28-0.4), B6 -1, C♯7 +3, D7 +3 (o o o), E7 +2, F♯7 -2, G7 +3, and A7 on x x x is now reached (+11, 0.88-1).
+Tongued scale up and down, YIN on the output: -27.4 +6.4 -0.3 -5.2 +3.8 -1.5 +5.0 +3.1 +7.9 -1.0 +3.6 -0.9 +7.8
++3.1 +4.8 -1.4 -0.1 -5.0 -0.5 +6.3 -27.2 cents. Every note but the bottom D is within 8 cents; the bottom D stays
+27 cents flat at every breath tried (0.10-0.14). The wider 8 mm bore removed most of the upper-register stretch the
+7.2 mm estimate had (F♯7 -18 and G7 -13 before).
+
+The fitted middle hole (6.4 mm) is about 1 mm smaller than the photo, beyond the photo's error; the rest are
+within it. The two front holes sit at 0.13 and 0.20 of the length from the foot and the labium at 0.89, the same as
+the Louis & Co. "after Bampton" pipe photographed on the NAS.
