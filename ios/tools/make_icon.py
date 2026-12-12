@@ -38,7 +38,7 @@ spec = np.exp(-((c + 0.30) / 0.08) ** 2) * 0.26
 img = wood * light[..., None] + spec[..., None] * np.array([1.0, 0.80, 0.66])
 
 # Window: x 0.33-0.67, from the windway exit (top) to the labium edge (bottom).
-x0, x1, yt, yl = 0.27, 0.73, 0.11, 0.41   # block end raised 1/4 window (Norm 2026-12-12)
+x0, x1, yt, yl = 0.27, 0.73, 0.17, 0.35   # labium edge raised 1/4 window (Norm 2026-12-12)
 inwin = (x > x0) & (x < x1) & (y > yt) & (y < yl)
 # Inside: the dark bore, a little light falling on its far wall toward the bottom.
 t = (y - yt) / (yl - yt)
@@ -53,7 +53,7 @@ img = np.where(lip[..., None], img * 1.18, img)
 # Labium ramp below the edge: a flat cut, lighter (end grain), its lower edge curving down at the centre
 # where the plane meets the round pipe.
 cc = (x - 0.5) / 0.23
-ramp_bottom = 0.797 - 0.12 * (cc ** 2)   # ramp 1/3 longer (Norm 2026-12-12)
+ramp_bottom = yl + 0.387 - 0.12 * (cc ** 2)   # ramp 1/3 longer (Norm 2026-12-12)
 inramp = (x > x0) & (x < x1) & (y >= yl) & (y < ramp_bottom)
 rt = np.clip((y - yl) / (ramp_bottom - yl), 0, 1)
 ramp = wood * (1.05 + 0.10 * (1 - rt[..., None])) * (0.75 + 0.25 * light[..., None])
