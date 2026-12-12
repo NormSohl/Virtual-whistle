@@ -20,19 +20,19 @@ prof = (prof - prof.mean()) / prof.std()
 drift = (0.012 * np.sin(y * 3.1 + 0.6) + 0.006 * np.sin(y * 7.3 + x * 4.0) + 0.0025 * np.sin(y * 17 + x * 9))
 u = np.clip((x + drift) * 0.9 + 0.05, 0, 0.999)
 grain = prof[(u * 8191).astype(int)]
-wood = np.array([0.82, 0.58, 0.31])[None, None, :] * (1 + 0.045 * grain[..., None])
-wood = wood * (1 - 0.10 * np.clip(grain - 1.6, 0, None)[..., None])   # a few darker late-wood streaks
+wood = np.array([0.62, 0.31, 0.21])[None, None, :] * (1 + 0.07 * grain[..., None])   # rosewood-tinted (Norm 2026-12-12)
+wood = wood * (1 - 0.16 * np.clip(grain - 1.3, 0, None)[..., None])   # a few darker late-wood streaks
 
 # The pipe: a cylinder a little wider than the icon, lit from the upper left.
-cx, R = 0.5, 0.62
+cx, R = 0.5, 0.53
 c = np.clip((x - cx) / R, -0.999, 0.999)
 nz = np.sqrt(1 - c ** 2)
-light = 0.30 + 0.80 * np.clip(nz * 0.85 - c * 0.35 + 0.05, 0, 1) ** 1.2
-spec = np.exp(-((c + 0.28) / 0.10) ** 2) * 0.22
-img = wood * light[..., None] + spec[..., None] * np.array([1.0, 0.92, 0.78])
+light = 0.14 + 1.05 * np.clip(nz * 1.0 - c * 0.25, 0, 1) ** 1.5
+spec = np.exp(-((c + 0.30) / 0.08) ** 2) * 0.26
+img = wood * light[..., None] + spec[..., None] * np.array([1.0, 0.80, 0.66])
 
 # Window: x 0.33-0.67, from the windway exit (top) to the labium edge (bottom).
-x0, x1, yt, yl = 0.30, 0.70, 0.27, 0.47
+x0, x1, yt, yl = 0.27, 0.73, 0.22, 0.46
 inwin = (x > x0) & (x < x1) & (y > yt) & (y < yl)
 # Inside: the dark bore, a little light falling on its far wall toward the bottom.
 t = (y - yt) / (yl - yt)
@@ -46,8 +46,8 @@ img = np.where(lip[..., None], img * 1.18, img)
 
 # Labium ramp below the edge: a flat cut, lighter (end grain), its lower edge curving down at the centre
 # where the plane meets the round pipe.
-cc = (x - 0.5) / 0.20
-ramp_bottom = 0.71 - 0.06 * (cc ** 2)
+cc = (x - 0.5) / 0.23
+ramp_bottom = 0.75 - 0.09 * (cc ** 2)
 inramp = (x > x0) & (x < x1) & (y >= yl) & (y < ramp_bottom)
 rt = np.clip((y - yl) / (ramp_bottom - yl), 0, 1)
 ramp = wood * (1.05 + 0.10 * (1 - rt[..., None])) * (0.75 + 0.25 * light[..., None])
