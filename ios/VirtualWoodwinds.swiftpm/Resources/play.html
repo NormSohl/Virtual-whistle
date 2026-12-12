@@ -2810,6 +2810,13 @@ const MOTION_CCS = [['off', 'Off'], ['16', 'CC 16 GP 1'], ['17', 'CC 17 GP 2'], 
 const motionCc = { x: '16', y: '17', r: '18', b: '19' };
 let bellInvert = false;
 let motionZero = null, motionLast = { x: -1, y: -1, r: -1, b: -1 }, motionUi = null;
+// Norm 2026-12-12: the Center position is saved (per browser). Without a saved one, the first reading is the centre.
+const ZERO_KEY = 'vw.motionZero';
+let zeroSaved = false, zeroToSave = false;
+try {
+  const z = JSON.parse(localStorage.getItem(ZERO_KEY));
+  if (z && ['x', 'y', 'r'].every((k) => Number.isFinite(z[k]))) { motionZero = { x: z.x, y: z.y, r: z.r }; zeroSaved = true; }
+} catch (e) {}
 function loadPrefs() { try { return JSON.parse(localStorage.getItem(PREF_KEY)) || {}; } catch (e) { return {}; } }
 function savePrefs() { try { localStorage.setItem(PREF_KEY, JSON.stringify({ out: midiOut && midiOut.name, ch: midiCh, cc: breathCc, br: bendRange, mo: motionCc, bi: bellInvert })); } catch (e) {} }
 
@@ -2830,7 +2837,10 @@ function wrap180(d) { return ((d + 540) % 360) - 180; }
 function onMotion(msg, bell) {
   const a = { x: msg.yaw, y: msg.elevation, r: msg.roll };
   if (!Number.isFinite(a.x)) return;
-  if (!motionZero) motionZero = a;          // bars run whenever the stream does; CCs only while MIDI out is on
+  if (!motionZero) {                        // bars run whenever the stream does; CCs only while MIDI out is on
+    motionZero = a;
+    if (zeroToSave) { zeroToSave = false; zeroSaved = true; try { localStorage.setItem(ZERO_KEY, JSON.stringify(a)); } catch (e) {} }
+  }
   // Duduk lip from tilt (Y = elevation): LIP_SPAN degrees gives a full bend. Sign: elevation up is positive,
   // so tilting the end down bends down (unless inverted).
   if (VW_INSTRUMENTS[inst].lip && lipSrc !== 'off') {
@@ -2869,7 +2879,7 @@ for (const sel of document.querySelectorAll('.motion select')) {
     motionCc[k] = sel.value; motionLast[k] = -1; savePrefs();
   });
 }
-const centerMotion = () => { motionZero = null; motionLast = { x: -1, y: -1, r: -1, b: -1 }; lipTilt = 0; setLip(); };
+const centerMotion = () => { motionZero = null; zeroToSave = true; motionLast = { x: -1, y: -1, r: -1, b: -1 }; lipTilt = 0; setLip(); };
 document.getElementById('motionCenterBtn').addEventListener('click', centerMotion);
 document.getElementById('lipCenterBtn').addEventListener('click', centerMotion);   // Norm 2026-12-04
 const bellInvertEl = document.getElementById('bellInvert');
@@ -2974,7 +2984,7 @@ async function toggleMidiOut() {
     if (!navigator.requestMIDIAccess) { const c = document.getElementById('midiOutChip'); c.textContent = 'No Web MIDI here'; c.className = 'chip err'; return; }
     try { await getMidiAccess(); } catch (e) { const c = document.getElementById('midiOutChip'); c.textContent = 'MIDI blocked'; c.className = 'chip err'; return; }
     if (!midiAccess.vwWatching) { midiAccess.vwWatching = true; midiAccess.addEventListener('statechange', (e) => { if (midiOn && e.port.type === 'output') listOutputs(); }); }
-    midiOn = true; motionZero = null; motionLast = { x: -1, y: -1, r: -1, b: -1 };
+    midiOn = true; if (!zeroSaved) motionZero = null; motionLast = { x: -1, y: -1, r: -1, b: -1 };
     listOutputs();
     if (midiOut) sendBendRange();
     if (!ctx) await start();

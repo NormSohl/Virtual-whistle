@@ -27,10 +27,10 @@ const fake = `(() => {
   };
   const info = () => pack(0x10, [[16, 48], ...Array(9).fill([16, 100]), ...Array(9).fill([16, 900]), [16, 0], [16, 0], [16, 0], [16, 2], [16, 1000]], 62);
   let seq = 0, ts = 0, timer = null;
-  window.__fake = { sent: [], frames: 0, pressure: 1000, holes: Array(9).fill(900) };
+  window.__fake = { sent: [], frames: 0, pressure: 1000, holes: Array(9).fill(900), motion: [0, 0, 0, 0] };   // motion: accelY, roll, elevation, yaw (s16)
   const frame = () => {
     const f = pack(0x01, [[14, seq], [21, ts], ...window.__fake.holes.map((h) => [10, h]), [14, window.__fake.pressure],
-      [16, 0], [16, 0], [16, 0], [16, 0], [9, 0], [7, 0]], 39);
+      ...window.__fake.motion.map((v) => [16, v]), [9, 0], [7, 0]], 39);
     seq = (seq + 1) % 16384; ts = (ts + 66) % 2097152; window.__fake.frames++; return f;
   };
   const deliver = (msgs) => setTimeout(() => window.__vwMidiIn(msgs.map((m) => ['111', m])), 0);
@@ -47,8 +47,9 @@ const fake = `(() => {
 })();`;
 
 const errors = [];
+// https URL rather than file: jsdom gives a file: page an opaque origin with no localStorage.
 const dom = new JSDOM(readFileSync(path.join(app, 'play.html'), 'utf8'), {
-  url: 'file://' + path.join(app, 'play.html'), runScripts: 'dangerously', pretendToBeVisual: true,
+  url: 'https://app.test/play.html', runScripts: 'dangerously', pretendToBeVisual: true,
   beforeParse(window) {
     window.addEventListener('error', (e) => errors.push(String(e.error || e.message)));
     // No audio in jsdom: an engine stub that is enough for the page to start; the MIDI path is what is checked.
@@ -80,6 +81,12 @@ const r = { sent: w.__fake.sent, frames: w.__fake.frames };
 w.__fake.pressure = 1000 + 600; w.__fake.holes = [900, 100, 100, 100, 100, 100, 100, 900, 900];
 await wait(400);
 const after = w.eval('({ breath, holes: Array.from(holes), thumb })');
+// Center: the WARBL tilted 20 degrees up, Center pressed; the page saves that position (Norm 2026-12-12).
+w.__fake.motion = [0, 0, Math.round(20 * 32767 / 180), 0];
+await wait(100);
+w.document.getElementById('lipCenterBtn').click();
+await wait(200);
+let savedZero = null; try { savedZero = JSON.parse(w.localStorage.getItem('vw.motionZero')); } catch (e) {}
 w.close();
 
 const toWarbl = r.sent.filter((m) => m.id === '222');
@@ -95,6 +102,7 @@ const checks = {
   'nothing sent to the other output': toOther.length === 0,
   'breath reaches the page': after.breath > 0,
   'fingering reaches the page': after.holes && after.holes.some((h) => h > 0.9) && after.holes.some((h) => h < 0.1),
+  'Center position saved': !!savedZero && Math.abs(savedZero.y - 20) < 0.1,
   'no page errors': errors.length === 0,
 };
 console.log('chip:', chip);
