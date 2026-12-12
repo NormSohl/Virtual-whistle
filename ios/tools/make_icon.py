@@ -19,13 +19,14 @@ prof = smooth_noise(8192, 3) * 0.6 + smooth_noise(8192, 14) * 1.0 + smooth_noise
 prof = (prof - prof.mean()) / prof.std()
 drift = (0.012 * np.sin(y * 3.1 + 0.6) + 0.006 * np.sin(y * 7.3 + x * 4.0) + 0.0025 * np.sin(y * 17 + x * 9))
 u = np.clip((x + drift) * 0.9 + 0.05, 0, 0.999)
-grain = prof[(u * 8191).astype(int)]
+GS = 0.28   # fraction of the fibre profile across the icon: coarser grain (Norm 2026-12-12)
+grain = prof[(u * GS * 8191).astype(int)]
 wood = np.array([0.62, 0.31, 0.21])[None, None, :] * (1 + 0.07 * grain[..., None])   # rosewood-tinted (Norm 2026-12-12)
 wood = wood * (1 - 0.16 * np.clip(grain - 1.3, 0, None)[..., None])
 # Relief (Norm 2026-12-12: deeper ripple): the grain shaded as a surface lit from the left, so the streaks
 # read as ridges and furrows rather than flat colour.
 gs = np.convolve(prof, np.ones(9) / 9, mode='same')
-slope = np.gradient(gs)[(u * 8191).astype(int)]
+slope = np.gradient(gs)[(u * GS * 8191).astype(int)]
 relief = np.clip(slope / (np.std(np.gradient(gs)) + 1e-9), -3, 3)
 wood = wood * (1 - 0.075 * relief[..., None]) * (1 + 0.04 * grain[..., None])   # a few darker late-wood streaks
 
