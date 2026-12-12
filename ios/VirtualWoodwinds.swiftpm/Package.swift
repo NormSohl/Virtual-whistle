@@ -19,6 +19,7 @@ let package = Package(
             bundleIdentifier: "com.sohl.virtualwoodwinds",
             displayVersion: "0.1",
             bundleVersion: "1",
+            appIcon: .asset("AppIcon"),
             supportedDeviceFamilies: [
                 .pad,
                 .phone
