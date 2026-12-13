@@ -35,6 +35,7 @@ final class NativeAudio: NSObject, WKScriptMessageHandler {
     private var lastRoom: [String: Any]?
     private var wantRun = false
     private var muted = false
+    private var measurement = false   // the page's "iOS sound processing" test switch
     private var collector: Timer?
     private var error: String?
 
@@ -78,6 +79,10 @@ final class NativeAudio: NSObject, WKScriptMessageHandler {
             let f = (body["frames"] as? NSNumber)?.doubleValue ?? 32
             bufferFrames = f == 64 ? 64 : 32
             try? AVAudioSession.sharedInstance().setPreferredIOBufferDuration(bufferFrames / 48000.0)
+            report()
+        case "mode":
+            measurement = (body["mode"] as? String) == "measurement"
+            applyMode()
             report()
         case "flue":
             lastSpec = body
@@ -151,8 +156,23 @@ final class NativeAudio: NSObject, WKScriptMessageHandler {
         }
     }
 
+    /// Measurement mode asks iOS to keep its own processing of the sound to a minimum. A test: WebKit shares
+    /// this audio session and may set it back, so it is applied again whenever the audio starts, and the
+    /// page's Delay line shows which mode iOS actually has.
+    private func applyMode() {
+        let session = AVAudioSession.sharedInstance()
+        let want: AVAudioSession.Mode = measurement ? .measurement : .default
+        if session.mode == want && (!measurement || session.category == .playback) { return }   // Normal: leave WebKit's session as it is
+        do {
+            try session.setCategory(.playback, mode: want, options: [])
+        } catch let err {
+            NSLog("[vwaudio] mode \(want.rawValue) refused: \(err.localizedDescription)")
+        }
+    }
+
     private func start() {
         guard !audio.isRunning else { return }
+        applyMode()
         do {
             try AVAudioSession.sharedInstance().setActive(true)
             try audio.start()
@@ -206,6 +226,7 @@ final class NativeAudio: NSObject, WKScriptMessageHandler {
             "output": session.outputLatency,
             "route": session.currentRoute.outputs.map { $0.portName }.joined(separator: " + "),
             "bufferFrames": bufferFrames,
+            "mode": session.mode == .measurement ? "measurement" : "default",
             "running": audio.isRunning,
             "active": lastSpec != nil && error == nil,
         ]

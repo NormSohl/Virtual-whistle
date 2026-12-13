@@ -283,11 +283,12 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
       <label class="field" id="nativeRow" hidden title="The iPad app plays the whistles with its own audio engine (the same model in C++), for a shorter delay. Off: the page's web audio, as in a browser. The duduks and cornemuses use web audio for now."><span><input type="checkbox" id="nativeChk" checked> Native sound (whistles)</span></label>
       <label class="field" id="nativeWarblRow" hidden title="With native sound: the app reads the WARBL itself, as each message arrives, instead of waiting for this page. Off: the page reads it and passes it on, as before, to compare the delay."><span><input type="checkbox" id="nativeWarblChk" checked> WARBL read by the app</span></label>
       <label class="field" id="nativeBufRow" hidden title="The app's audio buffer. 32 frames saves about 0.7 ms if iOS grants it, but may crackle. The Delay line shows what iOS granted.">Audio buffer<select id="nativeBufSel"><option value="32">32 frames (0.7 ms)</option><option value="64">64 frames (1.3 ms)</option></select></label>
+      <label class="field" id="nativeModeRow" hidden title="Asks iOS for its measurement mode, which keeps the system's own sound processing to a minimum. A test: watch the iPad part of the Delay line. Apple describes it mostly for microphones, so the speaker may not change.">iOS sound processing<select id="nativeModeSel"><option value="default">Normal</option><option value="measurement">Minimal (measurement mode)</option></select></label>
       <p class="note" id="midiNote"><b>WARBL:</b> needs a browser with Web MIDI, such as Chrome or Edge on a computer, or a Web MIDI browser on iPad. Safari has none; there, play with touch or the mouse.</p>
     </section>
     <section class="panel">
       <h2 class="panel-title">How to play</h2>
-      <p class="note article-link">The full guide, with pictures: <a href="https://www.sohl.com/2026/11/30/playing-virtual-woodwind/" target="_blank" rel="noopener">Playing Virtual Woodwinds</a> (opens in a new tab)</p>   <!-- Norm 2026-12-04 -->
+      <p class="note article-link">The full guide, with pictures: <a href="https://www.sohl.com/2026/11/30/playing-virtual-woodwind/" target="_blank" rel="noopener">Playing Virtual Woodwinds</a> <span id="guideWhere">(opens in a new tab)</span></p>   <!-- Norm 2026-12-04 -->
       <p class="note how" data-for="generationD generationDLowC">Green band: this fingering's first register. Gold band: its second register. Bands come from the model's own register map, so blowing into the gold band overblows the octave, as on the real whistle. Further overblowing reaches higher harmonics, like a real whistle does.</p>
       <p class="note how" data-for="duduk dudukX cornemuseCOctave cornemuseCOctaveEqual cornemuseGStaple cornemuseGStapleEqual">Green band: where the reed sounds (it starts at about a third of its closing pressure). Gold band: where the pitch is steadiest.</p>
       <p class="note how" data-for="duduk dudukX"><b>Duduk</b>: in the gold band, softer goes sharp on the low notes, harder goes sharp on the high ones, as on a real duduk without lip correction; bend with the lip. Thumb: half off opens the back hole, all the way off also opens the top front hole.</p>
@@ -2287,12 +2288,18 @@ function send(seq) {
 // and draws everything; it sends the instrument (vwNativeSpec), the controls and the room to the app, and
 // mutes its own worklet, which keeps running for MIDI out and recording. Other instruments stay on web audio.
 const NATIVE = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.vwaudio);
-let nativeWanted = NATIVE, nativeInfo = null, nativeWarblWanted = true, nativeBuf = 32, appWait = null;   // 32 frames: clean on Norm's iPad, 1 ms less (Dec 13)
+let nativeWanted = NATIVE, nativeInfo = null, nativeWarblWanted = true, nativeBuf = 32, nativeMode = 'default', appWait = null;   // 32 frames: clean on Norm's iPad, 1 ms less (Dec 13)
 try {
   if (localStorage.getItem('vw.native') === 'off') nativeWanted = false;
   if (localStorage.getItem('vw.nativeWarbl') === 'off') nativeWarblWanted = false;
   if (localStorage.getItem('vw.nativeBuf') === '64') nativeBuf = 64;
+  if (localStorage.getItem('vw.nativeMode') === 'measurement') nativeMode = 'measurement';
 } catch (e) {}
+// In the app: the WARBL plugs into the iPad itself, and outside links open in Safari (PlayView.swift).
+if (NATIVE) {
+  document.getElementById('midiNote').innerHTML = '<b>WARBL:</b> plug it into the iPad\'s USB-C port, then tap Connect WARBL. Without one, tap a note (or the holes) and hold the breath pad.';
+  document.getElementById('guideWhere').textContent = '(opens in Safari)';
+}
 function nativePost(m) { if (NATIVE) try { window.webkit.messageHandlers.vwaudio.postMessage(m); } catch (e) {} }
 function nativeOn() { return NATIVE && nativeWanted && !!ctx && !!vwNativeSpec(wallMode, inst); }
 function nativePlaying() { return nativeOn() && !!nativeInfo && nativeInfo.running && nativeInfo.active; }
@@ -2338,6 +2345,13 @@ if (NATIVE) {
     try { localStorage.setItem('vw.nativeBuf', String(nativeBuf)); } catch (e) {}
     nativePost({ op: 'buffer', frames: nativeBuf });
   });
+  const mrow = document.getElementById('nativeModeRow'), msel = document.getElementById('nativeModeSel');
+  mrow.hidden = false; msel.value = nativeMode;
+  msel.addEventListener('change', () => {
+    nativeMode = msel.value === 'measurement' ? 'measurement' : 'default';
+    try { localStorage.setItem('vw.nativeMode', nativeMode); } catch (e) {}
+    nativePost({ op: 'mode', mode: nativeMode });
+  });
 }
 
 // ---------------------------------------------------------------- Statistics
@@ -2363,7 +2377,8 @@ function nativeDelay() {
   else if (warblOn) parts.push('WARBL not timed');
   else parts.push('touch not timed');
   parts.push('app ' + (appWait ? '' : '\u2265 ') + app.toFixed(1));
-  parts.push('iPad ' + outL.toFixed(1) + (nativeInfo.route ? ' (' + nativeInfo.route + ')' : ''));
+  const how = [nativeInfo.route, nativeInfo.mode === 'measurement' ? 'measurement mode' : ''].filter(Boolean).join(', ');
+  parts.push('iPad ' + outL.toFixed(1) + (how ? ' (' + how + ')' : ''));
   const total = outL + app + (warblMs || 0);
   let detail = 'App: ' + (appWait ? 'waits ' + appWait.mean.toFixed(1) + ' ms for its audio block (longest ' + appWait.max.toFixed(1) + '), ' : '') +
     'buffer ' + io.toFixed(1) + ' ms (' + Math.round(io * nativeInfo.sampleRate / 1000) + ' frames)';
@@ -2468,7 +2483,7 @@ async function start() {
     document.getElementById('engineOut').textContent = 'ScriptProcessor fallback, ' + ctx.sampleRate + ' Hz (worklet: ' + (err && err.name || 'error') + ')';
     console.warn('[audio] AudioWorklet unavailable, using ScriptProcessor:', err);
   }
-  if (NATIVE) { nativePost({ op: 'buffer', frames: nativeBuf }); nativeRoom(); nativePost({ op: 'mute', on: muted }); nativePost({ op: 'run', on: true }); nativeWarbl(); }
+  if (NATIVE) { nativePost({ op: 'buffer', frames: nativeBuf }); nativePost({ op: 'mode', mode: nativeMode }); nativeRoom(); nativePost({ op: 'mute', on: muted }); nativePost({ op: 'run', on: true }); nativeWarbl(); }
   sendWall();
   if (node) node.port.postMessage({ track: midiOn });
   workletMute();
