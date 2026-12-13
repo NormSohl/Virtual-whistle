@@ -46,6 +46,37 @@ void vw_engine_collect(vw_engine* e);
 // 1 while an instrument is loaded and sounding through this engine.
 int vw_engine_active(const vw_engine* e);
 
+// ---- WARBL read by the app (dsp/warbl.hpp), and how long its controls take to reach the sound.
+// One vw_warbl lives for the whole app (it is never freed, so the MIDI and audio threads can always use it).
+// While it is on and the WARBL sent something in the last 100 ms, the engine plays its controls instead of
+// the page's. Delays are measured from a control's arrival in the app to the start of the audio block that
+// plays it: WARBL read here, or (when off) the page's control for the same stream sample, or a touch.
+typedef struct vw_warbl vw_warbl;
+typedef struct {
+    int samples;        // stream samples (or CC updates) since the last call
+    int measured;       // controls timed since the last call
+    double meanMs;      // their mean delay, ms
+    double maxMs;       // the longest, ms
+    int byApp;          // 1: the app reads the WARBL; 0: the page does
+    int calibrated;     // 1: the WARBL's calibration (stream INFO) has arrived
+} vw_warbl_stats;
+
+vw_warbl* vw_warbl_create(void);
+// Main thread. on: read the WARBL here. breathGain, gatePa, maxBreath: the page's (BREATH_GAIN_TUNED / effort,
+// the whistle gate, MAX_BREATH).
+void vw_warbl_config(vw_warbl* w, int on, double breathGain, double gatePa, double maxBreath);
+// Main thread: the WARBL was connected again (forget its input and calibration).
+void vw_warbl_reset(vw_warbl* w);
+// CoreMIDI's thread: one whole MIDI message from input `source`.
+void vw_warbl_feed(vw_warbl* w, int source, const unsigned char* bytes, int n);
+// Main thread: the page's control just arrived. seq >= 0: it came from that stream sample. Otherwise
+// pageMs > 0: how long it took from the page (touch) to here, in ms.
+void vw_warbl_mark_page(vw_warbl* w, int seq, double pageMs);
+// Main thread: statistics since the last call.
+void vw_warbl_stats_read(vw_warbl* w, vw_warbl_stats* out);
+// Main thread: the engine plays this WARBL's controls (NULL: none).
+void vw_engine_attach_warbl(vw_engine* e, vw_warbl* w);
+
 #ifdef __cplusplus
 }
 #endif

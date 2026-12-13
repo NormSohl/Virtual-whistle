@@ -90,6 +90,8 @@ final class MIDIBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate, 
         engine.onPortsChanged = { [weak self] in
             MainActor.assumeIsolated { self?.pushPorts() }
         }
+        let warbl = native.warbl   // fed on CoreMIDI's thread, before the page sees the message
+        engine.tap = { source, msg in warbl.feed(source: source, msg) }
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {

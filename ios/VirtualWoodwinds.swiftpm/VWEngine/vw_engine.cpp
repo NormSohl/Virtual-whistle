@@ -9,9 +9,11 @@
 #include <cmath>
 #include <cstring>
 #include <algorithm>
+#include <chrono>
 #include <memory>
 
 #include "dsp/room.hpp"
+#include "dsp/warbl.hpp"
 #include "dsp/whistle.hpp"
 
 namespace {
@@ -37,7 +39,61 @@ struct Voice {
     bool lift = true;
 };
 
+int64_t nowNs() {
+    return std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+constexpr int64_t kWarblLiveNs = 100000000;   // the WARBL's controls count while it sent something in the last 100 ms
+
 }  // namespace
+
+struct vw_warbl {
+    // Main thread writes, MIDI thread reads.
+    std::atomic<bool> on{false};
+    std::atomic<bool> resetReq{false};
+    std::atomic<double> gain{0.75}, gate{8.0}, maxBreath{1.25};
+
+    // MIDI thread only.
+    vw::WarblInput input;
+
+    // MIDI thread writes, audio thread reads.
+    std::atomic<float> open[vw::kWarblWhistleHoles];
+    std::atomic<float> breath{0.f};
+    std::atomic<int64_t> lastNs{0};
+    std::atomic<bool> calibrated{false};
+
+    // Timing. stampNs: arrival of the oldest control not yet played (0: none). The audio thread takes it at
+    // the start of a block and adds the delay to the sums; the main thread reads and clears them.
+    std::atomic<int64_t> stampNs{0};
+    std::atomic<int64_t> sumNs{0}, maxNs{0};
+    std::atomic<int> count{0}, samples{0};
+    // Arrival time of recent stream samples by sequence number, for the page's controls.
+    static constexpr int kRing = 128;
+    std::atomic<int> ringSeq[kRing];
+    std::atomic<int64_t> ringNs[kRing];
+
+    vw_warbl() {
+        for (auto& o : open) o.store(1.f);
+        for (auto& r : ringSeq) r.store(-1);
+        for (auto& r : ringNs) r.store(0);
+    }
+
+    void stamp(int64_t t) {
+        int64_t expected = 0;
+        stampNs.compare_exchange_strong(expected, t, std::memory_order_acq_rel);
+    }
+
+    // Audio thread, at the start of a block.
+    void played(int64_t now) {
+        const int64_t t = stampNs.exchange(0, std::memory_order_acq_rel);
+        if (t <= 0 || t > now) return;
+        const int64_t d = now - t;
+        sumNs.fetch_add(d, std::memory_order_relaxed);
+        count.fetch_add(1, std::memory_order_relaxed);
+        int64_t m = maxNs.load(std::memory_order_relaxed);
+        while (d > m && !maxNs.compare_exchange_weak(m, d, std::memory_order_relaxed)) {}
+    }
+};
 
 struct vw_engine {
     double fs = 48000;
@@ -67,6 +123,7 @@ struct vw_engine {
     std::atomic<float> tHoles[kHoles];
     std::atomic<float> tBreath{0.f};
     std::atomic<bool> mute{false};
+    std::atomic<vw_warbl*> warbl{nullptr};
 
     // Audio thread state.
     Voice* cur = nullptr;
@@ -237,16 +294,27 @@ void vw_engine_render(vw_engine* e, float* left, float* right, int n) {
         return;
     }
 
+    // Controls: the WARBL's when the app reads it and it is live, else the page's.
+    vw_warbl* wb = e->warbl.load(std::memory_order_acquire);
+    float tH[kHoles];
+    for (int i = 0; i < kHoles; ++i) tH[i] = e->tHoles[i].load(std::memory_order_relaxed);
+    float tB = e->tBreath.load(std::memory_order_relaxed);
+    if (wb) {
+        const int64_t now = nowNs();
+        wb->played(now);
+        if (wb->on.load(std::memory_order_relaxed) && now - wb->lastNs.load(std::memory_order_acquire) < kWarblLiveNs) {
+            for (int i = 0; i < vw::kWarblWhistleHoles; ++i) tH[i] = wb->open[i].load(std::memory_order_relaxed);
+            tB = wb->breath.load(std::memory_order_relaxed);
+        }
+    }
+
     // Breath: per block, as the worklet (bStep = n / (0.008 fs), scaled by the target going up, the current going down).
-    const float tB = e->tBreath.load(std::memory_order_relaxed);
     const float bStep = (float)(n / (0.008 * e->fs));
     const float db = tB - e->cBreath;
     const float bs = bStep * std::fmax(0.3f, db > 0 ? tB : e->cBreath);
     e->cBreath += std::fabs(db) <= bs ? db : (db > 0 ? bs : -bs);
     v->w.setBreath(e->cBreath);
 
-    float tH[kHoles];
-    for (int i = 0; i < kHoles; ++i) tH[i] = e->tHoles[i].load(std::memory_order_relaxed);
     const int nh = v->w.numHoles(), factor = e->factor;
     const bool mute = e->mute.load(std::memory_order_relaxed);
     for (int k = 0; k < n; ++k) {
@@ -275,5 +343,62 @@ void vw_engine_render(vw_engine* e, float* left, float* right, int n) {
         right[k] = dry + e->roomG * wr;
     }
 }
+
+vw_warbl* vw_warbl_create(void) { return new vw_warbl(); }
+
+void vw_warbl_config(vw_warbl* w, int on, double breathGain, double gatePa, double maxBreath) {
+    if (std::isfinite(breathGain) && breathGain > 0) w->gain.store(breathGain);
+    if (std::isfinite(gatePa) && gatePa >= 0) w->gate.store(gatePa);
+    if (std::isfinite(maxBreath) && maxBreath > 0) w->maxBreath.store(maxBreath);
+    w->on.store(on != 0);
+}
+
+void vw_warbl_reset(vw_warbl* w) { w->resetReq.store(true); }
+
+void vw_warbl_feed(vw_warbl* w, int source, const unsigned char* d, int n) {
+    if (!d || n <= 0) return;
+    const int64_t t = nowNs();
+    if (w->resetReq.exchange(false)) w->input.reset();
+    vw::WarblConfig cfg;
+    cfg.breathGain = w->gain.load(); cfg.gatePa = w->gate.load(); cfg.maxBreath = w->maxBreath.load();
+    vw::WarblControls c;
+    int seqs[16], nSeqs = 0;
+    const int r = w->input.feed(source, d, n, cfg, c, seqs, nSeqs);
+    for (int i = 0; i < nSeqs; ++i) {
+        const int k = seqs[i] % vw_warbl::kRing;
+        w->ringNs[k].store(t, std::memory_order_relaxed);
+        w->ringSeq[k].store(seqs[i], std::memory_order_release);
+    }
+    w->calibrated.store(w->input.calibrated(), std::memory_order_relaxed);
+    if (r != vw::WarblInput::kControls) return;
+    w->samples.fetch_add(nSeqs > 0 ? nSeqs : 1, std::memory_order_relaxed);
+    for (int i = 0; i < vw::kWarblWhistleHoles; ++i) w->open[i].store(c.open[i], std::memory_order_relaxed);
+    w->breath.store(c.breath, std::memory_order_relaxed);
+    w->lastNs.store(t, std::memory_order_release);
+    if (w->on.load(std::memory_order_relaxed)) w->stamp(t);
+}
+
+void vw_warbl_mark_page(vw_warbl* w, int seq, double pageMs) {
+    if (w->on.load(std::memory_order_relaxed) && nowNs() - w->lastNs.load() < kWarblLiveNs) return;   // the app's own reading plays
+    if (seq >= 0) {
+        const int k = seq % vw_warbl::kRing;
+        if (w->ringSeq[k].load(std::memory_order_acquire) == seq) w->stamp(w->ringNs[k].load(std::memory_order_relaxed));
+    } else if (std::isfinite(pageMs) && pageMs > 0 && pageMs < 1000) {
+        w->stamp(nowNs() - (int64_t)(pageMs * 1e6));
+    }
+}
+
+void vw_warbl_stats_read(vw_warbl* w, vw_warbl_stats* out) {
+    const int n = w->count.exchange(0);
+    const int64_t sum = w->sumNs.exchange(0), mx = w->maxNs.exchange(0);
+    out->samples = w->samples.exchange(0);
+    out->measured = n;
+    out->meanMs = n > 0 ? sum / 1e6 / n : 0;
+    out->maxMs = mx / 1e6;
+    out->byApp = (w->on.load() && nowNs() - w->lastNs.load() < kWarblLiveNs) ? 1 : 0;
+    out->calibrated = w->calibrated.load() ? 1 : 0;
+}
+
+void vw_engine_attach_warbl(vw_engine* e, vw_warbl* w) { e->warbl.store(w, std::memory_order_release); }
 
 }  // extern "C"

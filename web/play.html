@@ -281,6 +281,8 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
         <dt>Delay</dt><dd id="latencyOut" title="From a finger or breath change to sound: the audio block, plus what this browser reports for its output. Fingers then follow within 2 ms (the last bit of closing a hole takes 4 ms more), breath over 8 ms. Bluetooth audio adds more than browsers report.">not started</dd>
       </dl>
       <label class="field" id="nativeRow" hidden title="The iPad app plays the whistles with its own audio engine (the same model in C++), for a shorter delay. Off: the page's web audio, as in a browser. The duduks and cornemuses use web audio for now."><span><input type="checkbox" id="nativeChk" checked> Native sound (whistles)</span></label>
+      <label class="field" id="nativeWarblRow" hidden title="With native sound: the app reads the WARBL itself, as each message arrives, instead of waiting for this page. Off: the page reads it and passes it on, as before, to compare the delay."><span><input type="checkbox" id="nativeWarblChk" checked> WARBL read by the app</span></label>
+      <label class="field" id="nativeBufRow" hidden title="The app's audio buffer. 32 frames saves about 0.7 ms if iOS grants it, but may crackle. The Delay line shows what iOS granted.">Audio buffer<select id="nativeBufSel"><option value="64">64 frames (1.3 ms)</option><option value="32">32 frames (0.7 ms)</option></select></label>
       <p class="note" id="midiNote"><b>WARBL:</b> needs a browser with Web MIDI, such as Chrome or Edge on a computer, or a Web MIDI browser on iPad. Safari has none; there, play with touch or the mouse.</p>
     </section>
     <section class="panel">
@@ -2271,10 +2273,12 @@ registerProcessor('whistle', WhistleProc);
 
 // The model wants openness (1 - cover), in its own hole order.
 function message() { return { holes: isReed() ? dudukOpen() : holes.map((h) => 1 - h), breath, lip, drone: droneCfg() }; }
-function send() {
+// seq: the WARBL stream sample this comes from (the app times the page's path by it); otherwise the send
+// time, for touch.
+function send(seq) {
   const m = message();
   if (node) node.port.postMessage(m); if (sp) sp.target = m;
-  if (nativeOn()) nativePost({ op: 'ctl', holes: m.holes, breath: m.breath });
+  if (nativeOn()) nativePost(Object.assign({ op: 'ctl', holes: m.holes, breath: m.breath }, seq === undefined ? { t: Date.now() } : { seq }));
 }
 
 // ---------------------------------------------------------------- Native sound (iPad app)
@@ -2283,12 +2287,21 @@ function send() {
 // and draws everything; it sends the instrument (vwNativeSpec), the controls and the room to the app, and
 // mutes its own worklet, which keeps running for MIDI out and recording. Other instruments stay on web audio.
 const NATIVE = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.vwaudio);
-let nativeWanted = NATIVE, nativeInfo = null;
-try { if (localStorage.getItem('vw.native') === 'off') nativeWanted = false; } catch (e) {}
+let nativeWanted = NATIVE, nativeInfo = null, nativeWarblWanted = true, nativeBuf = 64, appWait = null;
+try {
+  if (localStorage.getItem('vw.native') === 'off') nativeWanted = false;
+  if (localStorage.getItem('vw.nativeWarbl') === 'off') nativeWarblWanted = false;
+  if (localStorage.getItem('vw.nativeBuf') === '32') nativeBuf = 32;
+} catch (e) {}
 function nativePost(m) { if (NATIVE) try { window.webkit.messageHandlers.vwaudio.postMessage(m); } catch (e) {} }
 function nativeOn() { return NATIVE && nativeWanted && !!ctx && !!vwNativeSpec(wallMode, inst); }
 function nativePlaying() { return nativeOn() && !!nativeInfo && nativeInfo.running && nativeInfo.active; }
 function workletMute() { if (node) node.port.postMessage({ mute: muted || nativeOn() }); }
+// The WARBL read by the app (whistles with native sound): the page's breath scaling goes with it.
+function nativeWarblOn() { return nativeOn() && nativeWarblWanted && warblOn; }
+function nativeWarbl(reset) {
+  nativePost({ op: 'warbl', on: nativeWarblOn(), gain: breathGain, gate: breathGatePa(), max: MAX_BREATH, reset: !!reset });
+}
 function nativeRoom() { const r = ROOMS[room]; nativePost(Object.assign({ op: 'room' }, r || { t60: 0, wet: 0, pre: 0 })); }
 // The app's answer: sample rate, IO buffer and output delay (seconds), the output route's name, whether it
 // runs and plays. The output delay is the device's own (speakers vs headphones vs USB differ).
@@ -2309,7 +2322,21 @@ if (NATIVE) {
   chk.addEventListener('change', () => {
     nativeWanted = chk.checked;
     try { localStorage.setItem('vw.native', nativeWanted ? 'on' : 'off'); } catch (e) {}
-    sendWall(); send(); showEngine();
+    sendWall(); send(); showEngine(); nativeWarbl();
+  });
+  const wrow = document.getElementById('nativeWarblRow'), wchk = document.getElementById('nativeWarblChk');
+  wrow.hidden = false; wchk.checked = nativeWarblWanted;
+  wchk.addEventListener('change', () => {
+    nativeWarblWanted = wchk.checked; appWait = null;
+    try { localStorage.setItem('vw.nativeWarbl', nativeWarblWanted ? 'on' : 'off'); } catch (e) {}
+    nativeWarbl();
+  });
+  const brow = document.getElementById('nativeBufRow'), bsel = document.getElementById('nativeBufSel');
+  brow.hidden = false; bsel.value = String(nativeBuf);
+  bsel.addEventListener('change', () => {
+    nativeBuf = Number(bsel.value);
+    try { localStorage.setItem('vw.nativeBuf', String(nativeBuf)); } catch (e) {}
+    nativePost({ op: 'buffer', frames: nativeBuf });
   });
 }
 
@@ -2319,16 +2346,42 @@ if (NATIVE) {
 // No device names, no playing data. Silently nothing when the tracker isn't loaded or is blocked.
 function stat(name, data) { try { if (window.umami) window.umami.track(name, data); } catch (e) {} }
 
+// Native sound: the delay in three parts (Norm 2026-12-13).
+//  WARBL: half its stream's frame interval, the mean wait for the next frame (the iPad can't time the WARBL's
+//    insides, so this part is worked out, not measured). Touch: not timed (the screen's own delay).
+//  App: measured from a control's arrival in the app (a WARBL message, or the page's send for touch) to the
+//    audio block that plays it, plus the IO buffer.
+//  iPad: the output delay iOS reports for the route it names.
+function nativeDelay() {
+  const io = nativeInfo.ioBuffer * 1000, outL = nativeInfo.output * 1000, w = nativeInfo.warbl || {};
+  if (w.measured > 0) appWait = { mean: w.meanMs, max: w.maxMs, byApp: w.byApp };
+  const stream = warblOn && rawSeen && rawStats.rate > 0;   // half the time between its messages: the mean wait for the next one
+  const warblMs = stream ? 500 / rawStats.rate : null;
+  const app = io + (appWait ? appWait.mean : 0);
+  const parts = [];
+  if (stream) parts.push('WARBL ' + warblMs.toFixed(1));
+  else if (warblOn) parts.push('WARBL not timed');
+  else parts.push('touch not timed');
+  parts.push('app ' + (appWait ? '' : '\u2265 ') + app.toFixed(1));
+  parts.push('iPad ' + outL.toFixed(1) + (nativeInfo.route ? ' (' + nativeInfo.route + ')' : ''));
+  const total = outL + app + (warblMs || 0);
+  let detail = 'App: ' + (appWait ? 'waits ' + appWait.mean.toFixed(1) + ' ms for its audio block (longest ' + appWait.max.toFixed(1) + '), ' : '') +
+    'buffer ' + io.toFixed(1) + ' ms (' + Math.round(io * nativeInfo.sampleRate / 1000) + ' frames)';
+  if (warblOn) detail += '. WARBL read by the ' + (appWait && appWait.byApp ? 'app' : 'page') + (stream ? ', a message every ' + (1000 / rawStats.rate).toFixed(1) + ' ms' : '');
+  return '\u2248 ' + total.toFixed(1) + ' ms = ' + parts.join(' + ') + '\n' + detail;
+}
+
 // Delay readout: one audio block plus the output delay the browser reports. outputLatency settles after
 // sound starts and isn't in every browser (older Safari), so it is read again every 2 s.
 function showLatency() {
   const el = document.getElementById('latencyOut');
   const tick = () => {
     if (!ctx) return;
-    if (nativePlaying()) {   // the app's own output: its IO buffer plus the output delay iOS reports
-      const io = nativeInfo.ioBuffer * 1000, outL = nativeInfo.output * 1000;
-      el.textContent = '\u2248 ' + (io + outL).toFixed(1) + ' ms (buffer ' + io.toFixed(1) + ', output ' + outL.toFixed(1) +
-        (nativeInfo.route ? ' via ' + nativeInfo.route : '') + ')';
+    if (nativePlaying()) {
+      el.textContent = nativeDelay(); el.style.whiteSpace = 'pre-line';
+      el.title = 'In three parts. WARBL: half the time between its messages, the mean wait for the next one (worked out, not measured; its sensors add their own). ' +
+        'App: measured, from a change reaching the app to the audio that plays it, plus the audio buffer. iPad: the output delay iOS reports for that output. ' +
+        'By touch the screen adds its own, which is not counted. Fingers then follow within 2 ms, breath over 8 ms.';
       return;
     }
     const block = (sp ? 512 : 128) / ctx.sampleRate * 1000;
@@ -2415,7 +2468,7 @@ async function start() {
     document.getElementById('engineOut').textContent = 'ScriptProcessor fallback, ' + ctx.sampleRate + ' Hz (worklet: ' + (err && err.name || 'error') + ')';
     console.warn('[audio] AudioWorklet unavailable, using ScriptProcessor:', err);
   }
-  if (NATIVE) { nativeRoom(); nativePost({ op: 'mute', on: muted }); nativePost({ op: 'run', on: true }); }
+  if (NATIVE) { nativePost({ op: 'buffer', frames: nativeBuf }); nativeRoom(); nativePost({ op: 'mute', on: muted }); nativePost({ op: 'run', on: true }); nativeWarbl(); }
   sendWall();
   if (node) node.port.postMessage({ track: midiOn });
   workletMute();
@@ -2618,7 +2671,7 @@ function sendWall() {
   if (NATIVE && ctx) {
     const spec = nativeOn() && vwNativeSpec(wallMode, inst);
     nativePost(spec ? Object.assign({ op: 'flue' }, spec) : { op: 'off' });
-    workletMute(); showEngine();
+    workletMute(); showEngine(); nativeWarbl();
   }
   if (sp && sp.whistle) {
     const v = vwMakeVariant(wallMode, ctx.sampleRate * sp.factor, inst);
@@ -2659,6 +2712,7 @@ let breathGain = BREATH_GAIN_TUNED / effort;
   sel.addEventListener('change', () => {
     effort = Number(sel.value); breathGain = BREATH_GAIN_TUNED / effort;
     try { localStorage.setItem('vw.effort', String(effort)); } catch (e) {}
+    if (typeof nativeWarbl === 'function') nativeWarbl();
   });
 }
 // Room: a short, dark reverb around the instrument (Norm 2026-12-03: the pipes sound dry; sweeten them,
@@ -2778,13 +2832,14 @@ async function connectMidi() {
 // Stream health, shown on the MIDI chip once a second: samples/s, lost (sequence gaps),
 // bad messages (wrong length or count), duplicates, and the longest gap between samples
 // by the WARBL's own clock (so host scheduling jitter doesn't count).
-const rawStats = { frames: 0, dropped: 0, bad: 0, dup: 0, lastSeq: -1, lastTs: -1, maxGap: 0, totalFrames: 0, totalDropped: 0, totalBad: 0, totalDup: 0 };
+const rawStats = { msgs: 0, rate: 0, frames: 0, dropped: 0, bad: 0, dup: 0, lastSeq: -1, lastTs: -1, maxGap: 0, totalFrames: 0, totalDropped: 0, totalBad: 0, totalDup: 0 };
 // macOS can expose the same WARBL through more than one MIDI input; take the stream
 // from the first input that sends it, and count repeats of the same sequence as duplicates.
 let rawInputId = null;
 function showRawStats() {
   const s = rawStats;
   s.totalFrames += s.frames; s.totalDropped += s.dropped; s.totalBad += s.bad; s.totalDup += s.dup;
+  s.rate = s.msgs || 0; s.msgs = 0;                    // messages per second: what the Delay line's WARBL part goes by
   const chip = document.getElementById('midiChip');
   chip.textContent = `WARBL: sensor stream · ${s.frames}/s · lost ${s.dropped} · bad ${s.bad} · dup ${s.dup} · max gap ${s.maxGap.toFixed(1)} ms`;
   chip.title = `Totals: ${s.totalFrames} samples, ${s.totalDropped} lost, ${s.totalBad} bad, ${s.totalDup} duplicate${streamInfo ? ', firmware ' + streamInfo.firmware : ', no calibration yet'}${rawInputId ? ', input ' + rawInputId : ''}`;
@@ -2800,6 +2855,7 @@ function onStreamMessage(d, type) {
     else if (type === WS.BATCH) msg = WS.decodeBatch(d);
     else return;                                               // unknown types: ignore
   } catch (e) { rawStats.bad++; return; }
+  rawStats.msgs++;
   let fresh = null;
   for (const smp of msg.samples) {
     if (smp.seq === rawStats.lastSeq) { rawStats.dup++; continue; }
@@ -2827,7 +2883,7 @@ function onStreamMessage(d, type) {
   if (bell !== null) bellCov = bell;
   const pa = WS.gatePa(Math.max(0, WS.pressurePa(streamInfo, fresh.pressure)), breathGatePa()) * breathGain;   // gate: a still WARBL's jitter is no breath
   breath = Math.min(MAX_BREATH, pa / 1500);
-  send();                                              // to the audio engine every frame
+  send(fresh.seq);                                     // to the audio engine every frame
   scheduleUi();                                        // screen at display rate
 }
 function onMidi(ev) {
@@ -2859,7 +2915,8 @@ function onMidi(ev) {
 }
 // Norm 2026-12-04: lit while connected, and then reads 'Disconnect WARBL'.
 function showWarbl(on) {
-  warblOn = on;
+  warblOn = on; appWait = null;
+  nativeWarbl(on);                                     // the app reads it too (whistles, native sound); a new calibration on connect
   const b = document.getElementById('midiBtn');
   b.textContent = on ? 'Disconnect WARBL' : 'Connect WARBL';
   b.classList.toggle('on', on); b.classList.toggle('ghost', !on); b.setAttribute('aria-pressed', String(on));

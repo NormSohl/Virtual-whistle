@@ -19,8 +19,13 @@ import WebKit
 final class NativeAudio: NSObject, WKScriptMessageHandler {
     weak var webView: WKWebView?
 
-    /// 64 frames at 48 kHz. iOS rounds to what the hardware allows.
-    static let preferredIOBuffer = 64.0 / 48000.0
+    /// The IO buffer asked for, in frames at 48 kHz: 64 (default) or 32, the page's choice ("buffer" op).
+    /// iOS rounds to what the hardware allows; the Delay line shows what it granted.
+    private var bufferFrames = 64.0
+
+    /// The WARBL read in the app (dsp/warbl.hpp). Lives as long as the app, so CoreMIDI's thread can feed it.
+    nonisolated let warbl = WarblHandle()
+    private var ticks = 0
 
     private let audio = AVAudioEngine()
     private var source: AVAudioSourceNode?
@@ -58,6 +63,22 @@ final class NativeAudio: NSObject, WKScriptMessageHandler {
                 for (i, o) in holes.enumerated() { vw_engine_set_hole(e, Int32(i), o.floatValue) }
             }
             if let b = body["breath"] as? NSNumber { vw_engine_set_breath(e, b.floatValue) }
+            // Timing: a WARBL stream sample by its number, or a touch by the page's send time (ms since 1970).
+            let seq = (body["seq"] as? NSNumber)?.int32Value ?? -1
+            var pageMs = 0.0
+            if seq < 0, let t = (body["t"] as? NSNumber)?.doubleValue { pageMs = Date().timeIntervalSince1970 * 1000 - t }
+            vw_warbl_mark_page(warbl.ptr, seq, pageMs)
+        case "warbl":
+            vw_warbl_config(warbl.ptr, (body["on"] as? Bool ?? false) ? 1 : 0,
+                            (body["gain"] as? NSNumber)?.doubleValue ?? 0.75,
+                            (body["gate"] as? NSNumber)?.doubleValue ?? 8,
+                            (body["max"] as? NSNumber)?.doubleValue ?? 1.25)
+            if body["reset"] as? Bool ?? false { vw_warbl_reset(warbl.ptr) }
+        case "buffer":
+            let f = (body["frames"] as? NSNumber)?.doubleValue ?? 64
+            bufferFrames = f == 32 ? 32 : 64
+            try? AVAudioSession.sharedInstance().setPreferredIOBufferDuration(bufferFrames / 48000.0)
+            report()
         case "flue":
             lastSpec = body
             prepare()
@@ -88,7 +109,7 @@ final class NativeAudio: NSObject, WKScriptMessageHandler {
     /// rate changed, e.g. new headphones).
     private func prepare() {
         let session = AVAudioSession.sharedInstance()
-        try? session.setPreferredIOBufferDuration(Self.preferredIOBuffer)
+        try? session.setPreferredIOBufferDuration(bufferFrames / 48000.0)
         let rate = audio.outputNode.outputFormat(forBus: 0).sampleRate > 0
             ? audio.outputNode.outputFormat(forBus: 0).sampleRate : session.sampleRate
         if engine != nil, rate == sampleRate { return }
@@ -101,6 +122,7 @@ final class NativeAudio: NSObject, WKScriptMessageHandler {
         sampleRate = rate
         guard let e = vw_engine_create(rate) else { error = "engine did not start"; return }
         engine = e
+        vw_engine_attach_warbl(e, warbl.ptr)
         let format = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 2)!
         let node = Self.makeSource(engine: e, format: format)
         source = node
@@ -108,7 +130,7 @@ final class NativeAudio: NSObject, WKScriptMessageHandler {
         audio.connect(node, to: audio.mainMixerNode, format: format)
         if collector == nil {
             collector = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
-                MainActor.assumeIsolated { if let e = self?.engine { vw_engine_collect(e) } }
+                MainActor.assumeIsolated { self?.tick() }
             }
         }
         vw_engine_set_mute(e, muted ? 1 : 0)
@@ -167,6 +189,13 @@ final class NativeAudio: NSObject, WKScriptMessageHandler {
         _ = vw_engine_set_room(e, num("t60"), num("wet"), num("pre"))
     }
 
+    /// Every 0.25 s: free what the audio thread let go; every second, tell the page the delays.
+    private func tick() {
+        if let e = engine { vw_engine_collect(e) }
+        ticks += 1
+        if ticks % 4 == 0, wantRun { report() }
+    }
+
     /// Tells the page what is playing and the delay of this output path.
     private func report() {
         guard let web = webView else { return }
@@ -176,12 +205,31 @@ final class NativeAudio: NSObject, WKScriptMessageHandler {
             "ioBuffer": session.ioBufferDuration,
             "output": session.outputLatency,
             "route": session.currentRoute.outputs.map { $0.portName }.joined(separator: " + "),
+            "bufferFrames": bufferFrames,
             "running": audio.isRunning,
             "active": lastSpec != nil && error == nil,
         ]
         if let error { info["error"] = error }
+        var st = vw_warbl_stats()
+        vw_warbl_stats_read(warbl.ptr, &st)
+        info["warbl"] = ["samples": Int(st.samples), "measured": Int(st.measured), "meanMs": st.meanMs,
+                         "maxMs": st.maxMs, "byApp": st.byApp == 1, "calibrated": st.calibrated == 1]
         guard let json = try? JSONSerialization.data(withJSONObject: info),
               let text = String(data: json, encoding: .utf8) else { return }
         web.evaluateJavaScript("window.__vwNative && window.__vwNative(\(text))", completionHandler: nil)
+    }
+}
+
+/// The app's one vw_warbl, shared with CoreMIDI's thread (MIDIEngine.tap). Never freed: the MIDI and audio
+/// threads may use it at any time.
+final class WarblHandle: @unchecked Sendable {
+    let ptr: OpaquePointer = vw_warbl_create()
+
+    /// CoreMIDI's thread: one whole message from input `source`.
+    func feed(source: Int32, _ bytes: [UInt8]) {
+        bytes.withUnsafeBufferPointer { b in
+            guard let p = b.baseAddress else { return }
+            vw_warbl_feed(ptr, source, p, Int32(b.count))
+        }
     }
 }
