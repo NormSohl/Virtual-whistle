@@ -63,6 +63,21 @@ img = np.where(inwin[..., None], bore, img)
 # Windway exit: the thin black slot at the top of the window, and the bevelled block end above it.
 slot = (x > x0) & (x < x1) & (y >= yt) & (y < yt + 0.010)
 img = np.where(slot[..., None], np.array([0.02, 0.012, 0.008]), img)
+# Just for fun (Norm 2026-12-12): a green oscilloscope trace in the window, a reedy wave with a few harmonics.
+# Drawn as a line, with a blurred copy for the phosphor glow.
+from PIL import ImageDraw, ImageFilter
+wy0, wy1 = yt + 0.012, yl - 0.008
+xs = np.linspace(x0, x1, 1200)
+ph = (xs - x0) / (x1 - x0) * 2 * np.pi * 2.5
+wave = np.sin(ph) + 0.45 * np.sin(2 * ph + 0.6) + 0.22 * np.sin(3 * ph + 1.4) + 0.10 * np.sin(5 * ph + 0.3)
+ys = (wy0 + wy1) / 2 - (wy1 - wy0) * 0.36 / 1.6 * wave
+layer = Image.new('L', (S, S), 0)
+ImageDraw.Draw(layer).line(list(zip(xs * S, ys * S)), fill=255, width=int(0.006 * S), joint='curve')
+core = np.asarray(layer.filter(ImageFilter.GaussianBlur(2)), dtype=np.float32) / 255
+glow = np.asarray(layer.filter(ImageFilter.GaussianBlur(0.012 * S)), dtype=np.float32) / 255
+tr = np.clip(core + 1.8 * glow, 0, 1.3) * (inwin & (y > yt + 0.010))
+img = img + tr[..., None] * np.array([0.25, 1.0, 0.40])
+
 # The block ends flush with the window's top edge (Norm 2026-12-12: it must not protrude): just a crisp
 # lit edge on the pipe's surface there.
 lip = (x > x0) & (x < x1) & (y >= yt - 0.003) & (y < yt)
