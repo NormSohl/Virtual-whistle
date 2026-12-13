@@ -718,8 +718,13 @@ async function start() {
   showLatency();
   const modelSrc = document.getElementById('modelSrc').textContent;
   try {
-    const url = URL.createObjectURL(new Blob([modelSrc + '\n' + PROC], { type: 'application/javascript' }));
-    await ctx.audioWorklet.addModule(url);
+    // A blob: module first; where that is refused (WebKit on a page without a secure origin), a data: one.
+    const src = modelSrc + '\n' + PROC;
+    const urls = [() => URL.createObjectURL(new Blob([src], { type: 'application/javascript' })),
+      () => 'data:application/javascript;base64,' + btoa(unescape(encodeURIComponent(src)))];
+    let firstErr = null, loaded = false;
+    for (const u of urls) { try { await ctx.audioWorklet.addModule(u()); loaded = true; break; } catch (e) { firstErr = firstErr || e; } }
+    if (!loaded) throw firstErr;
     node = new AudioWorkletNode(ctx, 'whistle', { outputChannelCount: [2] });
     node.connect(roomInput());
     node.port.onmessage = (e) => { if (e.data.trk) onTrack(e.data); else onRecBlock(e); };

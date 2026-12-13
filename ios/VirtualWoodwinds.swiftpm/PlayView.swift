@@ -28,12 +28,22 @@ struct PlayView: UIViewRepresentable {
         if #available(iOS 16.4, *) { web.isInspectable = true }       // Safari on a Mac can inspect it
         bridge.webView = web
 
-        if let page = Self.bundledPage() {
-            web.loadFileURL(page, allowingReadAccessTo: page.deletingLastPathComponent())
-        } else {
-            web.load(URLRequest(url: Self.livePage))
-        }
+        Self.loadPage(into: web)
         return web
+    }
+
+    /// The bundled page is loaded as text with an https base address, not as a file: a file: page has no
+    /// secure origin, and WebKit then refuses the page's AudioWorklet (AbortError, Norm's iPad 2026-12-12),
+    /// leaving the slower ScriptProcessor fallback (512-sample blocks, audio on the main thread: crackle, +8 ms).
+    /// The page makes no network requests, so the base address only gives it an origin (and its own storage).
+    static let pageOrigin = URL(string: "https://woodwind.sohl.com/ipad-app/")!
+
+    @MainActor static func loadPage(into web: WKWebView) {
+        if let page = bundledPage(), let html = try? String(contentsOf: page, encoding: .utf8) {
+            web.loadHTMLString(html, baseURL: pageOrigin)
+        } else {
+            web.load(URLRequest(url: livePage))
+        }
     }
 
     func updateUIView(_ web: WKWebView, context: Context) {}
@@ -138,6 +148,6 @@ final class MIDIBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate, 
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         opened = false
-        webView.reload()
+        PlayView.loadPage(into: webView)   // not reload(): that would fetch the base address from the network
     }
 }
