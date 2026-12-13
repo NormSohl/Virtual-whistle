@@ -19,9 +19,9 @@ import WebKit
 final class NativeAudio: NSObject, WKScriptMessageHandler {
     weak var webView: WKWebView?
 
-    /// The IO buffer asked for, in frames at 48 kHz: 64 (default) or 32, the page's choice ("buffer" op).
-    /// iOS rounds to what the hardware allows; the Delay line shows what it granted.
-    private var bufferFrames = 64.0
+    /// The IO buffer asked for, in frames at 48 kHz: 32 (default; clean on Norm's iPad Pro, Dec 13) or 64, the
+    /// page's choice ("buffer" op). iOS rounds to what the hardware allows; the Delay line shows what it granted.
+    private var bufferFrames = 32.0
 
     /// The WARBL read in the app (dsp/warbl.hpp). Lives as long as the app, so CoreMIDI's thread can feed it.
     nonisolated let warbl = WarblHandle()
@@ -75,8 +75,8 @@ final class NativeAudio: NSObject, WKScriptMessageHandler {
                             (body["max"] as? NSNumber)?.doubleValue ?? 1.25)
             if body["reset"] as? Bool ?? false { vw_warbl_reset(warbl.ptr) }
         case "buffer":
-            let f = (body["frames"] as? NSNumber)?.doubleValue ?? 64
-            bufferFrames = f == 32 ? 32 : 64
+            let f = (body["frames"] as? NSNumber)?.doubleValue ?? 32
+            bufferFrames = f == 64 ? 64 : 32
             try? AVAudioSession.sharedInstance().setPreferredIOBufferDuration(bufferFrames / 48000.0)
             report()
         case "flue":
