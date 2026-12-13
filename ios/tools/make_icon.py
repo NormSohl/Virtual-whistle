@@ -105,5 +105,8 @@ img = np.where(ol[..., None], img * 0.8, img)
 # Gentle vignette.
 v = 1 - 0.25 * (((x - 0.5) ** 2 + (y - 0.45) ** 2) / 0.5)
 img = np.clip(img * v[..., None], 0, 1)
+# Crop the sides and bottom (Norm 2026-12-12) so the window fills more of the icon; top stays.
+CL, CT, CS = 0.09, 0.0, 0.82
+img = img[int(CT * S):int((CT + CS) * S), int(CL * S):int((CL + CS) * S)]
 im = Image.fromarray((img ** (1 / 1.05) * 255).astype(np.uint8), 'RGB').resize((1024, 1024), Image.LANCZOS)
 im.save(sys.argv[1] if len(sys.argv) > 1 else 'AppIcon.png')
