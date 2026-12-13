@@ -601,6 +601,11 @@ class WhistleProc extends AudioWorkletProcessor {
     this.tHoles = [0,0,0,0,0,0,1,0,0,0,0,0]; this.cHoles = [0,0,0,0,0,0,1,0,0,0,0,0];   // up to 12 holes (duduk: 10)
     this.tBreath = 0; this.cBreath = 0; this.lip = 0;
     this.gain = 0.0006;   // raw model peaks ~1100 at full second-octave breath
+    // Whistles: soft notes lifted (Norm 2026-12-12: the low octave was too weak beside the reeds). A slow level
+    // follower adds up to LIFT_MAX dB below LIFT_T dBFS (2:1), none for tails and near-silence; reeds unchanged.
+    this.lift = true; this.env = 0; this.lg = 0;
+    this.kA = 1 - Math.exp(-1 / (0.010 * sampleRate)); this.kR = 1 - Math.exp(-1 / (0.150 * sampleRate));
+    this.kG = 1 - Math.exp(-1 / (0.030 * sampleRate));
     this.rec = false;
     // MIDI out: the tracker listens to the model before the mute, so MIDI keeps working with audio muted.
     this.mute = false; this.track = false;
@@ -616,7 +621,7 @@ class WhistleProc extends AudioWorkletProcessor {
         // doesn't cover keep their current value (a missing target made NaN, which silenced every model after).
         for (let i = 0; i < this.cHoles.length; i++) if (!Number.isFinite(this.cHoles[i])) this.cHoles[i] = 0;
         for (let i = 0; i < v.w.nh; i++) v.w.setOpenness(i, this.cHoles[i], true);
-        this.w = v.w; this.gain = 0.0006 * v.rawGain;
+        this.w = v.w; this.gain = 0.0006 * v.rawGain; this.lift = !VW_INSTRUMENTS[e.data.inst].reed;
         if (this.w.setDrone) this.w.setDrone(this.droneCfg || null);
         this.tr = new VwPitchTracker(sampleRate, VW_INSTRUMENTS[e.data.inst].tracker || {});
         return;
@@ -653,7 +658,16 @@ class WhistleProc extends AudioWorkletProcessor {
         acc += v; dry += this.w.dry === undefined ? v : this.w.dry;   // drones: the tracker hears the chanter only
       }
       this.lin[k] = this.gain * dry / this.factor;
-      this.y[k] = Math.tanh(this.gain * acc / this.factor);   // soft limit
+      let v = this.gain * acc / this.factor;
+      if (this.lift) {
+        const m = v * v; this.env += (m > this.env ? this.kA : this.kR) * (m - this.env);
+        const L = 10 * Math.log10(this.env + 1e-20);
+        let g = L < VW_LIFT_T ? Math.min(VW_LIFT_MAX, 0.5 * (VW_LIFT_T - L)) : 0;
+        g *= Math.min(1, Math.max(0, (L + 60) / 15));   // fades out between -45 and -60 dBFS
+        this.lg += this.kG * (g - this.lg);
+        v *= Math.pow(10, this.lg / 20);
+      }
+      this.y[k] = Math.tanh(v);   // soft limit
       out[k] = this.mute ? 0 : this.y[k];
     }
     if (this.track) {
@@ -669,6 +683,7 @@ class WhistleProc extends AudioWorkletProcessor {
     return true;
   }
 }
+const VW_LIFT_T = -8, VW_LIFT_MAX = 9;   // dBFS where the lift starts, most it adds (dB)
 registerProcessor('whistle', WhistleProc);
 `;
 
@@ -718,8 +733,13 @@ async function start() {
   showLatency();
   const modelSrc = document.getElementById('modelSrc').textContent;
   try {
-    const url = URL.createObjectURL(new Blob([modelSrc + '\n' + PROC], { type: 'application/javascript' }));
-    await ctx.audioWorklet.addModule(url);
+    // A blob: module first; where that is refused (WebKit on a page without a secure origin), a data: one.
+    const src = modelSrc + '\n' + PROC;
+    const urls = [() => URL.createObjectURL(new Blob([src], { type: 'application/javascript' })),
+      () => 'data:application/javascript;base64,' + btoa(unescape(encodeURIComponent(src)))];
+    let firstErr = null, loaded = false;
+    for (const u of urls) { try { await ctx.audioWorklet.addModule(u()); loaded = true; break; } catch (e) { firstErr = firstErr || e; } }
+    if (!loaded) throw firstErr;
     node = new AudioWorkletNode(ctx, 'whistle', { outputChannelCount: [2] });
     node.connect(roomInput());
     node.port.onmessage = (e) => { if (e.data.trk) onTrack(e.data); else onRecBlock(e); };
@@ -956,6 +976,8 @@ instSel.addEventListener('change', () => {
   try { localStorage.setItem(INST_KEY, inst); } catch (e) {}
   stat('instrument', { instrument: inst });
   applyInstrument();
+  const r = roomFor(inst);   // each instrument keeps its own room
+  if (r !== room) { room = r; document.getElementById('roomSel').value = r; setRoom(); }
 });
 
 // Generation D with wall losses only in note tails (Norm's choice by ear, 2026-11-10; the page no longer
@@ -1010,8 +1032,18 @@ let breathGain = BREATH_GAIN_TUNED / effort;
 // The browser has no reverb presets; these are ours: t60 (s), wet level, predelay (s).
 // Recordings, MIDI out and the pitch readout take the engine's own output, before the room.
 const ROOMS = { off: null, small: { t60: 0.45, wet: 0.30, pre: 0.006 }, room: { t60: 0.8, wet: 0.30, pre: 0.012 } };
-let room = 'small', roomBus = null, roomWet = null, roomConv = null;
-try { const v = localStorage.getItem('vw.room'); if (v in ROOMS) room = v; } catch (e) {}
+// The room is saved per instrument (Norm 2026-12-12: the duduks start with reverb on, in the larger room).
+// Without a saved one: the instrument's default, else the room saved before rooms were per instrument, else small.
+const ROOM_KEY = 'vw.room.', ROOM_DEFAULT = { duduk: 'room', dudukX: 'room' };
+function roomFor(key) {
+  try {
+    const v = localStorage.getItem(ROOM_KEY + key); if (v in ROOMS) return v;
+    if (ROOM_DEFAULT[key]) return ROOM_DEFAULT[key];
+    const old = localStorage.getItem('vw.room'); if (old in ROOMS) return old;
+  } catch (e) {}
+  return ROOM_DEFAULT[key] || 'small';
+}
+let room = roomFor(inst), roomBus = null, roomWet = null, roomConv = null;
 function roomImpulse(sr, r) {
   const n = Math.ceil((r.pre + r.t60) * sr), buf = ctx.createBuffer(2, n, sr), p0 = Math.round(r.pre * sr);
   let seed = 12345;
@@ -1051,7 +1083,7 @@ function setRoom() {
   sel.value = room;
   sel.addEventListener('change', () => {
     room = sel.value; setRoom();
-    try { localStorage.setItem('vw.room', room); } catch (e) {}
+    try { localStorage.setItem(ROOM_KEY + inst, room); } catch (e) {}
   });
 }
 function scheduleUi() {
@@ -1259,6 +1291,13 @@ const MOTION_CCS = [['off', 'Off'], ['16', 'CC 16 GP 1'], ['17', 'CC 17 GP 2'], 
 const motionCc = { x: '16', y: '17', r: '18', b: '19' };
 let bellInvert = false;
 let motionZero = null, motionLast = { x: -1, y: -1, r: -1, b: -1 }, motionUi = null;
+// Norm 2026-12-12: the Center position is saved (per browser). Without a saved one, the first reading is the centre.
+const ZERO_KEY = 'vw.motionZero';
+let zeroSaved = false, zeroToSave = false;
+try {
+  const z = JSON.parse(localStorage.getItem(ZERO_KEY));
+  if (z && ['x', 'y', 'r'].every((k) => Number.isFinite(z[k]))) { motionZero = { x: z.x, y: z.y, r: z.r }; zeroSaved = true; }
+} catch (e) {}
 function loadPrefs() { try { return JSON.parse(localStorage.getItem(PREF_KEY)) || {}; } catch (e) { return {}; } }
 function savePrefs() { try { localStorage.setItem(PREF_KEY, JSON.stringify({ out: midiOut && midiOut.name, ch: midiCh, cc: breathCc, br: bendRange, mo: motionCc, bi: bellInvert })); } catch (e) {} }
 
@@ -1279,7 +1318,10 @@ function wrap180(d) { return ((d + 540) % 360) - 180; }
 function onMotion(msg, bell) {
   const a = { x: msg.yaw, y: msg.elevation, r: msg.roll };
   if (!Number.isFinite(a.x)) return;
-  if (!motionZero) motionZero = a;          // bars run whenever the stream does; CCs only while MIDI out is on
+  if (!motionZero) {                        // bars run whenever the stream does; CCs only while MIDI out is on
+    motionZero = a;
+    if (zeroToSave) { zeroToSave = false; zeroSaved = true; try { localStorage.setItem(ZERO_KEY, JSON.stringify(a)); } catch (e) {} }
+  }
   // Duduk lip from tilt (Y = elevation): LIP_SPAN degrees gives a full bend. Sign: elevation up is positive,
   // so tilting the end down bends down (unless inverted).
   if (VW_INSTRUMENTS[inst].lip && lipSrc !== 'off') {
@@ -1318,7 +1360,7 @@ for (const sel of document.querySelectorAll('.motion select')) {
     motionCc[k] = sel.value; motionLast[k] = -1; savePrefs();
   });
 }
-const centerMotion = () => { motionZero = null; motionLast = { x: -1, y: -1, r: -1, b: -1 }; lipTilt = 0; setLip(); };
+const centerMotion = () => { motionZero = null; zeroToSave = true; motionLast = { x: -1, y: -1, r: -1, b: -1 }; lipTilt = 0; setLip(); };
 document.getElementById('motionCenterBtn').addEventListener('click', centerMotion);
 document.getElementById('lipCenterBtn').addEventListener('click', centerMotion);   // Norm 2026-12-04
 const bellInvertEl = document.getElementById('bellInvert');
@@ -1423,7 +1465,7 @@ async function toggleMidiOut() {
     if (!navigator.requestMIDIAccess) { const c = document.getElementById('midiOutChip'); c.textContent = 'No Web MIDI here'; c.className = 'chip err'; return; }
     try { await getMidiAccess(); } catch (e) { const c = document.getElementById('midiOutChip'); c.textContent = 'MIDI blocked'; c.className = 'chip err'; return; }
     if (!midiAccess.vwWatching) { midiAccess.vwWatching = true; midiAccess.addEventListener('statechange', (e) => { if (midiOn && e.port.type === 'output') listOutputs(); }); }
-    midiOn = true; motionZero = null; motionLast = { x: -1, y: -1, r: -1, b: -1 };
+    midiOn = true; if (!zeroSaved) motionZero = null; motionLast = { x: -1, y: -1, r: -1, b: -1 };
     listOutputs();
     if (midiOut) sendBendRange();
     if (!ctx) await start();
