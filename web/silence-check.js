@@ -244,6 +244,38 @@ if (flag('--demo')) {
   }
   process.exit(0);
 }
+// --ramp: breath swells from rest to PEAK Pa and back (still WARBL, normal jitter), per fingering, dam on and off.
+// Reports the output peak, any sample past full scale, and pops: 2 ms windows whose level jumps more than 9 dB
+// above the window before while the breath only rose a little (a smooth swell rises well under 1 dB per 2 ms).
+if (flag('--ramp')) {
+  const PEAK = +(opt('--peak') || 1200), UP = +(opt('--up') || 2);
+  const F = [[1, 1, 1, 1, 1, 1, 1], [1, 1, 1, 0, 0, 0, 1], [1, 0, 0, 0, 0, 0, 1]];
+  for (const inst of (opt('--inst') || 'duduk').split(',')) {
+    const I = INSTS[inst];
+    for (const [dName, drone] of [['dam off', null], ['dam on', I.drones ? { on: true, level: 0.6, note: I.droneDefault } : null]]) {
+      if (dName === 'dam on' && !drone) continue;
+      for (const c of F) {
+        const st = (pa) => base(Object.assign({ drone, covered: c, pa }, JITTER));
+        const y = run(inst, drone, [[0.3, st(0)], [UP, (t) => st(PEAK * t / UP)], [0.5, st(PEAK)], [UP, (t) => st(PEAK * (1 - t / UP))], [0.3, st(0)]], 0);
+        const W = Math.round(0.002 * SR), lv = [];
+        for (let i = 0; i + W <= y.length; i += W) { let s = 0; for (let j = i; j < i + W; j++) s += y[j] * y[j]; lv.push(Math.sqrt(s / W)); }
+        const pops = [];
+        for (let k = 2; k < lv.length; k++) {
+          const a = Math.max(lv[k - 1], lv[k - 2]);
+          if (lv[k] > 1e-3 && (a < 1e-6 || 20 * Math.log10(lv[k] / a) > 9)) pops.push(k * W / SR);
+        }
+        let over = 0, pk = 0; for (const v of y) { const a = Math.abs(v); if (a > pk) pk = a; if (a > 1) over++; }
+        const tag = `${inst}-${dName.replace(' ', '')}-${c.join('')}`;
+        if (flag('--wav')) wav16(path.join(outDir, `ramp-${tag}.wav`), y);
+        // breath (Pa) at each pop: rising 0.3..0.3+UP, falling after the hold
+        const paAt = (t) => (t < 0.3 ? 0 : t < 0.3 + UP ? PEAK * (t - 0.3) / UP : t < 0.8 + UP ? PEAK : t < 0.8 + 2 * UP ? PEAK * (1 - (t - 0.8 - UP) / UP) : 0);
+        console.log(`${tag} | peak ${db(pk).toFixed(1)} dBFS${over ? `, ${over} samples past full scale` : ''} | pops ${pops.length}` +
+          (pops.length ? ': ' + pops.slice(0, 8).map((t) => `${t.toFixed(3)} s (${Math.round(paAt(t))} Pa)`).join(', ') : ''));
+      }
+    }
+  }
+  process.exit(0);
+}
 // --fingers: breath at rest the whole time (still WARBL, normal jitter, or --still-breath for a perfectly still
 // pressure sensor), fingers moving in six sections. Writes the clip and its +30 dB copy, and per section the level,
 // the strongest spectrum peaks, and the pitch the same fingering plays when blown, to hear whether the rest noise
@@ -262,8 +294,10 @@ if (opt('--offsets')) {
     const blow = I.reed ? 500 : 250;
     const at = run(inst, null, [[0.5, base(JITTER)], [0.5, (t) => base(Object.assign({ pa: blow * Math.min(1, t / 0.02) }, JITTER))]], 0);
     let k = Math.round(0.5 * SR); while (k < at.length && Math.abs(at[k]) < 0.0316) k++;
+    if (flag('--attack-env')) { const W = 192, L = []; for (let i = Math.round(0.5 * SR); i < Math.round(0.62 * SR); i += W) { let q = 0; for (let j = i; j < i + W; j++) q += at[j] * at[j]; L.push(db(Math.sqrt(q / W)).toFixed(0)); } console.log(inst, 'attack, 4 ms levels:', L.join(' ')); }
+    let k2 = Math.round(0.5 * SR); while (k2 < at.length && Math.abs(at[k2]) < 0.1) k2++;
     console.log(inst, '|', line.join(', '), `| swell to 100 Pa: ${sw.zero ? 'silent' : 'rms ' + sw.rmsDb.toFixed(0) + ', peak ' + sw.peakDb.toFixed(0)}`,
-      `| attack reaches -30 dBFS after ${((k / SR - 0.5) * 1000).toFixed(1)} ms`);
+      `| attack reaches -30 dBFS after ${((k / SR - 0.5) * 1000).toFixed(1)} ms, -20 dBFS after ${((k2 / SR - 0.5) * 1000).toFixed(1)} ms`);
   }
   process.exit(0);
 }
