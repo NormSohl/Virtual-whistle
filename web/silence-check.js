@@ -276,6 +276,21 @@ if (flag('--ramp')) {
   }
   process.exit(0);
 }
+// --levels: steady notes at a range of WARBL pressures, per instrument: output rms (after the page's gain and soft
+// limit, before the room) and the strongest frequency, to compare loudness across instruments and registers.
+if (flag('--levels')) {
+  const pas = (opt('--pas') || '50,100,150,200,300,400,600,800,1000').split(',').map(Number);
+  for (const inst of (opt('--inst') || 'generationD,duduk,cornemuseGStaple').split(',')) {
+    const row = [];
+    for (const pa of pas) {
+      const y = run(inst, null, [[1.2, base({ covered: [1, 1, 1, 0, 0, 0, 1], pa })]], 0.8);
+      const r = measure(y);
+      row.push(`${pa} Pa ${r.zero ? '-' : r.rmsDb.toFixed(1) + ' dB ' + (r.peaks[0] ? r.peaks[0].hz + ' Hz' : '')}`);
+    }
+    console.log(inst + ': ' + row.join(' | '));
+  }
+  process.exit(0);
+}
 // --fingers: breath at rest the whole time (still WARBL, normal jitter, or --still-breath for a perfectly still
 // pressure sensor), fingers moving in six sections. Writes the clip and its +30 dB copy, and per section the level,
 // the strongest spectrum peaks, and the pitch the same fingering plays when blown, to hear whether the rest noise
