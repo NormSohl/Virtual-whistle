@@ -223,7 +223,7 @@ final class NativeAudio: NSObject, WKScriptMessageHandler {
 /// The app's one vw_warbl, shared with CoreMIDI's thread (MIDIEngine.tap). Never freed: the MIDI and audio
 /// threads may use it at any time.
 final class WarblHandle: @unchecked Sendable {
-    let ptr: OpaquePointer = vw_warbl_create()
+    let ptr: OpaquePointer = vw_warbl_create()!   // a C struct the size of a few atomics; never nil
 
     /// CoreMIDI's thread: one whole message from input `source`.
     func feed(source: Int32, _ bytes: [UInt8]) {
