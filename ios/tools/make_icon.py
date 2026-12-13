@@ -1,5 +1,5 @@
 """App icon: a close-up of a recorder's window (windway exit above, sharp labium edge and its ramp below)
-on warm boxwood. Drawn at 2x and shrunk for clean edges. python3 ios/tools/make_icon.py OUT.png"""
+on rosewood. Drawn at 2x and shrunk for clean edges. python3 ios/tools/make_icon.py OUT.png"""
 import sys
 import numpy as np
 from PIL import Image
@@ -8,27 +8,10 @@ S = 2048
 y, x = np.mgrid[0:S, 0:S].astype(np.float32) / S
 rng = np.random.default_rng(7)
 
-# Boxwood: honey base, fine wavy grain running along the pipe (vertical), a few darker growth lines.
 def smooth_noise(n, scale):
     a = rng.standard_normal(n)
     k = np.exp(-0.5 * (np.arange(-3 * scale, 3 * scale + 1) / scale) ** 2)
     return np.convolve(a, k / k.sum(), mode='same')
-
-# Fibre profile across the pipe (fine streaks of random strength), sampled along gently drifting lines.
-prof = smooth_noise(8192, 3) * 0.6 + smooth_noise(8192, 14) * 1.0 + smooth_noise(8192, 60) * 1.6
-prof = (prof - prof.mean()) / prof.std()
-drift = (0.012 * np.sin(y * 3.1 + 0.6) + 0.006 * np.sin(y * 7.3 + x * 4.0) + 0.0025 * np.sin(y * 17 + x * 9))
-u = np.clip((x + drift) * 0.9 + 0.05, 0, 0.999)
-GS = 0.28   # fraction of the fibre profile across the icon: coarser grain (Norm 2026-12-12)
-grain = prof[(u * GS * 8191).astype(int)]
-wood = np.array([0.62, 0.31, 0.21])[None, None, :] * (1 + 0.07 * grain[..., None])   # rosewood-tinted (Norm 2026-12-12)
-wood = wood * (1 - 0.16 * np.clip(grain - 1.3, 0, None)[..., None])
-# Relief (Norm 2026-12-12: deeper ripple): the grain shaded as a surface lit from the left, so the streaks
-# read as ridges and furrows rather than flat colour.
-gs = np.convolve(prof, np.ones(9) / 9, mode='same')
-slope = np.gradient(gs)[(u * GS * 8191).astype(int)]
-relief = np.clip(slope / (np.std(np.gradient(gs)) + 1e-9), -3, 3)
-wood = wood * (1 - 0.075 * relief[..., None]) * (1 + 0.04 * grain[..., None])   # a few darker late-wood streaks
 
 # The pipe: a cylinder a little wider than the icon, lit from the upper left.
 cx, R = 0.5, 0.53
@@ -36,6 +19,38 @@ c = np.clip((x - cx) / R, -0.999, 0.999)
 nz = np.sqrt(1 - c ** 2)
 light = 0.14 + 1.05 * np.clip(nz * 1.0 - c * 0.25, 0, 1) ** 1.5
 spec = np.exp(-((c + 0.30) / 0.08) ** 2) * 0.26
+
+# Rosewood (Norm 2026-12-12). The blank is turned with its growth rings lying across the face (Norm: the wood
+# is rotated 90 degrees about the axis to put the cross grain on the face), so the rings meet the round
+# surface in broad bands down the middle that crowd together toward the sides, and wander into flame shapes
+# along the pipe. The rings are a 3D field: the tree's centre lies behind the pipe, so anything cut deeper
+# (the labium ramp) shows the rings shifted, as on a real instrument.
+fib = smooth_noise(8192, 3) * 0.6 + smooth_noise(8192, 14) * 1.0
+fib = (fib - fib.mean()) / fib.std()
+ring_w = 1 + 0.35 * smooth_noise(4096, 2) / np.std(smooth_noise(4096, 2))      # uneven ring widths
+ring_edge = np.concatenate([[0], np.cumsum(np.clip(ring_w, 0.4, 2.0))])
+ring_dark = np.clip(0.6 + 0.4 * rng.standard_normal(len(ring_edge)), 0.15, 1.3)  # some late-wood lines darker
+wob_y = np.interp(y[:, 0] * 600, np.arange(600), smooth_noise(600, 25))[:, None]
+ZC, SPACING = -1.0, 0.0085
+
+def wood_at(depth):
+    zs = np.sqrt(np.clip(R ** 2 - (x - cx) ** 2, 0, None)) - depth
+    r = np.sqrt((x - cx) ** 2 + (zs - ZC) ** 2)
+    # Along the pipe the rings drift (the blank is never quite parallel to them), which draws the nested
+    # arches down the face; a slower wander keeps them from being regular.
+    r = r - 0.03 * y + 0.0035 * wob_y / np.std(wob_y) * (0.6 + 0.4 * np.cos((x - cx) * 6)) + 0.0025 * np.sin(y * 11 + x * 5)
+    rc = (r - (R - ZC) + 0.2) / SPACING                     # ring coordinate, ~0.2/SPACING at the front
+    k = np.clip(np.searchsorted(ring_edge, rc) - 1, 0, len(ring_edge) - 2)
+    ph = (rc - ring_edge[k]) / (ring_edge[k + 1] - ring_edge[k])  # 0..1 through one year's ring
+    late = np.clip((ph - 0.72) / 0.10, 0, 1) * np.clip((1.0 - ph) / 0.05, 0, 1)
+    band = -late * ring_dark[k] + 0.25 * np.sin(ph * np.pi)   # dark late wood, lighter early wood
+    f = fib[np.clip(((x + 0.004 * wob_y) * 0.28 * 8191).astype(int), 0, 8191)]   # fine fibres along the pipe
+    # Relief: the ring edges read as ridges lit from the left.
+    gx = np.gradient(band, axis=1) * S * 0.003
+    w = np.array([0.62, 0.31, 0.21])[None, None, :] * (1 + 0.17 * band[..., None] + 0.035 * f[..., None])
+    return w * (1 - 0.10 * np.clip(gx, -2, 2)[..., None])
+
+wood = wood_at(0.0)
 img = wood * light[..., None] + spec[..., None] * np.array([1.0, 0.80, 0.66])
 
 # Window: x 0.33-0.67, from the windway exit (top) to the labium edge (bottom).
@@ -57,7 +72,7 @@ cc = (x - 0.5) / 0.23
 ramp_bottom = yl + 0.387 - 0.12 * (cc ** 2)   # ramp 1/3 longer (Norm 2026-12-12)
 inramp = (x > x0) & (x < x1) & (y >= yl) & (y < ramp_bottom)
 rt = np.clip((y - yl) / (ramp_bottom - yl), 0, 1)
-ramp = wood * (1.05 + 0.10 * (1 - rt[..., None])) * (0.75 + 0.25 * light[..., None])
+ramp = wood_at(0.07 * (1 - rt)) * (1.05 + 0.10 * (1 - rt[..., None])) * (0.75 + 0.25 * light[..., None])
 ramp = ramp * np.array([1.04, 1.0, 0.94])
 img = np.where(inramp[..., None], ramp, img)
 # A soft shadow line where the ramp meets the pipe, and the bright knife edge itself.
