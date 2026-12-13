@@ -2279,7 +2279,7 @@ function send() {
 
 // ---------------------------------------------------------------- Native sound (iPad app)
 // The iPad app (ios/) can play the whistles itself: the same model compiled from dsp/ (VWEngine), behind a
-// short audio buffer, which cuts the ~11 ms that WebKit's own output adds. The page still reads the WARBL
+// short audio buffer (WebKit's are longer). The page still reads the WARBL
 // and draws everything; it sends the instrument (vwNativeSpec), the controls and the room to the app, and
 // mutes its own worklet, which keeps running for MIDI out and recording. Other instruments stay on web audio.
 const NATIVE = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.vwaudio);
@@ -2290,7 +2290,8 @@ function nativeOn() { return NATIVE && nativeWanted && !!ctx && !!vwNativeSpec(w
 function nativePlaying() { return nativeOn() && !!nativeInfo && nativeInfo.running && nativeInfo.active; }
 function workletMute() { if (node) node.port.postMessage({ mute: muted || nativeOn() }); }
 function nativeRoom() { const r = ROOMS[room]; nativePost(Object.assign({ op: 'room' }, r || { t60: 0, wet: 0, pre: 0 })); }
-// The app's answer: sample rate, IO buffer and output delay (seconds), whether it runs and plays.
+// The app's answer: sample rate, IO buffer and output delay (seconds), the output route's name, whether it
+// runs and plays. The output delay is the device's own (speakers vs headphones vs USB differ).
 window.__vwNative = (info) => { nativeInfo = info; showEngine(); };
 function showEngine() {
   if (!ctx) return;
@@ -2326,7 +2327,8 @@ function showLatency() {
     if (!ctx) return;
     if (nativePlaying()) {   // the app's own output: its IO buffer plus the output delay iOS reports
       const io = nativeInfo.ioBuffer * 1000, outL = nativeInfo.output * 1000;
-      el.textContent = '\u2248 ' + (io + outL).toFixed(1) + ' ms (buffer ' + io.toFixed(1) + ', output ' + outL.toFixed(1) + ')';
+      el.textContent = '\u2248 ' + (io + outL).toFixed(1) + ' ms (buffer ' + io.toFixed(1) + ', output ' + outL.toFixed(1) +
+        (nativeInfo.route ? ' via ' + nativeInfo.route : '') + ')';
       return;
     }
     const block = (sp ? 512 : 128) / ctx.sampleRate * 1000;

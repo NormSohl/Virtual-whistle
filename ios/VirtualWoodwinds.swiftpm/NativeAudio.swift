@@ -3,7 +3,8 @@ import VWEngine
 import WebKit
 
 /// Native sound for the whistles: the C++ model (VWEngine) played by AVAudioEngine with a short IO buffer,
-/// instead of the page's AudioWorklet, whose output path on iOS adds about 11 ms.
+/// instead of the page's AudioWorklet and WebKit's longer buffers. What is left is the output device's own
+/// delay, which iOS reports per route (the built-in speakers about 11 ms on Norm's iPad Pro, Dec 13).
 ///
 /// The page stays the instrument's face: it reads the WARBL (through MIDIBridge), draws the fingering and
 /// sends what the model should play here as "vwaudio" messages:
@@ -12,7 +13,8 @@ import WebKit
 ///   {op: "ctl", holes: [...], breath}   fingers (openness, model order) and breath
 ///   {op: "room", t60, wet, pre}         room reverb (t60 0: dry)
 ///   {op: "mute", on} / {op: "run", on}
-/// and gets back window.__vwNative({sampleRate, ioBuffer, output, active, error}) for its Engine and Delay lines.
+/// and gets back window.__vwNative({sampleRate, ioBuffer, output, route, active, error}) for its Engine and Delay
+/// lines; route names the output (Speaker, USB audio, headphones, Bluetooth) so the delay can be compared by route.
 @MainActor
 final class NativeAudio: NSObject, WKScriptMessageHandler {
     weak var webView: WKWebView?
@@ -40,6 +42,10 @@ final class NativeAudio: NSObject, WKScriptMessageHandler {
             let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
             let ended = raw.flatMap { AVAudioSession.InterruptionType(rawValue: $0) } == .ended
             MainActor.assumeIsolated { if ended { self?.configurationChanged() } }
+        }
+        // Plugging in headphones or a USB interface changes the output delay: tell the page.
+        NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.report() }
         }
     }
 
@@ -169,6 +175,7 @@ final class NativeAudio: NSObject, WKScriptMessageHandler {
             "sampleRate": sampleRate,
             "ioBuffer": session.ioBufferDuration,
             "output": session.outputLatency,
+            "route": session.currentRoute.outputs.map { $0.portName }.joined(separator: " + "),
             "running": audio.isRunning,
             "active": lastSpec != nil && error == nil,
         ]
