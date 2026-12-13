@@ -363,4 +363,22 @@ function vwMakeVariant(mode, sampleRate, inst = 'generationD') {
   return { w, rawGain: p.rawGain };
 }
 
-if (typeof module !== 'undefined') module.exports = { vwFingerStep, vwFingerSteps, VW_FINGER_MS, VW_TAIL, VW_TAIL_MS, VwWhistle, vwGenerationD, vwGenerationDLowC, VW_INSTRUMENTS, VW_DEFAULT_SETTINGS, VW_MAX_HOLES, VW_HOLE_LEAK, vwFitWallLoss, VW_PRESETS, vwMakeVariant };
+// The same instrument as vwMakeVariant, as plain numbers for the iPad app's native engine (vw_engine.h):
+// params by name (geometry and settings, booleans as 0/1), holes [pos, radius, chimney] in metres, the
+// output gain and the wall-loss mode (1: wall losses in note tails only). null for engines it doesn't have yet.
+function vwNativeSpec(mode, inst = 'generationD') {
+  const e = VW_INSTRUMENTS[inst];
+  if (!e || e.make) return null;
+  const p = mode === 'retuned' ? VW_PRESETS.generationDWall : VW_PRESETS.generationD;
+  const g = e.geometry(), s = Object.assign({}, VW_DEFAULT_SETTINGS, e.settings, p.settings);
+  delete s.sampleRate;
+  const params = {};
+  for (const [k, v] of Object.entries(Object.assign({}, g, s))) {
+    const x = typeof v === 'boolean' ? (v ? 1 : 0) : v;
+    if (typeof x === 'number' && Number.isFinite(x)) params[k] = x;
+  }
+  const holes = g.holePos.map((x, i) => [x, g.holeRadius[i], g.chimney[i]]);
+  return { params, holes, rawGain: p.rawGain, wall: mode === 'release' ? 1 : 0, wallScale: 1 };
+}
+
+if (typeof module !== 'undefined') module.exports = { vwFingerStep, vwFingerSteps, VW_FINGER_MS, VW_TAIL, VW_TAIL_MS, VwWhistle, vwGenerationD, vwGenerationDLowC, VW_INSTRUMENTS, VW_DEFAULT_SETTINGS, VW_MAX_HOLES, VW_HOLE_LEAK, vwFitWallLoss, VW_PRESETS, vwMakeVariant, vwNativeSpec };

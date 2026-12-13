@@ -280,6 +280,7 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
         <dt>Engine</dt><dd id="engineOut">not started</dd>
         <dt>Delay</dt><dd id="latencyOut" title="From a finger or breath change to sound: the audio block, plus what this browser reports for its output. Fingers then follow within 2 ms (the last bit of closing a hole takes 4 ms more), breath over 8 ms. Bluetooth audio adds more than browsers report.">not started</dd>
       </dl>
+      <label class="field" id="nativeRow" hidden title="The iPad app plays the whistles with its own audio engine (the same model in C++), for a shorter delay. Off: the page's web audio, as in a browser. The duduks and cornemuses use web audio for now."><span><input type="checkbox" id="nativeChk" checked> Native sound (whistles)</span></label>
       <p class="note" id="midiNote"><b>WARBL:</b> needs a browser with Web MIDI, such as Chrome or Edge on a computer, or a Web MIDI browser on iPad. Safari has none; there, play with touch or the mouse.</p>
     </section>
     <section class="panel">
@@ -689,7 +690,46 @@ registerProcessor('whistle', WhistleProc);
 
 // The model wants openness (1 - cover), in its own hole order.
 function message() { return { holes: isReed() ? dudukOpen() : holes.map((h) => 1 - h), breath, lip, drone: droneCfg() }; }
-function send() { if (node) node.port.postMessage(message()); if (sp) sp.target = message(); }
+function send() {
+  const m = message();
+  if (node) node.port.postMessage(m); if (sp) sp.target = m;
+  if (nativeOn()) nativePost({ op: 'ctl', holes: m.holes, breath: m.breath });
+}
+
+// ---------------------------------------------------------------- Native sound (iPad app)
+// The iPad app (ios/) can play the whistles itself: the same model compiled from dsp/ (VWEngine), behind a
+// short audio buffer, which cuts the ~11 ms that WebKit's own output adds. The page still reads the WARBL
+// and draws everything; it sends the instrument (vwNativeSpec), the controls and the room to the app, and
+// mutes its own worklet, which keeps running for MIDI out and recording. Other instruments stay on web audio.
+const NATIVE = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.vwaudio);
+let nativeWanted = NATIVE, nativeInfo = null;
+try { if (localStorage.getItem('vw.native') === 'off') nativeWanted = false; } catch (e) {}
+function nativePost(m) { if (NATIVE) try { window.webkit.messageHandlers.vwaudio.postMessage(m); } catch (e) {} }
+function nativeOn() { return NATIVE && nativeWanted && !!ctx && !!vwNativeSpec(wallMode, inst); }
+function nativePlaying() { return nativeOn() && !!nativeInfo && nativeInfo.running && nativeInfo.active; }
+function workletMute() { if (node) node.port.postMessage({ mute: muted || nativeOn() }); }
+function nativeRoom() { const r = ROOMS[room]; nativePost(Object.assign({ op: 'room' }, r || { t60: 0, wet: 0, pre: 0 })); }
+// The app's answer: sample rate, IO buffer and output delay (seconds), whether it runs and plays.
+window.__vwNative = (info) => { nativeInfo = info; showEngine(); };
+function showEngine() {
+  if (!ctx) return;
+  const el = document.getElementById('engineOut');
+  if (nativeOn() && nativeInfo) {
+    el.textContent = nativeInfo.error ? 'Native: ' + nativeInfo.error
+      : 'Native (iPad app), ' + nativeInfo.sampleRate + ' Hz (model at ' + Math.round(96000 / nativeInfo.sampleRate) * nativeInfo.sampleRate + ' Hz)';
+  } else if (node) {
+    el.textContent = 'AudioWorklet, ' + ctx.sampleRate + ' Hz (model at ' + Math.round(96000 / ctx.sampleRate) * ctx.sampleRate + ' Hz)';
+  }
+}
+if (NATIVE) {
+  const row = document.getElementById('nativeRow'), chk = document.getElementById('nativeChk');
+  row.hidden = false; chk.checked = nativeWanted;
+  chk.addEventListener('change', () => {
+    nativeWanted = chk.checked;
+    try { localStorage.setItem('vw.native', nativeWanted ? 'on' : 'off'); } catch (e) {}
+    sendWall(); send(); showEngine();
+  });
+}
 
 // ---------------------------------------------------------------- Statistics
 // Umami (stats.sohl.com, cookieless) counts page views on woodwind.sohl.com only (build.py adds the tag;
@@ -703,6 +743,11 @@ function showLatency() {
   const el = document.getElementById('latencyOut');
   const tick = () => {
     if (!ctx) return;
+    if (nativePlaying()) {   // the app's own output: its IO buffer plus the output delay iOS reports
+      const io = nativeInfo.ioBuffer * 1000, outL = nativeInfo.output * 1000;
+      el.textContent = '\u2248 ' + (io + outL).toFixed(1) + ' ms (buffer ' + io.toFixed(1) + ', output ' + outL.toFixed(1) + ')';
+      return;
+    }
     const block = (sp ? 512 : 128) / ctx.sampleRate * 1000;
     const base = (ctx.baseLatency || 0) * 1000, outL = (ctx.outputLatency || 0) * 1000;
     el.textContent = '\u2248 ' + (block + base + outL).toFixed(0) + ' ms (block ' + block.toFixed(1) + ', browser ' + base.toFixed(1) +
@@ -720,11 +765,11 @@ function showSound() {
   chip.textContent = !on ? 'Audio off' : muted ? 'Audio muted' : 'Audio on'; chip.className = on ? 'chip on' : 'chip';
 }
 async function toggleSound() {
-  if (ctx && ctx.state === 'running') { breath = 0; send(); midiAllOff(); await ctx.suspend(); showSound(); return; }
+  if (ctx && ctx.state === 'running') { breath = 0; send(); midiAllOff(); nativePost({ op: 'run', on: false }); await ctx.suspend(); showSound(); return; }
   await start();
 }
 async function start() {
-  if (ctx) { if (ctx.state === 'suspended') await ctx.resume(); showSound(); return; }
+  if (ctx) { if (ctx.state === 'suspended') await ctx.resume(); nativePost({ op: 'run', on: true }); showSound(); return; }
   const chip = document.getElementById('audioChip');
   // iPhone/iPad: web audio is silenced by the silent switch unless the page asks to play like a music app
   // (Safari 17+; elsewhere navigator.audioSession doesn't exist and this does nothing).
@@ -787,8 +832,10 @@ async function start() {
     document.getElementById('engineOut').textContent = 'ScriptProcessor fallback, ' + ctx.sampleRate + ' Hz (worklet: ' + (err && err.name || 'error') + ')';
     console.warn('[audio] AudioWorklet unavailable, using ScriptProcessor:', err);
   }
+  if (NATIVE) { nativeRoom(); nativePost({ op: 'mute', on: muted }); nativePost({ op: 'run', on: true }); }
   sendWall();
-  if (node) { node.port.postMessage({ mute: muted }); node.port.postMessage({ track: midiOn }); }
+  if (node) node.port.postMessage({ track: midiOn });
+  workletMute();
   ctx.onstatechange = showSound;
   showSound();
   send();
@@ -985,6 +1032,11 @@ instSel.addEventListener('change', () => {
 const wallMode = 'release';
 function sendWall() {
   if (node) node.port.postMessage({ wall: wallMode, inst });
+  if (NATIVE && ctx) {
+    const spec = nativeOn() && vwNativeSpec(wallMode, inst);
+    nativePost(spec ? Object.assign({ op: 'flue' }, spec) : { op: 'off' });
+    workletMute(); showEngine();
+  }
   if (sp && sp.whistle) {
     const v = vwMakeVariant(wallMode, ctx.sampleRate * sp.factor, inst);
     for (let i = 0; i < sp.cur.holes.length; i++) if (!Number.isFinite(sp.cur.holes[i])) sp.cur.holes[i] = 0;
@@ -1068,6 +1120,7 @@ function roomInput() {
   return roomBus;
 }
 function setRoom() {
+  if (NATIVE && ctx) nativeRoom();
   if (!roomWet) return;
   const r = ROOMS[room], now = ctx.currentTime;
   roomWet.gain.setTargetAtTime(0, now, 0.03);   // fade the old room out
@@ -1501,7 +1554,7 @@ function setMute(m) {
   const btn = document.getElementById('muteBtn');
   btn.textContent = muted ? 'Audio muted' : 'Mute audio';
   btn.classList.toggle('on', muted); btn.classList.toggle('ghost', !muted); btn.setAttribute('aria-pressed', String(muted));
-  if (node) node.port.postMessage({ mute: muted });
+  workletMute(); nativePost({ op: 'mute', on: muted });
   if (ctx) { const chip = document.getElementById('audioChip'); chip.textContent = muted ? 'Audio muted' : 'Audio on'; }
 }
 document.getElementById('muteBtn').addEventListener('click', () => setMute(!muted));
