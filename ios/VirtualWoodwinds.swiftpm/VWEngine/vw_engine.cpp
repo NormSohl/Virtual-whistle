@@ -3,6 +3,9 @@
 // native whistle sounds as the page's does: model at ~96 kHz (2x at 48 kHz), fingers ramped per model sample
 // (vwFingerStep), breath ramped per block over 8 ms, output gain, the soft-note lift, tanh soft limit, then
 // the page's room reverb (dsp/room.hpp; same impulse response, same dry and wet mix).
+// The reed instruments (duduks, cornemuses) add their page control layers, translated from VwDuduk
+// (web/reed-model.js) and VwCornemuse / VwDrone (web/chanter-model.js): breath curve, lip bends, the duduk's
+// dam, the cornemuse's drones.
 #include "vw_engine.h"
 
 #include <atomic>
@@ -11,7 +14,12 @@
 #include <algorithm>
 #include <chrono>
 #include <memory>
+#include <sstream>
+#include <string>
+#include <vector>
 
+#include "dsp/chanter.hpp"
+#include "dsp/reed.hpp"
 #include "dsp/room.hpp"
 #include "dsp/warbl.hpp"
 #include "dsp/whistle.hpp"
@@ -33,10 +41,267 @@ float fingerStep(float c, float t, const float steps[2]) {   // vwFingerStep
     return std::fmax(t, n);
 }
 
+// Drone settings as the page sends them (droneCfg()): the duduk's dam {on, level, note}, the cornemuse's
+// drones {on, level, petitLevel}.
+struct DroneCfg {
+    bool on = false;
+    float level = 0.f, petitLevel = 0.f;
+    char note[9] = {};   // chart pattern: thumb x/h/o, then L1..R4 1 = closed
+};
+
+// One instrument as the worklet drives it: holes in the page's order, the page's breath, lip once per block.
 struct Voice {
-    vw::Whistle w;
+    virtual ~Voice() = default;
+    virtual int numHoles() const = 0;
+    virtual void setOpenness(int i, float o, bool force = false) = 0;
+    virtual void setBreath(float b) = 0;   // once per block, the page's breath after its ramp
+    virtual void setLip(float) {}          // once per block, after setBreath
+    virtual void setDrone(const DroneCfg&) {}
+    virtual float process() = 0;           // one model sample
     float gain = 0.0006f;
     bool lift = true;
+    bool flue = false;
+};
+
+struct FlueVoice final : Voice {
+    vw::Whistle w;
+    int numHoles() const override { return w.numHoles(); }
+    void setOpenness(int i, float o, bool force) override { w.setOpenness(i, o, force); }
+    void setBreath(float b) override { w.setBreath(b); }
+    float process() override { return w.process(); }
+};
+
+// vwCurve over the normalised pad (vwBreathFn): piecewise linear, held inside the table's y range.
+struct BreathCurve {
+    static constexpr int kMax = 16;
+    int n = 0;
+    float x[kMax] = {}, y[kMax] = {}, pad = 1.25f, lo = 0.f, hi = 0.f;
+    bool set(const std::vector<double>& v) {   // pad_max, then x0 y0 x1 y1 ...
+        if (v.size() < 5 || (v.size() - 1) % 2 || (int)(v.size() - 1) / 2 > kMax || !(v[0] > 0)) return false;
+        pad = (float)v[0];
+        n = (int)(v.size() - 1) / 2;
+        lo = 1e30f; hi = -1e30f;
+        for (int i = 0; i < n; ++i) {
+            x[i] = (float)v[1 + 2 * i]; y[i] = (float)v[2 + 2 * i];
+            lo = std::fmin(lo, y[i]); hi = std::fmax(hi, y[i]);
+            if (i > 0 && !(x[i] > x[i - 1])) return false;
+        }
+        return true;
+    }
+    float operator()(float b) const {
+        const float u = std::fmax(0.f, b) / pad;
+        if (u < x[0]) return y[0];
+        int i = 1;
+        while (i < n - 1 && !(u < x[i])) ++i;
+        const float v = y[i - 1] + (y[i] - y[i - 1]) * (u - x[i - 1]) / (x[i] - x[i - 1]);
+        return std::fmin(hi, std::fmax(lo, v));
+    }
+};
+
+// ---- the duduk (VwDuduk)
+constexpr float kDamBreath = 0.52f, kDamStart = 0.31f, kDamHoldS = 1.0f, kDudukSmoothS = 0.001f, kLipCents = 200.f;
+constexpr int kLipCols = 8, kLipRows = 11, kForks = 8;
+
+struct DudukSpec {
+    vw::ReedGeometry g;
+    vw::ReedParams rp;
+    vw::ReedSettings s;
+    int nDepths = 0;
+    float depths[kLipCols] = {};
+    float table[kLipRows][kLipCols] = {};
+    int nForks = 0;
+    bool forkOpen[kForks][vw::kMaxReedHoles] = {};
+    float forkRow[kForks][kLipCols] = {};
+};
+
+struct DudukVoice final : Voice {
+    DudukSpec sp;
+    BreathCurve curve;
+    vw::ReedInstrument m, dam;
+    float kB = 0, sB1 = 0, sB2 = 0, modelBreath = 0;
+    // The dam: a second duduk of the same make, held on one note (built when it starts, dropped when it is quiet).
+    bool damLive = false, damOn = false;
+    float damB = 0, dB1 = 0, dB2 = 0, damAmp = 0;
+    int damHold = 0, damHoldN = 0;
+    char damNote[9] = {};
+
+    bool init(const DudukSpec& spec, const BreathCurve& c) {
+        sp = spec; curve = c;
+        if (!m.init(sp.g, sp.rp, sp.s)) return false;
+        kB = (float)(1 - std::exp(-1.0 / (kDudukSmoothS * sp.s.sampleRate)));
+        damHoldN = (int)std::lround(kDamHoldS * sp.s.sampleRate);
+        return true;
+    }
+    int numHoles() const override { return m.numHoles(); }
+    void setOpenness(int i, float o, bool force) override { m.setOpenness(i, o, force); }
+    void setBreath(float b) override {
+        modelBreath = curve(b);
+        if (damLive) {
+            if (modelBreath >= kDamStart) damHold = damHoldN;
+            const float t = damOn && damHold > 0 ? kDamBreath : 0.f, d = t - damB;
+            damB += std::fabs(d) <= 0.02f ? d : (d > 0 ? 0.02f : -0.02f);
+            if (!damOn && damB == 0.f && dB2 < 1e-4f) damLive = false;
+        }
+    }
+    void setDrone(const DroneCfg& c) override {
+        bool ok = c.on && c.level > 0 && std::strchr("xho", c.note[0]) && c.note[0];
+        for (int i = 1; ok && i < 8; ++i) ok = c.note[i] == '0' || c.note[i] == '1';
+        ok = ok && c.note[8] == 0;
+        damOn = ok;
+        if (!ok) return;
+        if (!damLive) {   // a new dam player (the audio thread: init allocates nothing)
+            dam.init(sp.g, sp.rp, sp.s);
+            damLive = true; damB = dB1 = dB2 = 0.f; damNote[0] = 0;
+        }
+        if (std::strcmp(damNote, c.note) != 0) {   // vwDudukPatternOpen
+            float o[10];
+            o[0] = c.note[0] == 'o' ? 1.f : 0.f; o[1] = c.note[0] == 'x' ? 0.f : 1.f;
+            for (int i = 0; i < 7; ++i) o[2 + i] = c.note[1 + i] == '1' ? 0.f : 1.f;
+            o[9] = 0.f;
+            for (int i = 0; i < dam.numHoles() && i < 10; ++i) dam.setOpenness(i, o[i], true);
+            std::memcpy(damNote, c.note, sizeof damNote);
+        }
+        damAmp = c.level * c.level;
+    }
+    float fingering() const {
+        const int nh = m.numHoles();
+        for (int i = 0; i < nh; ++i) {
+            const float o = m.openness(i);
+            if (o > 0.02f) return std::fmin(10.f, 10.f - i - 1 + o);
+        }
+        return 0.f;
+    }
+    const float* forkRow() const {
+        const int nh = m.numHoles();
+        for (int f = 0; f < sp.nForks; ++f) {
+            int i = 0;
+            while (i < nh && (m.openness(i) > 0.5f) == sp.forkOpen[f][i]) ++i;
+            if (i == nh) return sp.forkRow[f];
+        }
+        return nullptr;
+    }
+    float lipAt(const float* row, float cents) const {
+        const float* D = sp.depths;
+        const int nd = sp.nDepths;
+        if (cents <= D[0]) return 1.f + (row[0] - 1.f) * cents / D[0];
+        for (int j = 1; j < nd; ++j)
+            if (cents <= D[j]) return row[j - 1] + (row[j] - row[j - 1]) * (cents - D[j - 1]) / (D[j] - D[j - 1]);
+        return row[nd - 1];
+    }
+    void setLip(float l) override {
+        l = std::fmax(-1.f, std::fmin(1.f, std::isfinite(l) ? l : 0.f));
+        float fr = 1.f, op = 1.f;
+        if (l < 0 && sp.nDepths > 0) {
+            const float cents = -l * kLipCents, k = fingering();
+            const int k0 = (int)std::floor(k), k1 = std::min(10, k0 + 1);
+            const float w = k - k0;
+            if (const float* fork = forkRow()) fr = lipAt(fork, cents);
+            else fr = lipAt(sp.table[k0], cents) * (1 - w) + lipAt(sp.table[k1], cents) * w;
+        } else if (l >= 0) op = 1.f - 0.5f * l;
+        m.setEmbouchure(op, fr);
+    }
+    float process() override {
+        sB1 += kB * (modelBreath - sB1); sB2 += kB * (sB1 - sB2);
+        if (modelBreath == 0.f && sB2 < 1e-7f) sB1 = sB2 = 0.f;
+        m.setBreath(sB2);
+        const float y = m.process();
+        if (!damLive) return y;
+        if (damHold > 0 && modelBreath < kDamStart) --damHold;
+        dB1 += kB * (damB - dB1); dB2 += kB * (dB1 - dB2);
+        dam.setBreath(dB2);
+        return y + damAmp * dam.process();
+    }
+};
+
+// ---- the cornemuse (VwCornemuse) and its drones (VwDrone)
+constexpr float kDroneRef = 0.21f * 0.21f, kPetitDb = -8.f, kDroneHoldS = 1.0f, kDroneFadeS = 0.1f;
+constexpr float kDroneBag[3] = {0.30f, 0.42f, 0.56f};
+
+struct PipeSpec {
+    bool present = false;
+    vw::ChanterGeometry g;
+    vw::DoubleReedParams rp;
+    vw::ChanterSettings s;
+    float rawPeak = 0.f, h1 = 0.f;
+};
+
+struct Drone {
+    vw::Chanter m;
+    float k = 0, target = 0, pa = 0, invKH = 0;
+    bool init(const PipeSpec& p) {
+        if (!m.init(p.g, p.rp, p.s)) return false;
+        k = (float)(1 - std::exp(-1.0 / (0.015 * p.s.sampleRate)));
+        target = pa = 0.f;
+        invKH = 1.f / m.closingPressure();
+        return true;
+    }
+    float process() {
+        pa += (target - pa) * k;
+        m.setBreath(pa * invKH);
+        return m.process();
+    }
+};
+
+float droneGain(float level, float chanterPeak, float dronePeak) {   // vwDroneGain
+    return level > 0 && dronePeak > 0 ? kDroneRef * (level / 0.5f) * (level / 0.5f) * chanterPeak / dronePeak : 0.f;
+}
+
+struct CornemuseVoice final : Voice {
+    PipeSpec main, grand, petitSpec;
+    int nFinger = 0;
+    float trim = 1.f;
+    BreathCurve curve;
+    vw::Chanter m;
+    Drone drone, petit;
+    bool droneLive = false, petitLive = false;
+    float modelBreath = 0, droneAmp = 0, petitAmp = 0, dBag = 0, dGate = 0, fadeStep = 0;
+    int dHold = 0, holdN = 0;
+
+    bool init(const PipeSpec& mn, const PipeSpec& gr, const PipeSpec& pt, int fingerHoles, float droneTrim, const BreathCurve& c) {
+        main = mn; grand = gr; petitSpec = pt; nFinger = fingerHoles; trim = droneTrim; curve = c;
+        if (!m.init(main.g, main.rp, main.s)) return false;
+        for (int i = nFinger; i < m.numHoles(); ++i) m.setOpenness(i, 1.f, true);   // vents: always open
+        // The drones must build too (the page would play them), checked here on the main thread.
+        if (grand.present && !drone.init(grand)) return false;
+        if (petitSpec.present && !petit.init(petitSpec)) return false;
+        holdN = (int)std::lround(kDroneHoldS * main.s.sampleRate);
+        fadeStep = (float)(1.0 / (kDroneFadeS * main.s.sampleRate));
+        return true;
+    }
+    int numHoles() const override { return 10; }
+    void setOpenness(int i, float o, bool force) override {
+        if (i == 1) m.setOpenness(0, o, force);                    // thumb
+        else if (i >= 2 && i <= 8) m.setOpenness(i - 1, o, force);   // L1..R4
+    }
+    void setBreath(float b) override {
+        modelBreath = curve(b);
+        m.setBreath(modelBreath);
+    }
+    void setDrone(const DroneCfg& c) override {
+        const float pl = c.petitLevel;
+        const bool on = c.on && grand.present && c.level > 0;
+        const bool pon = c.on && petitSpec.present && pl > 0;
+        if (on && !droneLive) { drone.init(grand); drone.target = dBag; droneLive = true; }   // a new drone, silent
+        if (!on) droneLive = false;
+        if (pon && !petitLive) { petit.init(petitSpec); petit.target = dBag; petitLive = true; }
+        if (!pon) petitLive = false;
+        droneAmp = on ? trim * droneGain(c.level, main.rawPeak, grand.rawPeak) : 0.f;
+        petitAmp = pon ? trim * droneGain(pl, main.rawPeak, grand.rawPeak) * std::pow(10.f, kPetitDb / 20.f) * grand.h1 / petitSpec.h1 : 0.f;
+    }
+    float process() override {
+        const float y = m.process();
+        if (!droneLive && !petitLive) return y;
+        float out = y;
+        const float kH = m.closingPressure();
+        if (modelBreath >= kDroneBag[0]) {
+            dHold = holdN; dGate = 1.f;
+            dBag = std::fmin(kDroneBag[2], std::fmax(kDroneBag[1], modelBreath)) * kH;
+        } else if (dHold > 0) --dHold;
+        else if (dGate > 0 && (dGate -= fadeStep) <= 0) { dGate = 0.f; dBag = 0.f; }
+        if (droneLive) { drone.target = dBag; out += dGate * droneAmp * drone.process(); }
+        if (petitLive) { petit.target = dBag; out += dGate * petitAmp * petit.process(); }
+        return out;
+    }
 };
 
 int64_t nowNs() {
@@ -122,11 +387,21 @@ struct vw_engine {
     // Controls (main thread writes, audio thread reads).
     std::atomic<float> tHoles[kHoles];
     std::atomic<float> tBreath{0.f};
+    std::atomic<float> tLip{0.f};
     std::atomic<bool> mute{false};
+    // Drone settings: written whole on the main thread, then `droneVer` bumped; the audio thread applies them
+    // at the start of a block when the version moved (and to every new instrument).
+    std::atomic<bool> dOn{false};
+    std::atomic<float> dLevel{0.f}, dPetit{0.f};
+    std::atomic<uint64_t> dNote{0};
+    std::atomic<int> droneVer{0};
+    DroneCfg lastDrone;     // main thread: the last settings sent, so repeats change nothing
+    bool haveDrone = false;
     std::atomic<vw_warbl*> warbl{nullptr};
 
     // Audio thread state.
     Voice* cur = nullptr;
+    int droneSeen = -1;
     float cHoles[kHoles];
     float cBreath = 0.f;
     float env = 0.f, lg = 0.f, kA = 0, kR = 0, kG = 0;
@@ -204,7 +479,8 @@ int vw_engine_flue_commit(vw_engine* e, double rawGain, int wallMode, double wal
     freeRetired(e);
     e->g.numHoles = e->stagedHoles;
     e->s.sampleRate = (float)(e->fs * e->factor);
-    auto v = std::make_unique<Voice>();
+    auto v = std::make_unique<FlueVoice>();
+    v->flue = true;
     if (!v->w.init(e->g, e->s)) return 0;
     if (wallMode == 1) v->w.setWallLoss((float)wallScale, true);       // vwMakeVariant 'release'
     else if (wallMode == 2) v->w.setWallLoss((float)wallScale, false);
@@ -215,6 +491,145 @@ int vw_engine_flue_commit(vw_engine* e, double rawGain, int wallMode, double wal
     delete e->pending.exchange(v.release());   // an instrument the audio thread never took
     e->clearReq.store(false);
     return 1;
+}
+
+// Reed instruments from the page's text (vwNativeText in web/instrument-loader.js): one line per item, a key
+// then numbers, lengths in metres. See vw_engine.h.
+static bool parseNums(std::istringstream& in, std::vector<double>& v) {
+    v.clear();
+    double x;
+    while (in >> x) {
+        if (!std::isfinite(x)) return false;
+        v.push_back(x);
+    }
+    return true;
+}
+
+int vw_engine_load(vw_engine* e, const char* text) {
+    freeRetired(e);
+    if (!text) return 0;
+    const float mfs = (float)(e->fs * e->factor);
+    std::istringstream all(text);
+    std::string line, kind;
+    double gain = 1;
+    BreathCurve curve;
+    bool haveCurve = false;
+    auto duduk = std::make_unique<DudukSpec>();
+    duduk->s.sampleRate = mfs;
+    PipeSpec pipes[3];   // main, drone, petit
+    for (auto& q : pipes) { q.s.sampleRate = mfs; q.g.mergeCylinders = true; }
+    int part = 0, fingers = 0, rows = 0;
+    float trim = 1.f;
+    std::vector<double> v;
+    while (std::getline(all, line)) {
+        std::istringstream in(line);
+        std::string key;
+        if (!(in >> key) || key[0] == '#') continue;
+        if (key == "kind") { in >> kind; continue; }
+        if (key == "part") {
+            std::string w; in >> w;
+            part = w == "drone" ? 1 : w == "petit" ? 2 : 0;
+            pipes[part].present = true;
+            continue;
+        }
+        if (key == "fork") {
+            std::string pat; in >> pat;
+            if (!parseNums(in, v) || duduk->nForks >= kForks || (int)v.size() != duduk->nDepths) return 0;
+            const int f = duduk->nForks++;
+            for (int i = 0; i < (int)pat.size() && i < vw::kMaxReedHoles; ++i) duduk->forkOpen[f][i] = pat[i] == 'o';
+            for (size_t j = 0; j < v.size(); ++j) duduk->forkRow[f][j] = (float)v[j];
+            continue;
+        }
+        if (!parseNums(in, v)) return 0;
+        const auto need = [&](size_t n) { return v.size() == n; };
+        PipeSpec& P = pipes[part];
+        if (key == "gain" && need(1)) gain = v[0];
+        else if (key == "breath") { if (!curve.set(v)) return 0; haveCurve = true; }
+        else if (key == "temp" && need(1)) { duduk->s.tempC = (float)v[0]; P.s.tempC = (float)v[0]; }
+        else if (key == "bore" && need(4)) {
+            duduk->g.boreRadius = (float)v[0]; duduk->g.length = (float)v[1];
+            duduk->g.reedLength = (float)v[2]; duduk->g.reedVolume = (float)v[3];
+        } else if (key == "hole" && need(3)) {
+            if (kind == "duduk") {
+                auto& g = duduk->g;
+                if (g.numHoles >= vw::kMaxReedHoles) return 0;
+                g.holePos[g.numHoles] = (float)v[0]; g.holeRadius[g.numHoles] = (float)v[1]; g.chimney[g.numHoles] = (float)v[2];
+                ++g.numHoles;
+            } else {
+                auto& g = P.g;
+                if (g.numHoles >= vw::kChanterMaxHoles) return 0;
+                g.holePos[g.numHoles] = (float)v[0]; g.holeRadius[g.numHoles] = (float)v[1]; g.chimney[g.numHoles] = (float)v[2];
+                ++g.numHoles;
+            }
+        } else if (key == "reed" && need(5)) {
+            auto& r = duduk->rp;
+            r.opening = (float)v[0]; r.stiffness = (float)v[1]; r.freqHz = (float)v[2]; r.q = (float)v[3]; r.width = (float)v[4];
+        } else if (key == "lipDepths" && v.size() >= 1 && v.size() <= (size_t)kLipCols) {
+            duduk->nDepths = (int)v.size();
+            for (size_t j = 0; j < v.size(); ++j) duduk->depths[j] = (float)v[j];
+        } else if (key == "lipRow") {
+            if (rows >= kLipRows || (int)v.size() != duduk->nDepths) return 0;
+            for (size_t j = 0; j < v.size(); ++j) duduk->table[rows][j] = (float)v[j];
+            ++rows;
+        } else if (key == "profile" && v.size() >= 4 && v.size() % 2 == 0 && v.size() / 2 <= (size_t)vw::kChanterMaxProfile) {
+            P.g.numProfile = (int)v.size() / 2;
+            for (int i = 0; i < P.g.numProfile; ++i) { P.g.profX[i] = (float)v[2 * i]; P.g.profR[i] = (float)v[2 * i + 1]; }
+        } else if (key == "cavity" && need(2)) { P.g.reedVolume = (float)v[0]; P.g.maxStep = (float)v[1]; }
+        else if (key == "dreed" && need(7)) {
+            auto& r = P.rp;
+            r.opening = (float)v[0]; r.stiffness = (float)v[1]; r.freqHz = (float)v[2]; r.q = (float)v[3]; r.width = (float)v[4];
+            r.stapleArea = (float)v[5]; r.recovery = (float)v[6];
+        } else if (key == "peak" && need(2)) { P.rawPeak = (float)v[0]; P.h1 = (float)v[1]; }
+        else if (key == "fingers" && need(1)) fingers = (int)v[0];
+        else if (key == "trim" && need(1)) trim = (float)v[0];
+        else return 0;   // a line this engine doesn't know: refuse rather than play something else
+    }
+    if (!haveCurve || !(gain > 0)) return 0;
+    std::unique_ptr<Voice> voice;
+    if (kind == "duduk") {
+        if (duduk->g.numHoles < 1 || (duduk->nDepths > 0 && rows != kLipRows)) return 0;   // the page fingers its holes
+        auto d = std::make_unique<DudukVoice>();
+        if (!d->init(*duduk, curve)) return 0;
+        voice = std::move(d);
+    } else if (kind == "cornemuse") {
+        pipes[0].present = true;
+        if (fingers < 1 || fingers > pipes[0].g.numHoles) return 0;
+        if (pipes[2].present && !(pipes[1].present && pipes[2].h1 > 0)) return 0;
+        auto c = std::make_unique<CornemuseVoice>();
+        if (!c->init(pipes[0], pipes[1], pipes[2], fingers, trim, curve)) return 0;
+        voice = std::move(c);
+    } else {
+        return 0;
+    }
+    voice->gain = (float)(0.0006 * gain);
+    voice->lift = false;   // the worklet lifts the whistles only
+    for (int i = 0; i < voice->numHoles(); ++i) voice->setOpenness(i, e->tHoles[i].load(std::memory_order_relaxed), true);
+    delete e->pending.exchange(voice.release());
+    e->clearReq.store(false);
+    return 1;
+}
+
+void vw_engine_set_lip(vw_engine* e, float lip) {
+    if (std::isfinite(lip)) e->tLip.store(lip < -1.f ? -1.f : (lip > 1.f ? 1.f : lip), std::memory_order_relaxed);
+}
+
+void vw_engine_set_drone(vw_engine* e, int on, double level, double petitLevel, const char* note) {
+    DroneCfg c;
+    c.on = on != 0;
+    c.level = std::isfinite(level) && level > 0 ? (float)level : 0.f;
+    c.petitLevel = std::isfinite(petitLevel) && petitLevel > 0 ? (float)petitLevel : 0.f;
+    if (note) { std::strncpy(c.note, note, 8); c.note[8] = 0; if (std::strlen(note) > 8) c.note[0] = 0; }
+    const DroneCfg& o = e->lastDrone;
+    if (e->haveDrone && o.on == c.on && o.level == c.level && o.petitLevel == c.petitLevel && std::strcmp(o.note, c.note) == 0) return;
+    e->lastDrone = c;
+    e->haveDrone = true;
+    uint64_t nb = 0;
+    std::memcpy(&nb, c.note, 8);
+    e->dOn.store(c.on, std::memory_order_relaxed);
+    e->dLevel.store(c.level, std::memory_order_relaxed);
+    e->dPetit.store(c.petitLevel, std::memory_order_relaxed);
+    e->dNote.store(nb, std::memory_order_relaxed);
+    e->droneVer.fetch_add(1, std::memory_order_release);
 }
 
 void vw_engine_clear(vw_engine* e) {
@@ -265,9 +680,10 @@ void vw_engine_render(vw_engine* e, float* left, float* right, int n) {
             e->cur = nullptr;
         } else if (Voice* nv = e->pending.exchange(nullptr, std::memory_order_acq_rel)) {
             for (int i = 0; i < kHoles; ++i) if (!std::isfinite(e->cHoles[i])) e->cHoles[i] = 0.f;
-            for (int i = 0; i < nv->w.numHoles(); ++i) nv->w.setOpenness(i, e->cHoles[i], true);
+            for (int i = 0; i < nv->numHoles(); ++i) nv->setOpenness(i, e->cHoles[i], true);
             e->retired.store(e->cur, std::memory_order_release);
             e->cur = nv;
+            e->droneSeen = -1;   // the worklet's 'wall': the new instrument takes the current drone settings
         }
     }
     // Room hand-over: while a new room (or none) waits, fade the wet sound out, then swap.
@@ -302,7 +718,7 @@ void vw_engine_render(vw_engine* e, float* left, float* right, int n) {
     if (wb) {
         const int64_t now = nowNs();
         wb->played(now);
-        if (wb->on.load(std::memory_order_relaxed) && now - wb->lastNs.load(std::memory_order_acquire) < kWarblLiveNs) {
+        if (v->flue && wb->on.load(std::memory_order_relaxed) && now - wb->lastNs.load(std::memory_order_acquire) < kWarblLiveNs) {
             for (int i = 0; i < vw::kWarblWhistleHoles; ++i) tH[i] = wb->open[i].load(std::memory_order_relaxed);
             tB = wb->breath.load(std::memory_order_relaxed);
         }
@@ -313,17 +729,31 @@ void vw_engine_render(vw_engine* e, float* left, float* right, int n) {
     const float db = tB - e->cBreath;
     const float bs = bStep * std::fmax(0.3f, db > 0 ? tB : e->cBreath);
     e->cBreath += std::fabs(db) <= bs ? db : (db > 0 ? bs : -bs);
-    v->w.setBreath(e->cBreath);
+    // Drones first (the worklet applies a control message before its next block), then breath and lip.
+    const int dv = e->droneVer.load(std::memory_order_acquire);
+    if (dv != e->droneSeen) {
+        DroneCfg c;
+        c.on = e->dOn.load(std::memory_order_relaxed);
+        c.level = e->dLevel.load(std::memory_order_relaxed);
+        c.petitLevel = e->dPetit.load(std::memory_order_relaxed);
+        const uint64_t nb = e->dNote.load(std::memory_order_relaxed);
+        std::memcpy(c.note, &nb, 8);
+        c.note[8] = 0;
+        v->setDrone(c);
+        e->droneSeen = dv;
+    }
+    v->setBreath(e->cBreath);
+    v->setLip(e->tLip.load(std::memory_order_relaxed));
 
-    const int nh = v->w.numHoles(), factor = e->factor;
+    const int nh = v->numHoles(), factor = e->factor;
     const bool mute = e->mute.load(std::memory_order_relaxed);
     for (int k = 0; k < n; ++k) {
         float acc = 0.f;
         for (int j = 0; j < factor; ++j) {
             for (int i = 0; i < nh; ++i) {
-                if (tH[i] != e->cHoles[i]) { e->cHoles[i] = fingerStep(e->cHoles[i], tH[i], e->fSteps); v->w.setOpenness(i, e->cHoles[i]); }
+                if (tH[i] != e->cHoles[i]) { e->cHoles[i] = fingerStep(e->cHoles[i], tH[i], e->fSteps); v->setOpenness(i, e->cHoles[i]); }
             }
-            acc += v->w.process();
+            acc += v->process();
         }
         float y = v->gain * acc / factor;
         if (v->lift) {

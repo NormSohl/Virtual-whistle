@@ -698,7 +698,7 @@ function message() { return { holes: isReed() ? dudukOpen() : holes.map((h) => 1
 function send(seq) {
   const m = message();
   if (node) node.port.postMessage(m); if (sp) sp.target = m;
-  if (nativeOn()) nativePost(Object.assign({ op: 'ctl', holes: m.holes, breath: m.breath }, seq === undefined ? { t: Date.now() } : { seq }));
+  if (nativeOn()) nativePost(Object.assign({ op: 'ctl', holes: m.holes, breath: m.breath, lip: m.lip || 0, drone: m.drone }, seq === undefined ? { t: Date.now() } : { seq }));
 }
 
 // ---------------------------------------------------------------- Native sound (iPad app)
@@ -723,8 +723,9 @@ function nativePost(m) { if (NATIVE) try { window.webkit.messageHandlers.vwaudio
 function nativeOn() { return NATIVE && nativeWanted && !!ctx && !!vwNativeSpec(wallMode, inst); }
 function nativePlaying() { return nativeOn() && !!nativeInfo && nativeInfo.running && nativeInfo.active; }
 function workletMute() { if (node) node.port.postMessage({ mute: muted || nativeOn() }); }
-// The WARBL read by the app (whistles with native sound): the page's breath scaling goes with it.
-function nativeWarblOn() { return nativeOn() && nativeWarblWanted && warblOn; }
+// The WARBL read by the app (whistles with native sound): the page's breath scaling goes with it. The reeds'
+// thumb, bell and lip mapping lives in the page, so for them the page reads the WARBL and sends the controls.
+function nativeWarblOn() { return nativeOn() && !isReed() && nativeWarblWanted && warblOn; }
 function nativeWarbl(reset) {
   nativePost({ op: 'warbl', on: nativeWarblOn(), gain: breathGain, gate: breathGatePa(), max: MAX_BREATH, reset: !!reset });
 }
@@ -1104,7 +1105,7 @@ function sendWall() {
   if (node) node.port.postMessage({ wall: wallMode, inst });
   if (NATIVE && ctx) {
     const spec = nativeOn() && vwNativeSpec(wallMode, inst);
-    nativePost(spec ? Object.assign({ op: 'flue' }, spec) : { op: 'off' });
+    nativePost(spec ? (spec.text ? { op: 'reed', text: spec.text } : Object.assign({ op: 'flue' }, spec)) : { op: 'off' });
     workletMute(); showEngine(); nativeWarbl();
   }
   if (sp && sp.whistle) {

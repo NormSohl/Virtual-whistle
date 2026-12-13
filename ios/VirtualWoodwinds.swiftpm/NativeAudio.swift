@@ -33,6 +33,8 @@ final class NativeAudio: NSObject, WKScriptMessageHandler {
     private var sampleRate = 0.0
     private var lastSpec: [String: Any]?
     private var lastRoom: [String: Any]?
+    private var lastLip: Float = 0
+    private var lastDrone: [String: Any]?   // the page's droneCfg() (nil: drones off)
     private var wantRun = false
     private var muted = false
     private var measurement = false   // the page's "iOS sound processing" test switch
@@ -64,6 +66,10 @@ final class NativeAudio: NSObject, WKScriptMessageHandler {
                 for (i, o) in holes.enumerated() { vw_engine_set_hole(e, Int32(i), o.floatValue) }
             }
             if let b = body["breath"] as? NSNumber { vw_engine_set_breath(e, b.floatValue) }
+            // Reeds: lip (duduks) and the drones (dam or bourdons), the page's settings as they stand.
+            if let l = body["lip"] as? NSNumber { lastLip = l.floatValue; vw_engine_set_lip(e, lastLip) }
+            lastDrone = body["drone"] as? [String: Any]
+            applyDrone(e)
             // Timing: a WARBL stream sample by its number, or a touch by the page's send time (ms since 1970).
             let seq = (body["seq"] as? NSNumber)?.int32Value ?? -1
             var pageMs = 0.0
@@ -84,7 +90,7 @@ final class NativeAudio: NSObject, WKScriptMessageHandler {
             measurement = (body["mode"] as? String) == "measurement"
             applyMode()
             report()
-        case "flue":
+        case "flue", "reed":
             lastSpec = body
             prepare()
             loadSpec()
@@ -189,8 +195,27 @@ final class NativeAudio: NSObject, WKScriptMessageHandler {
         report()
     }
 
+    private func applyDrone(_ e: OpaquePointer) {
+        let d = lastDrone
+        let num = { (k: String) in (d?[k] as? NSNumber)?.doubleValue ?? 0 }
+        let on: Int32 = (d?["on"] as? Bool ?? false) ? 1 : 0
+        if let note = d?["note"] as? String {
+            vw_engine_set_drone(e, on, num("level"), num("petitLevel"), note)
+        } else {
+            vw_engine_set_drone(e, on, num("level"), num("petitLevel"), nil)
+        }
+    }
+
     private func loadSpec() {
         guard let e = engine, let spec = lastSpec else { return }
+        vw_engine_set_lip(e, lastLip)
+        applyDrone(e)
+        if let text = spec["text"] as? String {   // a reed instrument (vwNativeText in the page)
+            let ok = vw_engine_load(e, text)
+            error = ok == 1 ? nil : "the native engine refused this instrument"
+            report()
+            return
+        }
         vw_engine_flue_begin(e)
         for (k, v) in spec["params"] as? [String: NSNumber] ?? [:] { vw_engine_flue_param(e, k, v.doubleValue) }
         for (i, h) in (spec["holes"] as? [[NSNumber]] ?? []).enumerated() where h.count >= 3 {

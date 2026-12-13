@@ -1,5 +1,5 @@
 // Drives the iPad app's native engine (vw_engine.h) offline with the spec and controls that
-// tests/native-engine-ref.js writes, so its output can be checked against the page's worklet.
+// tests/native-engine-ref.js (whistles) or tests/native-reed-ref.js (reeds) writes, so its output can be checked against the page's worklet.
 //   native_engine_harness spec.txt control.txt out.raw sampleRate block [renderBlock [t60 wet pre]]
 // out.raw: float32 stereo, interleaved.
 #include <cstdio>
@@ -18,6 +18,13 @@ int main(int argc, char** argv) {
     vw_engine* e = vw_engine_create(sr);
     std::ifstream spec(argv[1]);
     std::string line;
+    // A reed instrument's spec is the text for vw_engine_load (it starts with "kind").
+    std::stringstream whole;
+    whole << spec.rdbuf();
+    const std::string text = whole.str();
+    if (text.rfind("kind ", 0) == 0 && !vw_engine_load(e, text.c_str())) { std::fprintf(stderr, "load refused\n"); return 1; }
+    spec.clear();
+    spec.seekg(0);
     while (std::getline(spec, line)) {
         std::istringstream s(line);
         std::string op; s >> op;
@@ -40,6 +47,12 @@ int main(int argc, char** argv) {
         float b; s >> b;
         vw_engine_set_breath(e, b);
         for (int i = 0; i < 12; ++i) { float o; s >> o; vw_engine_set_hole(e, i, o); }
+        // Reeds (tests/native-reed-ref.js): lip, then the drone settings (dam note or -).
+        float lip; int on; double level, petit; std::string note;
+        if (s >> lip >> on >> level >> petit >> note) {
+            vw_engine_set_lip(e, lip);
+            vw_engine_set_drone(e, on, level, petit, note == "-" ? nullptr : note.c_str());
+        }
         for (int done = 0; done < ctlBlock; done += rb) {
             vw_engine_render(e, bl.data(), br.data(), rb);
             for (int k = 0; k < rb; ++k) { out.push_back(bl[k]); out.push_back(br[k]); }

@@ -24,6 +24,23 @@ void vw_engine_flue_param(vw_engine* e, const char* name, double value);
 void vw_engine_flue_hole(vw_engine* e, int index, double pos, double radius, double chimney);
 int vw_engine_flue_commit(vw_engine* e, double rawGain, int wallMode, double wallScale);
 
+// Reed instrument (duduk or cornemuse) from the page's text, as vwNativeText (web/instrument-loader.js) writes
+// it: one item per line, a key then numbers (lengths in metres, volumes m^3):
+//   kind duduk|cornemuse        gain <rawGain>        breath <pad_max> x0 y0 x1 y1 ...   (the breath curve)
+//   duduk:     temp, bore <radius length reedLength reedVolume>, hole <pos radius chimney> (each, in bore
+//              order), reed <opening stiffness freqHz q width>, lipDepths <cents...>, lipRow <...> (11 rows,
+//              natural fingerings 0..10), fork <10 holes x/o> <row...>
+//   cornemuse: fingers <n>, trim <droneTrim>, then for each of part main / drone / petit: temp,
+//              profile <x r ...>, cavity <volume maxStep>, hole <pos radius chimney>, dreed <opening stiffness
+//              freqHz q width stapleArea recovery>, peak <rawPeak fundamentalPeak>
+// Returns 1 when it builds (it starts on the next audio block), 0 when refused (the old instrument plays on).
+int vw_engine_load(vw_engine* e, const char* text);
+
+// Reed controls, as the page sends them: lip -1..1 (the duduks), and the drone settings (droneCfg()):
+// on, level, petit bourdon level (cornemuse), dam note as a chart pattern like "x1111100" (duduk; else NULL).
+void vw_engine_set_lip(vw_engine* e, float lip);
+void vw_engine_set_drone(vw_engine* e, int on, double level, double petitLevel, const char* note);
+
 // No instrument: silence (the page plays this instrument itself).
 void vw_engine_clear(vw_engine* e);
 

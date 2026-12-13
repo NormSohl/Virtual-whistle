@@ -365,10 +365,12 @@ function vwMakeVariant(mode, sampleRate, inst = 'generationD') {
 
 // The same instrument as vwMakeVariant, as plain numbers for the iPad app's native engine (vw_engine.h):
 // params by name (geometry and settings, booleans as 0/1), holes [pos, radius, chimney] in metres, the
-// output gain and the wall-loss mode (1: wall losses in note tails only). null for engines it doesn't have yet.
+// output gain and the wall-loss mode (1: wall losses in note tails only). Reed instruments: { text } for
+// vw_engine_load (e.native, web/instrument-loader.js). null for engines it doesn't have.
 function vwNativeSpec(mode, inst = 'generationD') {
   const e = VW_INSTRUMENTS[inst];
-  if (!e || e.make) return null;
+  if (!e) return null;
+  if (e.make) return e.native ? { text: e.native() } : null;
   const p = mode === 'retuned' ? VW_PRESETS.generationDWall : VW_PRESETS.generationD;
   const g = e.geometry(), s = Object.assign({}, VW_DEFAULT_SETTINGS, e.settings, p.settings);
   delete s.sampleRate;

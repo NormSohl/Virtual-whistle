@@ -177,6 +177,10 @@ struct ChanterGeometry {
     std::array<float, kChanterMaxHoles> holePos{};    // m from the top of the bore, in bore order
     std::array<float, kChanterMaxHoles> holeRadius{};
     std::array<float, kChanterMaxHoles> chimney{};
+    // Join the two segments at a node with no hole where the bore is the same on both sides (it scatters
+    // nothing), as the page's VwChanter does (2026-12-04, for CPU): the drones' cylindrical joints become a few
+    // long segments. Off by default, so offline renders keep the grid they were tuned on.
+    bool mergeCylinders = false;
 };
 
 struct ChanterSettings {
@@ -230,6 +234,23 @@ public:
         }
         if (hi != nh_) return false;
         nodes[nn++] = L;
+        if (g.mergeCylinders) {   // web/chanter-model.js, the same test in the same order
+            bool isHole[kChanterMaxSeg + 1] = {};
+            for (int i = 0; i < nh_; ++i) isHole[holeNode_[i]] = true;
+            int keep[kChanterMaxSeg + 1], nk = 0;
+            keep[nk++] = 0;
+            for (int k = 1; k < nn - 1; ++k) {
+                const int prev = keep[nk - 1];
+                const float rL = radiusAt(0.5f * (nodes[k - 1] + nodes[k])), rR = radiusAt(0.5f * (nodes[k] + nodes[k + 1]));
+                if (isHole[k] || rL != rR || radiusAt(0.5f * (nodes[prev] + nodes[k + 1])) != rR) keep[nk++] = k;
+            }
+            keep[nk++] = nn - 1;
+            int remap[kChanterMaxSeg + 1] = {};
+            for (int j = 0; j < nk; ++j) remap[keep[j]] = j;
+            for (int i = 0; i < nh_; ++i) holeNode_[i] = remap[holeNode_[i]];
+            for (int j = 0; j < nk; ++j) nodes[j] = nodes[keep[j]];
+            nn = nk;
+        }
         ns_ = nn - 1;
         for (int k = 0; k < ns_; ++k) {
             segLen_[k] = nodes[k + 1] - nodes[k];
