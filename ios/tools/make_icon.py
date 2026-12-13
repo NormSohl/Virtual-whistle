@@ -61,10 +61,12 @@ t = (y - yt) / (yl - yt)
 bore = np.array([0.10, 0.065, 0.04])[None, None, :] * (0.55 + 0.9 * t[..., None] ** 2) * (0.85 + 0.15 * light[..., None])
 img = np.where(inwin[..., None], bore, img)
 # Windway exit: the thin black slot at the top of the window, and the bevelled block end above it.
-slot = (x > x0) & (x < x1) & (y >= yt) & (y < yt + 0.022)
+slot = (x > x0) & (x < x1) & (y >= yt) & (y < yt + 0.010)
 img = np.where(slot[..., None], np.array([0.02, 0.012, 0.008]), img)
-lip = (x > x0) & (x < x1) & (y >= yt - 0.018) & (y < yt)
-img = np.where(lip[..., None], img * 1.18, img)
+# The block ends flush with the window's top edge (Norm 2026-12-12: it must not protrude): just a crisp
+# lit edge on the pipe's surface there.
+lip = (x > x0) & (x < x1) & (y >= yt - 0.003) & (y < yt)
+img = np.where(lip[..., None], img * 1.25, img)
 
 # Labium ramp below the edge: a flat cut, lighter (end grain), its lower edge curving down at the centre
 # where the plane meets the round pipe.
@@ -90,14 +92,14 @@ left = ramp_rows & (x >= x0) & (x < x0 + wl)
 right = ramp_rows & (x <= x1) & (x > x1 - wl)
 img = np.where(left[..., None], wood * 0.42, img)
 img = np.where(right[..., None], wood * 1.12, img)
-win_rows = (y >= yt - 0.018) & (y < yl)
+win_rows = (y >= yt) & (y < yl)
 img = np.where((win_rows & (x >= x0) & (x < x0 + wall))[..., None], wood * 0.40, img)
 img = np.where((win_rows & (x <= x1) & (x > x1 - wall))[..., None], wood * 1.05, img)
 # Shade the bore just inside the shaded wall.
 inner = inwin & (x >= x0 + wall) & (x < x0 + wall + 0.03)
 img = np.where(inner[..., None], img * (0.55 + 0.45 * ((x - x0 - wall) / 0.03))[..., None], img)
 # Crisp outline where the cut meets the round outside of the pipe.
-ol = ((np.abs(x - x0) < 0.0025) | (np.abs(x - x1) < 0.0025)) & (y > yt - 0.018) & (y < ramp_bottom)
+ol = ((np.abs(x - x0) < 0.0025) | (np.abs(x - x1) < 0.0025)) & (y > yt) & (y < ramp_bottom)
 img = np.where(ol[..., None], img * 0.8, img)
 
 # Gentle vignette.
