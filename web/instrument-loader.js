@@ -156,7 +156,7 @@ function vwPageEntry(f, files = {}) {
       e.droneDefault = vwChartPattern(f.drones.default_pattern);
     }
     e.make = (sampleRate) => ({ w: new VwDuduk(sampleRate, p), rawGain });
-    e.native = () => vwNativeDuduk(p, br, rawGain);
+    e.native = () => vwNativeDuduk(p, br, rawGain) + vwNativeWarbl(e);
     return e;
   }
   // vw.chanter/1: a cornemuse chanter; its drones come from their own files.
@@ -173,13 +173,15 @@ function vwPageEntry(f, files = {}) {
     e.droneLevel = grand.default_level; e.droneMax = grand.max_level;
   }
   e.make = (sampleRate) => ({ w: new VwCornemuse(sampleRate, d), rawGain });
-  e.native = () => vwNativeCornemuse(d, br, rawGain);
+  e.native = () => vwNativeCornemuse(d, br, rawGain) + vwNativeWarbl(e);
   return e;
 }
 
 // The same reed instruments as text for the iPad app's native engine (vw_engine_load in vw_engine.h): the numbers
 // the JS engines are built from, lengths in metres. The engine plays the page's control layer (VwDuduk,
 // VwCornemuse) on the C++ models.
+// How the app fingers the ten hole slots from the WARBL it reads itself (the page's dudukOpen): thumb mode, bell played.
+const vwNativeWarbl = (e) => 'warbl ' + (e.thumbLinear ? 1 : 0) + ' ' + (e.bell === false ? 0 : 1) + '\n';
 const vwNativeBreath = (br) => 'breath ' + [br.pad_max].concat(...br.curve).join(' ');
 function vwNativeDuduk(p, br, rawGain) {
   const g = vwDudukGeometry(p), r = p.reed || VW_REED_DEFAULT, n = Math.min(VW_MAX_REED_HOLES, g.holePos.length);

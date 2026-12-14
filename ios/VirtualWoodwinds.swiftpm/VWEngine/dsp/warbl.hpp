@@ -119,6 +119,7 @@ inline double warblCoverage(const WarblInfo& info, int raw, int i) {
 struct WarblControls {
     float open[kWarblWhistleHoles] = {};
     float breath = 0;
+    float thumb = 1, bell = 1;   // coverage (1 = covered), for the duduks and cornemuses, as the page's thumb and bellCov
 };
 
 struct WarblConfig {
@@ -153,6 +154,8 @@ public:
             const WarblSample& f = s[count - 1];   // the freshest sample sets the controls
             for (int i = 0; i < kWarblWhistleHoles; ++i)
                 out.open[i] = (float)(1.0 - warblCoverage(info_, f.holes[kWarblWhistleBits[i]], kWarblWhistleBits[i]));
+            out.thumb = (float)warblCoverage(info_, f.holes[8], 8);   // firmware hole 8 = thumb
+            out.bell = (float)warblCoverage(info_, f.holes[0], 0);    // firmware hole 0 = bell
             const double pa = (f.pressure - info_.ambient) * (1 / 2.184);
             out.breath = (float)breathOf(pa, cfg);
             cc_ = out;
@@ -165,6 +168,8 @@ public:
         if (d1 == 115) {
             const int covered = (msb114_ << 7) | d2;
             for (int i = 0; i < kWarblWhistleHoles; ++i) cc_.open[i] = (float)(1 - ((covered >> kWarblWhistleBits[i]) & 1));
+            cc_.thumb = (float)((covered >> 8) & 1);
+            cc_.bell = (float)(covered & 1);
             out = cc_;
             return kControls;
         }
@@ -192,7 +197,7 @@ private:
     }
 
     WarblInfo info_;
-    WarblControls cc_{{1, 1, 1, 1, 1, 1, 1}, 0};
+    WarblControls cc_{{1, 1, 1, 1, 1, 1, 1}, 0, 1, 1};
     int streamSource_ = -1;
     bool streamSeen_ = false;
     int msb114_ = 0, lsbPressure_ = 0, ambient_ = -1;

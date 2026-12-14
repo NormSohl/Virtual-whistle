@@ -33,6 +33,8 @@ int vw_engine_flue_commit(vw_engine* e, double rawGain, int wallMode, double wal
 //   cornemuse: fingers <n>, trim <droneTrim>, then for each of part main / drone / petit: temp,
 //              profile <x r ...>, cavity <volume maxStep>, hole <pos radius chimney>, dreed <opening stiffness
 //              freqHz q width stapleArea recovery>, peak <rawPeak fundamentalPeak>
+//   both:      warbl <thumbLinear 0|1> <bellPlayed 0|1>: how the WARBL read by the app fingers the ten hole
+//              slots (the page's dudukOpen); without it, split thumb and a played bell.
 // Returns 1 when it builds (it starts on the next audio block), 0 when refused (the old instrument plays on).
 int vw_engine_load(vw_engine* e, const char* text);
 

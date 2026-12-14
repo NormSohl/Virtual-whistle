@@ -725,7 +725,7 @@ function nativePlaying() { return nativeOn() && !!nativeInfo && nativeInfo.runni
 function workletMute() { if (node) node.port.postMessage({ mute: muted || nativeOn() }); }
 // The WARBL read by the app (whistles with native sound): the page's breath scaling goes with it. The reeds'
 // thumb, bell and lip mapping lives in the page, so for them the page reads the WARBL and sends the controls.
-function nativeWarblOn() { return nativeOn() && !isReed() && nativeWarblWanted && warblOn; }
+function nativeWarblOn() { return nativeOn() && nativeWarblWanted && warblOn; }
 function nativeWarbl(reset) {
   nativePost({ op: 'warbl', on: nativeWarblOn(), gain: breathGain, gate: breathGatePa(), max: MAX_BREATH, reset: !!reset });
 }
@@ -1351,7 +1351,7 @@ function onMidi(ev) {
 // Norm 2026-12-04: lit while connected, and then reads 'Disconnect WARBL'.
 function showWarbl(on) {
   warblOn = on; appWait = null;
-  nativeWarbl(on);                                     // the app reads it too (whistles, native sound); a new calibration on connect
+  nativeWarbl(on);                                     // the app reads it too (native sound); a new calibration on connect
   const b = document.getElementById('midiBtn');
   b.textContent = on ? 'Disconnect WARBL' : 'Connect WARBL';
   b.classList.toggle('on', on); b.classList.toggle('ghost', !on); b.setAttribute('aria-pressed', String(on));

@@ -46,7 +46,7 @@ function pageStream(d, cfg) {
   const f = m.samples[m.samples.length - 1], inf = WS.decodeInfo(info);
   const open = BITS.map((bit) => 1 - WS.coverage(inf, f.holes[bit], bit));
   const pa = WS.gatePa(Math.max(0, WS.pressurePa(inf, f.pressure)), cfg.gate) * cfg.gain;
-  return [...open, Math.min(MAX, pa / 1500)];
+  return [...open, Math.min(MAX, pa / 1500), WS.coverage(inf, f.holes[8], 8), WS.coverage(inf, f.holes[0], 0)];   // thumb, bell
 }
 const out = { stream: [], cc: [] };
 const cfgs = [{ gain: 0.75, gate: 8 }, { gain: 0.75 / 1.5, gate: 8 }, { gain: 0.75, gate: 12 }];
@@ -77,18 +77,18 @@ for (let k = 0; k < 60; k++) {
 }
 
 // Older firmware: Config Tool CCs on channel 7 (onMidi).
-let msb = 0, lsb = 0, amb = null; const holes = [1, 1, 1, 1, 1, 1, 1]; let breath = 0;
+let msb = 0, lsb = 0, amb = null; const holes = [1, 1, 1, 1, 1, 1, 1]; let breath = 0, thumb = 1, bell = 1;
 const ccCfg = cfgs[1];
 const cc = (d1, d2) => {
   let changed = false;
   if (d1 === 114) msb = d2;
-  else if (d1 === 115) { const c = (msb << 7) | d2; BITS.forEach((bit, i) => { holes[i] = 1 - ((c >> bit) & 1); }); changed = true; }
+  else if (d1 === 115) { const c = (msb << 7) | d2; BITS.forEach((bit, i) => { holes[i] = 1 - ((c >> bit) & 1); }); thumb = (c >> 8) & 1; bell = c & 1; changed = true; }
   else if (d1 === 116) lsb = d2;
   else if (d1 === 118) {
     const sensor = (d2 << 7) | lsb; if (amb === null) amb = sensor;
     breath = Math.max(0, Math.min(MAX, WS.gatePa(Math.max(0, (sensor - amb) * 100 / 13.65), ccCfg.gate) * ccCfg.gain / 1500)); changed = true;
   }
-  add(out.cc, 1, ccCfg, [0xB6, d1, d2], changed ? [...holes, breath] : null);
+  add(out.cc, 1, ccCfg, [0xB6, d1, d2], changed ? [...holes, breath, thumb, bell] : null);
 };
 cc(116, 40); cc(118, 3);                       // ambient 424
 cc(114, 1); cc(115, 0b1010101);
@@ -163,3 +163,49 @@ def test_engine_plays_the_apps_reading_as_page_controls(harness, tmp_path, cases
     assert 0 <= float(mean) < 5 and float(mx) < 100
     samples, measured, mean, mx, by_app, calibrated = out[1].split()
     assert int(by_app) == 0 and int(measured) == 1 and abs(float(mean) - 3.0) < 1.0
+
+
+@pytest.mark.parametrize("key", ["duduk", "dudukX", "cornemuseCOctave"])
+def test_app_fingers_the_reeds_as_the_page_does(harness, tmp_path, cases, key):
+    """For the duduks and cornemuses the app turns the WARBL's thumb, fingers and bell into the page's ten hole
+    slots (dudukOpen: a split thumb, or the overblown cornemuse's linear pinch; the bell only where it's played),
+    so the engine plays the same as with those slots set by hand. Half-covered holes and thumb included."""
+    subprocess.run(["python3", str(ROOT / "web/build.py")], check=True, capture_output=True)
+    subprocess.run(["node", str(ROOT / "tests/native-reed-ref.js"), str(ROOT / "web/play.html"), key, str(tmp_path)],
+                   check=True, capture_output=True)
+    spec = (tmp_path / "spec.txt").read_text()
+    flags = next(l.split()[1:] for l in spec.splitlines() if l.startswith("warbl "))
+    linear, bell_played = flags[0] == "1", flags[1] == "1"
+    assert linear == key.startswith("cornemuse") and bell_played == (key == "duduk")
+    stream = [c for c in cases["stream"] if c["line"].startswith("1 ")]
+    tried = 0
+    for c in stream:
+        x = c["expect"]
+        if not x or x[7] < 0.2 or not (0.05 < x[8] < 0.95):   # sounding, thumb part covered: every branch counts
+            continue
+        tried += 1
+        opn, thumb, bell = x[:7], x[8], x[9]
+        u = 1 - thumb
+        clip = lambda v: min(1.0, max(0.0, v))
+        slots = [0.0, clip(u)] if linear else [clip((u - 0.75) / 0.25), clip(u / 0.5)]
+        slots += opn + [1 - bell if bell_played else 0.0]
+        (tmp_path / "m.txt").write_text(stream[1]["line"] + "\n" + c["line"] + "\n")
+
+        def play(sl):
+            (tmp_path / "slots.txt").write_text(" ".join(f"{v:.9g}" for v in sl) + "\n")
+            subprocess.run([str(harness), "reed", str(tmp_path / "spec.txt"), str(tmp_path / "m.txt"), str(tmp_path / "slots.txt"),
+                            str(tmp_path / "o.raw")], check=True)
+            y = np.fromfile(tmp_path / "o.raw", dtype=np.float32).astype(np.float64)
+            return y[: len(y) // 2], y[len(y) // 2:]
+
+        a, b = play(slots)
+        assert np.sqrt(np.mean(a[len(a) // 2:] ** 2)) > 1e-3, "the frame's breath should sound"
+        # float32 rounding of the slots (the hand values pass through text) leaves differences of -50 to -70 dB
+        assert np.max(np.abs(a - b)) < 5e-3 * np.max(np.abs(a)), f"{key}: {c['line']}"
+        if tried == 1:   # and the check tells fingerings apart: one finger moved a quarter is far off
+            wrong = list(slots); wrong[4] = clip(wrong[4] + (0.25 if wrong[4] < 0.5 else -0.25))
+            a2, _ = play(wrong)
+            assert np.max(np.abs(a2 - b)) > 0.05 * np.max(np.abs(a))
+        if tried == 3:
+            break
+    assert tried == 3

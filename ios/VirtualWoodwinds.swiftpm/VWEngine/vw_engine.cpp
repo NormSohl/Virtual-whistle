@@ -61,6 +61,8 @@ struct Voice {
     float gain = 0.0006f;
     bool lift = true;
     bool flue = false;
+    // Reeds: how the page turns the WARBL's thumb and bell into its ten hole slots (dudukOpen).
+    bool thumbLinear = false, bellPlayed = true;
 };
 
 struct FlueVoice final : Voice {
@@ -324,6 +326,7 @@ struct vw_warbl {
     // MIDI thread writes, audio thread reads.
     std::atomic<float> open[vw::kWarblWhistleHoles];
     std::atomic<float> breath{0.f};
+    std::atomic<float> thumb{1.f}, bell{1.f};   // coverage, for the reeds
     std::atomic<int64_t> lastNs{0};
     std::atomic<bool> calibrated{false};
 
@@ -518,6 +521,7 @@ int vw_engine_load(vw_engine* e, const char* text) {
     duduk->s.sampleRate = mfs;
     PipeSpec pipes[3];   // main, drone, petit
     for (auto& q : pipes) { q.s.sampleRate = mfs; q.g.mergeCylinders = true; }
+    bool thumbLinear = false, bellPlayed = true;
     int part = 0, fingers = 0, rows = 0;
     float trim = 1.f;
     std::vector<double> v;
@@ -582,6 +586,7 @@ int vw_engine_load(vw_engine* e, const char* text) {
         } else if (key == "peak" && need(2)) { P.rawPeak = (float)v[0]; P.h1 = (float)v[1]; }
         else if (key == "fingers" && need(1)) fingers = (int)v[0];
         else if (key == "trim" && need(1)) trim = (float)v[0];
+        else if (key == "warbl" && need(2)) { thumbLinear = v[0] != 0; bellPlayed = v[1] != 0; }
         else return 0;   // a line this engine doesn't know: refuse rather than play something else
     }
     if (!haveCurve || !(gain > 0)) return 0;
@@ -603,6 +608,8 @@ int vw_engine_load(vw_engine* e, const char* text) {
     }
     voice->gain = (float)(0.0006 * gain);
     voice->lift = false;   // the worklet lifts the whistles only
+    voice->thumbLinear = thumbLinear;
+    voice->bellPlayed = bellPlayed;
     for (int i = 0; i < voice->numHoles(); ++i) voice->setOpenness(i, e->tHoles[i].load(std::memory_order_relaxed), true);
     delete e->pending.exchange(voice.release());
     e->clearReq.store(false);
@@ -718,8 +725,18 @@ void vw_engine_render(vw_engine* e, float* left, float* right, int n) {
     if (wb) {
         const int64_t now = nowNs();
         wb->played(now);
-        if (v->flue && wb->on.load(std::memory_order_relaxed) && now - wb->lastNs.load(std::memory_order_acquire) < kWarblLiveNs) {
-            for (int i = 0; i < vw::kWarblWhistleHoles; ++i) tH[i] = wb->open[i].load(std::memory_order_relaxed);
+        if (wb->on.load(std::memory_order_relaxed) && now - wb->lastNs.load(std::memory_order_acquire) < kWarblLiveNs) {
+            if (v->flue) {
+                for (int i = 0; i < vw::kWarblWhistleHoles; ++i) tH[i] = wb->open[i].load(std::memory_order_relaxed);
+            } else {
+                // The page's dudukOpen: slot 0 top front hole, 1 back thumb hole, 2-8 L1-R4, 9 lower back (bell).
+                const float u = 1.f - wb->thumb.load(std::memory_order_relaxed);
+                const auto c01 = [](float x) { return x < 0.f ? 0.f : (x > 1.f ? 1.f : x); };
+                if (v->thumbLinear) { tH[0] = 0.f; tH[1] = c01(u); }
+                else { tH[0] = c01((u - 0.75f) / 0.25f); tH[1] = c01(u / 0.5f); }
+                for (int i = 0; i < vw::kWarblWhistleHoles; ++i) tH[2 + i] = wb->open[i].load(std::memory_order_relaxed);
+                tH[9] = v->bellPlayed ? 1.f - wb->bell.load(std::memory_order_relaxed) : 0.f;
+            }
             tB = wb->breath.load(std::memory_order_relaxed);
         }
     }
@@ -804,6 +821,8 @@ void vw_warbl_feed(vw_warbl* w, int source, const unsigned char* d, int n) {
     w->samples.fetch_add(nSeqs > 0 ? nSeqs : 1, std::memory_order_relaxed);
     for (int i = 0; i < vw::kWarblWhistleHoles; ++i) w->open[i].store(c.open[i], std::memory_order_relaxed);
     w->breath.store(c.breath, std::memory_order_relaxed);
+    w->thumb.store(c.thumb, std::memory_order_relaxed);
+    w->bell.store(c.bell, std::memory_order_relaxed);
     w->lastNs.store(t, std::memory_order_release);
     if (w->on.load(std::memory_order_relaxed)) w->stamp(t);
 }
