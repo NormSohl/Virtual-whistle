@@ -86,6 +86,8 @@ h1 { font-size: 1.75rem; font-weight: 700; letter-spacing: 0.01em; margin: 0; te
 .hole:focus-visible { outline: 3px solid var(--ink); outline-offset: -6px; border-radius: 50%; }
 .tube.seven { grid-template-columns: minmax(0, 1fr) repeat(7, minmax(0, 76px)) minmax(0, 1fr); }
 .tube:not(.seven) .hole.r4 { display: none; }
+/* Three-hole pipe: the thumb sensor and holes 1-2 (L1, L2) only (Norm 2026-12-14). */
+.tube.pipe .hole:not(#hole1):not(#hole2) { display: none; }
 .notes:not(.seven) .key.lowc { display: none; }
 /* Duduk: thumb and bell are played (thumb: back hole, full lift also opens the top front hole; bell: the
    lower back hole), so they take clicks and show their cover like a hole. */
@@ -293,6 +295,7 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
       <p class="note how" data-for="duduk dudukX cornemuseCOctave cornemuseCOctaveEqual cornemuseGStaple cornemuseGStapleEqual">Green band: where the reed sounds (it starts at about a third of its closing pressure). Gold band: where the pitch is steadiest.</p>
       <p class="note how" data-for="duduk dudukX"><b>Duduk</b>: in the gold band, softer goes sharp on the low notes, harder goes sharp on the high ones, as on a real duduk without lip correction; bend with the lip. Thumb: half off opens the back hole, all the way off also opens the top front hole.</p>
       <p class="note how" data-for="duduk">Bell: covered closes the lower back hole.</p>
+      <p class="note how" data-for="taborPipeD"><b>Ivory tabor pipe in D, by Potter</b>: a three-hole pipe with English fingering. Thumb (back), L1 and L2 only. All closed D, lift L2 for E, L1 too for F#, all open for G; blow harder for the next register: A B C# D, then E F# G, and A at the top. Each band is one note of this fingering, gentlest at the bottom. Like every three-hole pipe it doesn't use its lowest register.</p>
       <p class="note how" data-for="dudukX"><b>Duduk (A), extended</b> has no bell hole: 7 fingers and the thumb, with forked fingerings for A#3, C4, D#4, F4 and G4 (see the note keys); below G#3, half-hole R4 (F3 a crack, F#3 a little, G3 about a third) or bend down with the lip.</p>
       <p class="note how" data-for="duduk dudukX"><b>Dam</b>: a second duduk held on one note by its own player, steady; it starts when you start and plays on for a second after you stop, then dies away. The tonic (A3) is the tradition. Its slider sets the loudness (0 turns it off), with a <b>Mute</b> button at its start; it sets the mix only, and MIDI out follows the melody only.</p>
       <p class="note how" data-for="cornemuseCOctave cornemuseCOctaveEqual cornemuseGStaple cornemuseGStapleEqual">A bagpipe chanter, designed to overblow as the old pipes did. The pad is bag pressure, steadiest in the gold band; the overblown notes are squeezed into the top band of the pad, and they slur into each other.</p>
@@ -384,6 +387,21 @@ let ctx = null, node = null, sp = null;
 // Duduk only: thumb and bell sensors are played (1 = covered), and the lip (-1..1) bends the reed.
 let thumb = 1, bellCov = 1, lip = 0, lipSlider = 0, lipTilt = 0;
 const isReed = () => !!VW_INSTRUMENTS[inst].reed;
+// Three-hole pipe (a whistle engine with a thumb hole): VW_INSTRUMENTS[inst].sensors names the WARBL sensor of each
+// model hole in bore order ('T' the thumb), and its pipeChart [note, thumb-L1-L2 pattern, breath band] its notes.
+const isPipe = () => !!VW_INSTRUMENTS[inst].sensors;
+const thumbPlayed = () => isReed() || isPipe();
+const PIPE_FINGERS = ['L1', 'L2', 'L3', 'R1', 'R2', 'R3', 'R4'];
+const pipeOpen = () => VW_INSTRUMENTS[inst].sensors.map((sn) => clamp01(1 - (sn === 'T' ? thumb : holes[PIPE_FINGERS.indexOf(sn)])));
+// The chart note sounding at this fingering and breath: the band holding the breath, else the nearest band (the pipe
+// still sounds between bands); at no breath, the fingering's lowest note.
+function pipeNote(p, b) {
+  const ns = VW_INSTRUMENTS[inst].pipeChart.filter((n) => n[1] === p);
+  if (!ns.length) return null;
+  if (!(b > 0)) return ns[0];
+  const dist = (n) => (b < n[2][0] ? n[2][0] - b : b > n[2][1] ? b - n[2][1] : 0);
+  return ns.reduce((a, n) => (dist(n) < dist(a) ? n : a));
+}
 const breathGatePa = () => (isReed() ? WS.GATE_REED_PA : WS.GATE_PA);   // reeds sound from ~80 Pa, whistles from ~16
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 // Duduk holes 1-10 (bore order: 1 top front, 2 back thumb, 3-9 front, 10 lower back) from the WARBL sensors
@@ -414,9 +432,9 @@ const tube = document.getElementById('tube');
 const bellEl = tube.querySelector('.sensor.bell');
 const thumbEl = tube.querySelector('.sensor.thumb');
 // Thumb cycles covered -> half (back hole open) -> off (top front hole too); bell toggles. Duduk only.
-function tapThumb() { thumb = thumb > 0.75 ? 0.5 : thumb > 0.25 ? 0 : 1; update(); }
+function tapThumb() { thumb = isPipe() ? (thumb > 0.5 ? 0 : 1) : thumb > 0.75 ? 0.5 : thumb > 0.25 ? 0 : 1; update(); }   // pipe: on / off
 function tapBell() { bellCov = bellCov > 0.5 ? 0 : 1; update(); }
-for (const [el, fn, on] of [[thumbEl, tapThumb, isReed], [bellEl, tapBell, bellPlayed]]) {
+for (const [el, fn, on] of [[thumbEl, tapThumb, thumbPlayed], [bellEl, tapBell, bellPlayed]]) {
   el.addEventListener('pointerdown', (e) => { if (!on()) return; e.preventDefault(); fn(); });
   el.addEventListener('keydown', (e) => { if (on() && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); fn(); } });
 }
@@ -464,6 +482,17 @@ function buildKeys() {
     });
     return;
   }
+  if (isPipe()) {   // one key per note name, in scale order; a key sets the fingering, breath picks the register
+    const seen = new Set();
+    keyEls = VW_INSTRUMENTS[inst].pipeChart.filter(([n]) => !seen.has(n) && seen.add(n)).map(([n, p]) => {
+      const b = document.createElement('button');
+      b.className = 'key'; b.type = 'button'; b.textContent = n; b.id = 'key-' + n.replace('#', 's');
+      b.addEventListener('click', () => { thumb = p[0] === 'x' ? 1 : 0; holes.fill(0); holes[0] = p[1] === 'x' ? 1 : 0; holes[1] = p[2] === 'x' ? 1 : 0; update(); });
+      notesEl.appendChild(b);
+      return [b, p, n];
+    });
+    return;
+  }
   keyEls = NOTES.map(([n, p]) => {
     const b = document.createElement('button');
     b.className = 'key' + (p.length === 7 ? ' lowc' : ''); b.type = 'button'; b.textContent = n; b.id = 'key-' + n.replace("'", '2').replace('#', 's');
@@ -481,6 +510,7 @@ function pattern() {
     return t + dudukPat(dudukOpen()).slice(2);
   }
   if (isReed()) return dudukPat(dudukOpen());
+  if (isPipe()) return pipeOpen().map((o) => (o < 0.25 ? 'x' : o > 0.75 ? 'o' : 'h')).join('');
   return holes.slice(0, nHoles()).map((h) => (h > 0.75 ? 'x' : h < 0.25 ? 'o' : 'h')).join('');
 }
 // REG / NAME / note-key lookup: the six finger holes, except low C (all seven closed). R4 closed under an
@@ -520,6 +550,19 @@ function drawBandsOnly() {
     });
     return;
   }
+  if (isPipe()) {   // one band per note of this fingering, alternating colours, gentlest at the bottom
+    VW_INSTRUMENTS[inst].pipeChart.filter((n) => n[1] === pattern()).forEach(([nm, , [lo, hi]], k) => {
+      const top = (1 - Math.min(hi, MAX_BREATH) / MAX_BREATH) * 100, bottom = (1 - lo / MAX_BREATH) * 100;
+      const d = document.createElement('div');
+      d.className = 'band r' + (k % 2 + 1); d.style.top = top + '%'; d.style.height = (bottom - top) + '%';
+      pad.insertBefore(d, pad.firstChild);
+      const l = document.createElement('div');
+      l.className = 'lbl'; l.style.top = 'calc(' + top + '% + 4px)';
+      l.textContent = nm + '  ' + Math.round(lo * 1500) + '-' + Math.round(hi * 1500) + ' Pa';
+      pad.insertBefore(l, pad.firstChild);
+    });
+    return;
+  }
   const r = REG[chartKey(pattern())];
   if (!r) return;
   r.forEach((range, k) => {
@@ -551,6 +594,15 @@ function update() {
     if (bellPlayed()) bellEl.style.setProperty('--cover', bellCov.toFixed(3));
     document.getElementById('noteOut').textContent = DUDUK_NAME[p] || '–';
     keyEls.forEach(([b, kp]) => b.classList.toggle('active', kp === p));
+    drawBands();
+    send();
+    return;
+  }
+  if (isPipe()) {
+    thumbEl.style.setProperty('--cover', thumb.toFixed(3));
+    const n = pipeNote(p, breath);
+    document.getElementById('noteOut').textContent = n ? n[0] : '–';
+    keyEls.forEach(([b, kp, kn]) => b.classList.toggle('active', !!n && kp === p && kn === n[0]));
     drawBands();
     send();
     return;
@@ -692,7 +744,7 @@ registerProcessor('whistle', WhistleProc);
 `;
 
 // The model wants openness (1 - cover), in its own hole order.
-function message() { return { holes: isReed() ? dudukOpen() : holes.map((h) => 1 - h), breath, lip, drone: droneCfg() }; }
+function message() { return { holes: isReed() ? dudukOpen() : isPipe() ? pipeOpen() : holes.map((h) => 1 - h), breath, lip, drone: droneCfg() }; }
 // seq: the WARBL stream sample this comes from (the app times the page's path by it); otherwise the send
 // time, for touch.
 function send(seq) {
@@ -997,16 +1049,18 @@ function applyInstrument() {
   document.body.classList.toggle('reed', isReed());
   document.querySelectorAll('.note.how').forEach((n) => n.classList.toggle('show', n.dataset.for.split(' ').includes(inst)));
   document.body.classList.toggle('has-lip', !!VW_INSTRUMENTS[inst].lip);   // not 'lip': .lip is the slider-row class
-  for (const [el, on] of [[thumbEl, isReed()], [bellEl, bellPlayed()]]) {
+  tube.classList.toggle('pipe', isPipe());
+  for (const [el, on] of [[thumbEl, thumbPlayed()], [bellEl, bellPlayed()]]) {
     el.classList.toggle('played', on);
     el.setAttribute('aria-hidden', String(!on));
     if (on) { el.setAttribute('role', 'button'); el.tabIndex = 0; } else { el.removeAttribute('role'); el.removeAttribute('tabindex'); }
   }
-  thumbEl.title = isReed() ? 'Thumb: tap for half off (back hole open), then off (top front hole open too)' : 'Thumb sensor (on the back; not used by these instruments)';
+  thumbEl.title = isPipe() ? 'Thumb: covers the back hole; tap for off' : isReed() ? 'Thumb: tap for half off (back hole open), then off (top front hole open too)' : 'Thumb sensor (on the back; not used by these instruments)';
   bellEl.title = bellPlayed() ? 'Bell: covered closes the lower back hole' : 'Bell sensor (not used by this instrument; can send a MIDI CC)';
   if (builtFor !== inst) {
     if (isReed()) { holes.fill(1); thumb = 1; bellCov = 1; if (!bellPlayed()) bellEl.style.removeProperty('--cover'); }   // start on the lowest note, all closed
-    else { thumbEl.style.removeProperty('--cover'); if (builtFor && VW_INSTRUMENTS[builtFor].reed) { holes.fill(1); holes[6] = 0; } }
+    else if (isPipe()) { holes.fill(1); thumb = 1; }   // the pipe's lowest note, all closed
+    else { thumbEl.style.removeProperty('--cover'); if (builtFor && (VW_INSTRUMENTS[builtFor].reed || VW_INSTRUMENTS[builtFor].sensors)) { holes.fill(1); holes[6] = 0; } }
     midiAllOff();
     buildKeys(); builtFor = inst;
   }

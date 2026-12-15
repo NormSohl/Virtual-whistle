@@ -209,3 +209,38 @@ def test_app_fingers_the_reeds_as_the_page_does(harness, tmp_path, cases, key):
         if tried == 3:
             break
     assert tried == 3
+
+
+def test_app_fingers_the_pipe_as_the_page_does(harness, tmp_path, cases):
+    """A three-hole pipe plays hole by sensor (the page's pipeOpen): thumb hole = 1 - thumb, then L1 and L2.
+    The app's own WARBL reading plays the same as those three openings set by hand; the other fingers do nothing."""
+    subprocess.run(["node", str(ROOT / "tests/native-engine-ref.js"), str(ROOT / "data/instruments/tabor-pipe-d-potter.json"),
+                    str(tmp_path), "48000", "128"], check=True, capture_output=True)
+    spec = (tmp_path / "spec.txt").read_text()
+    assert "param sensor0 0" in spec and "param sensor1 1" in spec and "param sensor2 2" in spec
+    stream = [c for c in cases["stream"] if c["line"].startswith("1 ")]
+    tried = 0
+    for c in stream:
+        x = c["expect"]
+        if not x or x[7] < 0.2:
+            continue
+        tried += 1
+        slots = [min(1.0, max(0.0, 1 - x[8])), x[0], x[1]]
+        (tmp_path / "m.txt").write_text(stream[1]["line"] + "\n" + c["line"] + "\n")
+
+        def play(sl):
+            (tmp_path / "slots.txt").write_text(" ".join(f"{v:.9g}" for v in sl) + "\n")
+            subprocess.run([str(harness), "reed", str(tmp_path / "spec.txt"), str(tmp_path / "m.txt"), str(tmp_path / "slots.txt"),
+                            str(tmp_path / "o.raw")], check=True)
+            y = np.fromfile(tmp_path / "o.raw", dtype=np.float32).astype(np.float64)
+            return y[: len(y) // 2], y[len(y) // 2:]
+
+        a, b = play(slots)
+        assert np.sqrt(np.mean(a[len(a) // 2:] ** 2)) > 1e-3, "the frame's breath should sound"
+        assert np.max(np.abs(a - b)) < 5e-3 * np.max(np.abs(a)), c["line"]
+        if tried == 1:   # a wrong thumb is far off, so the check tells fingerings apart
+            a2, _ = play([1 - slots[0], slots[1], slots[2]])
+            assert np.max(np.abs(a2 - b)) > 0.05 * np.max(np.abs(a))
+        if tried == 3:
+            break
+    assert tried == 3

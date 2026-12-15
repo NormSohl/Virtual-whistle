@@ -32,7 +32,7 @@ def test_engine_copy_of_dsp_is_current():
         assert (ENGINE / "dsp" / h.name).read_text() == h.read_text(), f"run ios/sync.py ({h.name} differs)"
 
 
-@pytest.mark.parametrize("inst", ["generation-d", "generation-d-low-c"])
+@pytest.mark.parametrize("inst", ["generation-d", "generation-d-low-c", "tabor-pipe-d-potter"])
 @pytest.mark.parametrize("block", [128, 64])
 def test_native_matches_page(harness, tmp_path, inst, block):
     subprocess.run(["node", str(ROOT / "tests/native-engine-ref.js"), str(ROOT / f"data/instruments/{inst}.json"),

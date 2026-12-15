@@ -8,8 +8,10 @@
 // dam, the cornemuse's drones.
 #include "vw_engine.h"
 
+#include <array>
 #include <atomic>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <algorithm>
 #include <chrono>
@@ -63,6 +65,10 @@ struct Voice {
     bool flue = false;
     // Reeds: how the page turns the WARBL's thumb and bell into its ten hole slots (dudukOpen).
     bool thumbLinear = false, bellPlayed = true;
+    // Flue pipes (the page's sensors): the WARBL sensor of each model hole, 0 thumb, 1-7 L1-R4; empty for a
+    // whistle, whose holes are L1-R4 in order.
+    int numSensors = 0;
+    std::array<int8_t, vw::kMaxHoles> sensor{};
 };
 
 struct FlueVoice final : Voice {
@@ -372,6 +378,8 @@ struct vw_engine {
     vw::Geometry g;
     vw::Settings s;
     int stagedHoles = 0;
+    int stagedSensors = 0;
+    std::array<int8_t, vw::kMaxHoles> stagedSensor{};
 
     // Hand-over: main thread stores a new voice in `pending`; the audio thread takes it, and leaves the
     // old one in `retired` for the main thread to free. `clearReq` asks the audio thread to drop its voice.
@@ -448,6 +456,7 @@ void vw_engine_flue_begin(vw_engine* e) {
     e->g = vw::Geometry();
     e->s = vw::Settings();
     e->stagedHoles = 0;
+    e->stagedSensors = 0;
 }
 
 void vw_engine_flue_param(vw_engine* e, const char* name, double v) {
@@ -468,6 +477,13 @@ void vw_engine_flue_param(vw_engine* e, const char* name, double v) {
     else if (std::strcmp(name, "jetModel") == 0) e->s.jetModel = (int)v;
     else if (std::strcmp(name, "radiation") == 0) e->s.radiation = v != 0;
     else if (std::strcmp(name, "wallReleaseOnly") == 0) e->s.wallReleaseOnly = v != 0;
+    else if (std::strncmp(name, "sensor", 6) == 0 && name[6] >= '0' && name[6] <= '9') {   // a pipe: sensor<i> = WARBL sensor of hole i
+        const int i = std::atoi(name + 6);
+        if (i >= 0 && i < vw::kMaxHoles && v >= 0 && v <= vw::kWarblWhistleHoles) {
+            e->stagedSensor[i] = (int8_t)v;
+            if (i + 1 > e->stagedSensors) e->stagedSensors = i + 1;
+        }
+    }
 }
 
 void vw_engine_flue_hole(vw_engine* e, int i, double pos, double radius, double chimney) {
@@ -489,6 +505,11 @@ int vw_engine_flue_commit(vw_engine* e, double rawGain, int wallMode, double wal
     else if (wallMode == 2) v->w.setWallLoss((float)wallScale, false);
     v->gain = (float)(0.0006 * rawGain);
     v->lift = true;
+    if (e->stagedSensors) {   // a pipe: every hole needs its sensor
+        if (e->stagedSensors != e->g.numHoles) return 0;
+        v->numSensors = e->stagedSensors;
+        v->sensor = e->stagedSensor;
+    }
     // Start with the fingers where they are now (the audio thread's current openness is close enough).
     for (int i = 0; i < v->w.numHoles(); ++i) v->w.setOpenness(i, e->tHoles[i].load(std::memory_order_relaxed), true);
     delete e->pending.exchange(v.release());   // an instrument the audio thread never took
@@ -726,7 +747,14 @@ void vw_engine_render(vw_engine* e, float* left, float* right, int n) {
         const int64_t now = nowNs();
         wb->played(now);
         if (wb->on.load(std::memory_order_relaxed) && now - wb->lastNs.load(std::memory_order_acquire) < kWarblLiveNs) {
-            if (v->flue) {
+            if (v->flue && v->numSensors) {
+                // A pipe (the page's pipeOpen): each hole from its sensor, the thumb hole open as the thumb lifts.
+                const auto c01 = [](float x) { return x < 0.f ? 0.f : (x > 1.f ? 1.f : x); };
+                for (int i = 0; i < v->numSensors; ++i) {
+                    const int sn = v->sensor[i];
+                    tH[i] = sn == 0 ? c01(1.f - wb->thumb.load(std::memory_order_relaxed)) : wb->open[sn - 1].load(std::memory_order_relaxed);
+                }
+            } else if (v->flue) {
                 for (int i = 0; i < vw::kWarblWhistleHoles; ++i) tH[i] = wb->open[i].load(std::memory_order_relaxed);
             } else {
                 // The page's dudukOpen: slot 0 top front hole, 1 back thumb hole, 2-8 L1-R4, 9 lower back (bell).

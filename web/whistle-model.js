@@ -345,17 +345,55 @@ function vwGenerationDLowC() {
   return g;
 }
 
+// Ivory tabor pipe in D by Potter, English fingering (three-hole pipe; Norm 2026-12-14). Sized from photographs of
+// the Potter ivory pipe in the Library of Congress (Dayton C. Miller Collection, DCM 1339): front holes 41.1 and
+// 62.0 mm from the foot, labium ~279 mm from the foot, window ~8 mm wide. The thumb hole isn't visible, so its place
+// and the three hole sizes were fitted (tune/three_hole_pipe.js). Straight 8.0 mm bore from Norm's bore:length
+// ratios, 3 mm walls at the holes. Holes in bore order from the window: thumb (back), index (L1), middle (L2).
+// Played from the 2nd harmonic: D6 E F# G | A6 B C#7 D7 | E7 F# G7 (A7 all closed at the top).
+// See docs/results/2026-12-10-three-hole-pipe.md.
+const VW_TABOR_D = { length: 277.93, fromFoot: [77.54, 63.37, 39.63], dia: [4.99, 6.48, 6.34], bore: 8.0, wall: 3.0,
+  window: [2.4, 8.0, 1.5] };   // mm; window length, width, labium wall
+function vwTaborPipeD() {
+  const t = VW_TABOR_D, mm = (v) => v / 1000;
+  return {
+    boreRadius: mm(t.bore / 2), length: mm(t.length),
+    holePos: t.fromFoot.map((p) => mm(t.length - p)), holeRadius: t.dia.map((d) => mm(d / 2)), chimney: t.dia.map(() => mm(t.wall)),
+    windowLength: mm(t.window[0]), windowWidth: mm(t.window[1]), windowWall: mm(t.window[2]), windowScale: 1.0,
+  };
+}
+// Its sound (2026-12-14, Norm: the first clip was shrill and a little unstable; the real pipe "played pretty
+// sweetly", and ivory has an extremely smooth, dense bore): the generationDWall jet below, with full physical wall
+// losses all the time, whatever the page's wall mode (ownVoice). rawGain matches its loudest notes to the whistles'.
+const VW_TABOR_D_SETTINGS = { dispersion: 0.996712, jetRatio: 0.838098, jetGain: -12.5645, jetOffset: 0.209474, jetStrouhal: 0.07977, wallLoss: 1 };
+const VW_TABOR_D_RAW_PEAK = 12;   // raw model peak near the top of its range (G7 ~10, A7 ~15)
+// Chart: [note, pattern thumb-L1-L2 ('x' closed), breath band (fraction of 1500 Pa)] in scale order. Bands: an upward
+// breath staircase per fingering at 96 kHz, the steps within 35 cents of the note around its scale breath.
+const VW_TABOR_D_CHART = [
+  ['D6', 'xxx', [0.09, 0.15]], ['E6', 'xxo', [0.07, 0.19]], ['F#6', 'xoo', [0.09, 0.24]], ['G6', 'ooo', [0.1, 0.27]],
+  ['A6', 'xxx', [0.16, 0.3]], ['B6', 'xxo', [0.21, 0.38]], ['C#7', 'xoo', [0.25, 0.48]], ['D7', 'ooo', [0.28, 0.54]],
+  ['D7', 'xxx', [0.32, 0.5]], ['E7', 'xxo', [0.4, 0.65]], ['F#7', 'xoo', [0.5, 0.74]], ['G7', 'ooo', [0.56, 0.78]],
+  ['A7', 'xxx', [0.71, 0.96]],
+];
+
 // Instruments on the play page. holes: how many of the page's seven finger holes (L1 L2 L3 R1 R2 R3 R4) it uses.
+// sensors (pipes): the WARBL sensor that plays each model hole, in bore order ('T' the thumb); pipeChart: its notes.
+// ownVoice: plays its own settings and rawGain in every page wall mode.
 const VW_INSTRUMENTS = {
   generationD: { name: 'Generation D', geometry: vwGenerationD, holes: 6 },
   generationDLowC: { name: 'Generation D + low C (R4)', geometry: vwGenerationDLowC, holes: 7 },
+  taborPipeD: { name: 'Ivory tabor pipe in D, by Potter (English fingering)', geometry: vwTaborPipeD, holes: 2,
+    sensors: ['T', 'L1', 'L2'], pipeChart: VW_TABOR_D_CHART, settings: VW_TABOR_D_SETTINGS, ownVoice: true,
+    rawGain: 1100 / VW_TABOR_D_RAW_PEAK, midiNote: 93, tracker: { fmin: 900, fmax: 4000 } },
 };
 
 // Build a whistle for a page mode: 'off' Generation D, 'release' Generation D with wall losses only in
 // note tails, 'retuned' the generationDWall preset. inst: a VW_INSTRUMENTS key (default Generation D);
-// the wall-loss and jet settings are the same for every instrument.
+// the wall-loss and jet settings are the same for every whistle (an ownVoice instrument keeps its own).
 function vwMakeVariant(mode, sampleRate, inst = 'generationD') {
   if (VW_INSTRUMENTS[inst].make) return VW_INSTRUMENTS[inst].make(sampleRate);   // other engines (web/reed-model.js)
+  const I = VW_INSTRUMENTS[inst];
+  if (I.ownVoice) return { w: new VwWhistle(I.geometry(), Object.assign({ sampleRate }, I.settings)), rawGain: I.rawGain };   // the pipe
   const p = mode === 'retuned' ? VW_PRESETS.generationDWall : VW_PRESETS.generationD;
   // settings: the instrument file's air and jet values (web/instrument-loader.js); the preset's refit overrides them.
   const w = new VwWhistle(VW_INSTRUMENTS[inst].geometry(), Object.assign({ sampleRate }, VW_INSTRUMENTS[inst].settings, p.settings));
@@ -371,7 +409,8 @@ function vwNativeSpec(mode, inst = 'generationD') {
   const e = VW_INSTRUMENTS[inst];
   if (!e) return null;
   if (e.make) return e.native ? { text: e.native() } : null;
-  const p = mode === 'retuned' ? VW_PRESETS.generationDWall : VW_PRESETS.generationD;
+  // An ownVoice instrument (the pipe) keeps its own settings, wall losses and gain in every page mode.
+  const p = e.ownVoice ? { settings: {}, rawGain: e.rawGain } : mode === 'retuned' ? VW_PRESETS.generationDWall : VW_PRESETS.generationD;
   const g = e.geometry(), s = Object.assign({}, VW_DEFAULT_SETTINGS, e.settings, p.settings);
   delete s.sampleRate;
   const params = {};
@@ -380,7 +419,9 @@ function vwNativeSpec(mode, inst = 'generationD') {
     if (typeof x === 'number' && Number.isFinite(x)) params[k] = x;
   }
   const holes = g.holePos.map((x, i) => [x, g.holeRadius[i], g.chimney[i]]);
-  return { params, holes, rawGain: p.rawGain, wall: mode === 'release' ? 1 : 0, wallScale: 1 };
+  // A pipe: the WARBL sensor of each hole (0 thumb, 1-7 L1-R4), so the app can finger it from the WARBL itself.
+  if (e.sensors) e.sensors.forEach((sn, i) => { params['sensor' + i] = ['T', 'L1', 'L2', 'L3', 'R1', 'R2', 'R3', 'R4'].indexOf(sn); });
+  return { params, holes, rawGain: p.rawGain, wall: mode === 'release' && !e.ownVoice ? 1 : 0, wallScale: 1 };
 }
 
-if (typeof module !== 'undefined') module.exports = { vwFingerStep, vwFingerSteps, VW_FINGER_MS, VW_TAIL, VW_TAIL_MS, VwWhistle, vwGenerationD, vwGenerationDLowC, VW_INSTRUMENTS, VW_DEFAULT_SETTINGS, VW_MAX_HOLES, VW_HOLE_LEAK, vwFitWallLoss, VW_PRESETS, vwMakeVariant, vwNativeSpec };
+if (typeof module !== 'undefined') module.exports = { VW_TABOR_D, VW_TABOR_D_SETTINGS, VW_TABOR_D_RAW_PEAK, VW_TABOR_D_CHART, vwTaborPipeD, vwFingerStep, vwFingerSteps, VW_FINGER_MS, VW_TAIL, VW_TAIL_MS, VwWhistle, vwGenerationD, vwGenerationDLowC, VW_INSTRUMENTS, VW_DEFAULT_SETTINGS, VW_MAX_HOLES, VW_HOLE_LEAK, vwFitWallLoss, VW_PRESETS, vwMakeVariant, vwNativeSpec };

@@ -23,7 +23,11 @@ fs.writeFileSync(path.join(outDir, 'spec.txt'), lines.join('\n') + '\n');
 
 // Controls: four notes (D, G, B, D'), each 0.8 s, with a short release between, the way a player moves.
 const nh = spec.holes.length;
-const notes = [['xxxxxx', 0.10], ['xxxooo', 0.17], ['xooooo', 0.30], ['oxxxxx', 0.42]];
+// A pipe: four notes of its chart, each at the middle of its breath band (patterns in hole order).
+const pc = wm.VW_INSTRUMENTS.test.pipeChart;
+const pick = (nm, pat) => { const c = pc.find((r) => r[0] === nm && r[1] === pat); return [c[1], (c[2][0] + c[2][1]) / 2]; };
+const notes = pc ? [pick('D6', 'xxx'), pick('G6', 'ooo'), pick('B6', 'xxo'), pick('E7', 'xxo')]
+  : [['xxxxxx', 0.10], ['xxxooo', 0.17], ['xooooo', 0.30], ['oxxxxx', 0.42]];
 const ctl = [];
 const blocks = (s) => Math.round(s * sr / n);
 for (const [pat, b] of notes) {

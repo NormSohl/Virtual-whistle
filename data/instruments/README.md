@@ -28,6 +28,9 @@ so loading copies them and the sound stays bit-identical.
 
 - `schema_version`: this format's version. The loader reads one major.minor (0.2 while it is a draft, any 0.2.x); others are skipped.
   0.2.1 added the optional `meta.folder`; a 0.2.0 file still loads, and an older page reading a 0.2.1 file ignores the folder.
+  0.2.2 added three-hole pipes on `vw.flue/1` (engine 1.1.0): a flue hole may be played by the thumb sensor `T`, and then
+  every hole needs a sensor and every chart note a `breath_band`; `air.wall_loss_mode: always` keeps the file's own wall
+  losses whatever the page's wall setting.
 - `id`, `version`: the file's name and its own date version.
 - `engine.model`: `vw.flue/1` (whistle, web/whistle-model.js), `vw.reed/1` (duduk, web/reed-model.js), `vw.chanter/1` (cornemuse chanter and drones, web/chanter-model.js). A model whose sound changes gets a new number. `engine.min_engine`: oldest engine build that plays the file.
 - `meta`: name, family, tuning, A4 pitch, description; `role: component` for a part such as a drone.
@@ -35,14 +38,16 @@ so loading copies them and the sound stays bit-identical.
   of one instrument sit together: `["Duduks"]`, or `["Cornemuses bourbonnaises", "23 pouces (C)"]` for a folder inside a
   folder (at most 4 deep, names up to 60 characters). No folder, or one the loader can't use, puts the instrument at the
   top level of the menu; it is still played. Components have none.
-- `air`: temperature, dispersion, wall loss and its mode.
+- `air`: temperature, dispersion, wall loss and its mode (`always`, 0.2.2: the file's wall loss is used as is, and the
+  instrument is level-matched by its own `output.raw_peak`).
 - `bore`: `profile_mm` as [position, diameter] points from `origin`; `max_step_mm` (chanter); `reed_section_mm` (duduk, above its body; the duduk's holes are measured from the body top).
 - `holes`: id, position, diameter, chimney, optional fitted `shift_mm`, side.
 - `exciter`: `type` `jet`, `reed` or `staple_reed`, with its parameters (the duduk's reed cavity as `cavity_length_mm` of its 12 mm bore).
 - `controls.holes`: which WARBL sensor opens each hole, through a curve, or a fixed openness.
 - `controls.breath`: unit, gate (Pa), pad range (`pad_max`), closing pressure (kPa) and the pad's bands; `curve` maps the pad, normalised to 0..1, to the model's breath. Whistles have no curve: the pad value goes to the jet as is.
 - `controls.lip`: lip bend tables (duduk).
-- `fingerings`: `chart` of notes, each with a pattern (and breath bands for the whistles); `thumb.mode: linear` with `half_cover` for the cornemuse thumb pinch.
+- `fingerings`: `chart` of notes, each with a pattern (and breath bands for the whistles; a three-hole pipe gives each
+  note's `breath_band` as [low, high] in pad units, since its registers depend on the fingering); `thumb.mode: linear` with `half_cover` for the cornemuse thumb pinch.
 - `drones`: kind (`dam` or `bourdons`), the drone files used, levels, hold and fade times, trim in dB.
 - `output`: raw peak for level matching, target peak, pitch tracker range, MIDI center note.
 
