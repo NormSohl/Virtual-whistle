@@ -94,9 +94,14 @@ function run(file, sampleRate, key, mode) {
 }
 
 let worst = 0, worstWhere = '', anyDiff = false;
-const keys = Object.keys(loadBuild(after, 48000).page.I);
+const keysAfter = Object.keys(loadBuild(after, 48000).page.I);
 const keysBefore = Object.keys(loadBuild(before, 48000).page.I);
-if (keys.join() !== keysBefore.join()) { console.log('instrument lists differ:', keysBefore.join(), '|', keys.join()); process.exit(1); }
+// A build may add instruments (they have nothing to compare with); every instrument of the earlier build must still be there.
+const gone = keysBefore.filter((k) => !keysAfter.includes(k));
+if (gone.length) { console.log('instruments missing from the later build:', gone.join()); process.exit(1); }
+const added = keysAfter.filter((k) => !keysBefore.includes(k));
+if (added.length) console.log('new in the later build, not compared:', added.join());
+const keys = keysAfter.filter((k) => keysBefore.includes(k));
 for (const sr of rates) for (const key of keys) {
   const modes = loadBuild(after, sr).page.I[key].reed ? ['release'] : ['off', 'release', 'retuned'];
   for (const mode of modes) {
