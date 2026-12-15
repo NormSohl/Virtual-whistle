@@ -277,6 +277,7 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
         <dt>Fingering</dt><dd id="patOut">xxxxxx</dd>
         <dt>Breath</dt><dd id="breathOut">0 Pa</dd>
         <dt>Engine</dt><dd id="engineOut">not started</dd>
+        <dt>Instruments</dt><dd id="instOut">built in</dd>
         <dt>Delay</dt><dd id="latencyOut" title="From a finger or breath change to sound: the audio block, plus what this browser reports for its output. Fingers then follow within 2 ms (the last bit of closing a hole takes 4 ms more), breath over 8 ms. Bluetooth audio adds more than browsers report.">not started</dd>
       </dl>
       <label class="field" id="nativeRow" hidden title="The iPad app plays every instrument with its own audio engine (the same models in C++), for a shorter delay. Off: the page's web audio, as in a browser."><span><input type="checkbox" id="nativeChk" checked> Native sound</span></label>
@@ -1935,6 +1936,7 @@ function vwInstallInstruments(target, builtin, extra = []) {
   const pool = Object.assign({}, byId);
   for (const f of extra) {
     const id = f && typeof f.id === 'string' ? f.id : '?';
+    if (byId[id] && JSON.stringify(f) === JSON.stringify(byId[id])) continue;   // the same as the bundled file
     const trial = Object.assign({}, pool, { [id]: f });
     let probs;
     try { probs = vwCheckInstrument(f, trial); } catch (err) { probs = ['unreadable: ' + err.message]; }
@@ -1964,9 +1966,14 @@ function vwInstallInstruments(target, builtin, extra = []) {
   return report;
 }
 
-if (typeof VW_BUILTIN_FILES !== 'undefined' && typeof VW_INSTRUMENTS !== 'undefined') vwInstallInstruments(VW_INSTRUMENTS, VW_BUILTIN_FILES);
+// Extra files come from outside the page: the iPad app defines VW_EXTRA_FILES (its checked copy of the files
+// downloaded from the server, ios/.../InstrumentStore.swift) before the page runs, and the page passes the same
+// list on to its AudioWorklet, so both install the same instruments. Without it the page plays its bundled files.
+const vwExtraFiles = () => (typeof VW_EXTRA_FILES !== 'undefined' && Array.isArray(VW_EXTRA_FILES) ? VW_EXTRA_FILES : []);
+const VW_INSTALL_REPORT = (typeof VW_BUILTIN_FILES !== 'undefined' && typeof VW_INSTRUMENTS !== 'undefined')
+  ? vwInstallInstruments(VW_INSTRUMENTS, VW_BUILTIN_FILES, vwExtraFiles()) : { used: {}, problems: [] };
 
-if (typeof module !== 'undefined') module.exports = { VW_SENSORS, VW_ENGINE_VERSION, VW_SCHEMA, VW_MODELS, VW_PAGE_KEYS, VW_MIN_MODEL_RATE, vwCurve, vwBreathFn, vwBreathInverse, vwCheckInstrument, vwFolder, vwPageEntry, vwInstallInstruments, vwChartPattern, vwDudukHolePattern, vwNativeDuduk, vwNativeCornemuse };
+if (typeof module !== 'undefined') module.exports = { VW_SENSORS, VW_ENGINE_VERSION, VW_SCHEMA, VW_MODELS, VW_PAGE_KEYS, VW_MIN_MODEL_RATE, vwCurve, vwBreathFn, vwBreathInverse, vwCheckInstrument, vwFolder, vwPageEntry, vwInstallInstruments, vwExtraFiles, VW_INSTALL_REPORT, vwChartPattern, vwDudukHolePattern, vwNativeDuduk, vwNativeCornemuse };
 
 
 // ---------------------------------------------------------------- data
@@ -2320,6 +2327,28 @@ function send(seq) {
   if (nativeOn()) nativePost(Object.assign({ op: 'ctl', holes: m.holes, breath: m.breath, lip: m.lip || 0, drone: m.drone }, seq === undefined ? { t: Date.now() } : { seq }));
 }
 
+// ---------------------------------------------------------------- Instrument data (iPad app)
+// Which instruments came from the server: the app sets VW_EXTRA_INFO ({ updated: the server list's date,
+// checked: when the app last asked, error: why the last check failed }) next to VW_EXTRA_FILES.
+function showInstruments() {
+  const el = document.getElementById('instOut'); if (!el) return;
+  const info = (typeof VW_EXTRA_INFO !== 'undefined' && VW_EXTRA_INFO) || null;
+  const names = Object.entries(VW_INSTALL_REPORT.used).filter(([, u]) => u === 'extra').map(([k]) => VW_INSTRUMENTS[k].name || k);
+  let t = names.length ? names.length + ' from the server' + (info && info.updated ? ' (list of ' + info.updated + ')' : '') + ': ' + names.join(', ') + '; the rest built in'
+    : 'built in' + (info && info.updated ? ', same as the server list of ' + info.updated : '');
+  if (VW_INSTALL_REPORT.problems.length) t += '. Not used from the server: ' + VW_INSTALL_REPORT.problems.map((p) => p.id + ' (' + p.problems[0] + ')').join('; ');
+  if (info && info.error) t += '. Last check of the server failed: ' + info.error;
+  el.textContent = t;
+}
+showInstruments();
+window.__vwInstrumentsChanged = (info) => {   // the app downloaded new files; they take effect when the page reloads
+  const el = document.getElementById('instOut'); if (!el) return;
+  el.textContent = 'New instrument data from the server (list of ' + info.updated + '). ';
+  const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Use it now';
+  b.addEventListener('click', () => { try { window.webkit.messageHandlers.vwmidi.postMessage({ op: 'reloadPage' }); } catch (e) {} });
+  el.appendChild(b);
+};
+
 // ---------------------------------------------------------------- Native sound (iPad app)
 // The iPad app (ios/) can play the whistles itself: the same model compiled from dsp/ (VWEngine), behind a
 // short audio buffer (WebKit's are longer). The page still reads the WARBL
@@ -2469,7 +2498,9 @@ async function start() {
   const modelSrc = document.getElementById('modelSrc').textContent;
   try {
     // A blob: module first; where that is refused (WebKit on a page without a secure origin), a data: one.
-    const src = modelSrc + '\n' + PROC;
+    // The app's downloaded instrument files go to the worklet too (it installs its own copy of the instruments).
+    const extra = vwExtraFiles();
+    const src = (extra.length ? 'const VW_EXTRA_FILES = ' + JSON.stringify(extra) + ';\n' : '') + modelSrc + '\n' + PROC;
     const urls = [() => URL.createObjectURL(new Blob([src], { type: 'application/javascript' })),
       () => 'data:application/javascript;base64,' + btoa(unescape(encodeURIComponent(src)))];
     let firstErr = null, loaded = false;
@@ -4737,6 +4768,7 @@ function vwInstallInstruments(target, builtin, extra = []) {
   const pool = Object.assign({}, byId);
   for (const f of extra) {
     const id = f && typeof f.id === 'string' ? f.id : '?';
+    if (byId[id] && JSON.stringify(f) === JSON.stringify(byId[id])) continue;   // the same as the bundled file
     const trial = Object.assign({}, pool, { [id]: f });
     let probs;
     try { probs = vwCheckInstrument(f, trial); } catch (err) { probs = ['unreadable: ' + err.message]; }
@@ -4766,7 +4798,12 @@ function vwInstallInstruments(target, builtin, extra = []) {
   return report;
 }
 
-if (typeof VW_BUILTIN_FILES !== 'undefined' && typeof VW_INSTRUMENTS !== 'undefined') vwInstallInstruments(VW_INSTRUMENTS, VW_BUILTIN_FILES);
+// Extra files come from outside the page: the iPad app defines VW_EXTRA_FILES (its checked copy of the files
+// downloaded from the server, ios/.../InstrumentStore.swift) before the page runs, and the page passes the same
+// list on to its AudioWorklet, so both install the same instruments. Without it the page plays its bundled files.
+const vwExtraFiles = () => (typeof VW_EXTRA_FILES !== 'undefined' && Array.isArray(VW_EXTRA_FILES) ? VW_EXTRA_FILES : []);
+const VW_INSTALL_REPORT = (typeof VW_BUILTIN_FILES !== 'undefined' && typeof VW_INSTRUMENTS !== 'undefined')
+  ? vwInstallInstruments(VW_INSTRUMENTS, VW_BUILTIN_FILES, vwExtraFiles()) : { used: {}, problems: [] };
 
-if (typeof module !== 'undefined') module.exports = { VW_SENSORS, VW_ENGINE_VERSION, VW_SCHEMA, VW_MODELS, VW_PAGE_KEYS, VW_MIN_MODEL_RATE, vwCurve, vwBreathFn, vwBreathInverse, vwCheckInstrument, vwFolder, vwPageEntry, vwInstallInstruments, vwChartPattern, vwDudukHolePattern, vwNativeDuduk, vwNativeCornemuse };
+if (typeof module !== 'undefined') module.exports = { VW_SENSORS, VW_ENGINE_VERSION, VW_SCHEMA, VW_MODELS, VW_PAGE_KEYS, VW_MIN_MODEL_RATE, vwCurve, vwBreathFn, vwBreathInverse, vwCheckInstrument, vwFolder, vwPageEntry, vwInstallInstruments, vwExtraFiles, VW_INSTALL_REPORT, vwChartPattern, vwDudukHolePattern, vwNativeDuduk, vwNativeCornemuse };
 </script>
