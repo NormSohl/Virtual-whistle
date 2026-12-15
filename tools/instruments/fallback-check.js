@@ -22,7 +22,7 @@ function rejected(label, extra, why) {
   say(allBuiltin && said, `${label}: bundled set kept${said ? ' (' + r.problems.map((p) => p.problems[0]).join('; ') + ')' : ' -- problems: ' + JSON.stringify(r.problems)}`);
 }
 
-{ const { target, r } = install([]); say(Object.keys(target).join() === KEYS.join() && !r.problems.length, 'no other files: the 8 bundled instruments, in menu order'); }
+{ const { target, r } = install([]); say(Object.keys(target).join() === KEYS.join() && !r.problems.length, 'no other files: the ' + KEYS.length + ' bundled instruments, in menu order'); }
 rejected('not instrument files', [null, 'junk', {}, { format: 'vw-instrument' }], /not an object|not a vw-instrument|schema/);
 { const f = copy('generation-d'); f.schema_version = '0.3.0'; rejected('a newer schema', [f], /schema 0\.3\.0/); }
 { const f = copy('generation-d'); f.schema_version = '1.0.0'; rejected('a new major schema', [f], /schema 1\.0\.0/); }
@@ -34,6 +34,7 @@ rejected('not instrument files', [null, 'junk', {}, { format: 'vw-instrument' }]
 { const f = copy('drone-grand-c2'); f.bore.profile_mm[3][0] = 10; rejected('a broken drone file', [f], /not increasing/); }
 { const f = copy('cornemuse-23-c'); delete f.controls; rejected('no controls', [f], /missing controls/); }
 { const f = copy('duduk-a'); f.holes[3].dia_mm = 'big'; rejected('a hole that is not a number', [f], /bad holes/); }
+{ const f = copy('tabor-pipe-d-potter'); delete f.fingerings.chart[2].breath_band; rejected('a pipe note with no breath band', [f], /bad breath band for F#6/); }
 { const f = copy('duduk-a'); f.controls.lip = null; rejected('a file that does not build', [f], /does not build/); }
 {
   const f = copy('generation-d'); f.version = '2027.01.01'; f.meta.name = 'Generation D (updated)';
