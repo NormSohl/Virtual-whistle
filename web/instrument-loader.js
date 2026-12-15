@@ -282,6 +282,7 @@ function vwInstallInstruments(target, builtin, extra = []) {
   const pool = Object.assign({}, byId);
   for (const f of extra) {
     const id = f && typeof f.id === 'string' ? f.id : '?';
+    if (byId[id] && JSON.stringify(f) === JSON.stringify(byId[id])) continue;   // the same as the bundled file
     const trial = Object.assign({}, pool, { [id]: f });
     let probs;
     try { probs = vwCheckInstrument(f, trial); } catch (err) { probs = ['unreadable: ' + err.message]; }
@@ -311,6 +312,11 @@ function vwInstallInstruments(target, builtin, extra = []) {
   return report;
 }
 
-if (typeof VW_BUILTIN_FILES !== 'undefined' && typeof VW_INSTRUMENTS !== 'undefined') vwInstallInstruments(VW_INSTRUMENTS, VW_BUILTIN_FILES);
+// Extra files come from outside the page: the iPad app defines VW_EXTRA_FILES (its checked copy of the files
+// downloaded from the server, ios/.../InstrumentStore.swift) before the page runs, and the page passes the same
+// list on to its AudioWorklet, so both install the same instruments. Without it the page plays its bundled files.
+const vwExtraFiles = () => (typeof VW_EXTRA_FILES !== 'undefined' && Array.isArray(VW_EXTRA_FILES) ? VW_EXTRA_FILES : []);
+const VW_INSTALL_REPORT = (typeof VW_BUILTIN_FILES !== 'undefined' && typeof VW_INSTRUMENTS !== 'undefined')
+  ? vwInstallInstruments(VW_INSTRUMENTS, VW_BUILTIN_FILES, vwExtraFiles()) : { used: {}, problems: [] };
 
-if (typeof module !== 'undefined') module.exports = { VW_SENSORS, VW_ENGINE_VERSION, VW_SCHEMA, VW_MODELS, VW_PAGE_KEYS, VW_MIN_MODEL_RATE, vwCurve, vwBreathFn, vwBreathInverse, vwCheckInstrument, vwFolder, vwPage, vwPageEntry, vwInstallInstruments, vwChartPattern, vwDudukHolePattern, vwNativeDuduk, vwNativeCornemuse };
+if (typeof module !== 'undefined') module.exports = { VW_SENSORS, VW_ENGINE_VERSION, VW_SCHEMA, VW_MODELS, VW_PAGE_KEYS, VW_MIN_MODEL_RATE, vwCurve, vwBreathFn, vwBreathInverse, vwCheckInstrument, vwFolder, vwPage, vwPageEntry, vwInstallInstruments, vwExtraFiles, VW_INSTALL_REPORT, vwChartPattern, vwDudukHolePattern, vwNativeDuduk, vwNativeCornemuse };

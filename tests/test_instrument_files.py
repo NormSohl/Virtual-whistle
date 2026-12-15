@@ -41,7 +41,7 @@ def test_bad_files_fall_back_to_builtin():
 def test_page_is_built_from_files():
     page = (ROOT / "web/play.html").read_text()
     assert page.count("const VW_BUILTIN_FILES = [") == 2   # the page's script and the audio worklet's copy
-    assert page.count("vwInstallInstruments(VW_INSTRUMENTS, VW_BUILTIN_FILES)") == 2
+    assert page.count("vwInstallInstruments(VW_INSTRUMENTS, VW_BUILTIN_FILES, vwExtraFiles())") == 2
 
 
 def test_each_instrument_links_to_its_page():
@@ -58,3 +58,9 @@ def test_each_instrument_links_to_its_page():
     assert 'id="instPageLink"' in setup and 'target="_blank" rel="noopener"' in setup
     apply = page[page.index("function applyInstrument() {"):]
     assert "showInstrumentPage();" in apply[:apply.index("\n}")]
+
+
+
+def test_server_files_reach_page_and_worklet():
+    r = subprocess.run([node(), "tools/instruments/extra-files-check.js", "."], cwd=ROOT, capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr

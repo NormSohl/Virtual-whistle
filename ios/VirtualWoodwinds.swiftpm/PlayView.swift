@@ -15,7 +15,6 @@ struct PlayView: UIViewRepresentable {
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
         let content = WKUserContentController()
-        content.addUserScript(WKUserScript(source: MIDIShim.source, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         content.add(WeakHandler(bridge), name: "vwmidi")
         content.add(WeakHandler(bridge.native), name: "vwaudio")   // native sound (NativeAudio.swift)
         config.userContentController = content
@@ -31,6 +30,15 @@ struct PlayView: UIViewRepresentable {
         bridge.native.webView = web
 
         Self.loadPage(into: web)
+        // Instrument data from the server (InstrumentStore.swift): checked at every launch, after the page has
+        // started from what was already kept. New files are used when the page next loads.
+        Task { @MainActor [weak web] in
+            if let updated = await InstrumentStore.refresh(), let web {
+                let date = (try? JSONSerialization.data(withJSONObject: [updated], options: [.fragmentsAllowed]))
+                    .flatMap { String(data: $0, encoding: .utf8) } ?? "[\"\"]"
+                _ = try? await web.evaluateJavaScript("window.__vwInstrumentsChanged && window.__vwInstrumentsChanged({ updated: \(date)[0] })")
+            }
+        }
         return web
     }
 
@@ -41,6 +49,13 @@ struct PlayView: UIViewRepresentable {
     static let pageOrigin = URL(string: "https://woodwind.sohl.com/ipad-app/")!
 
     @MainActor static func loadPage(into web: WKWebView) {
+        // The scripts the page gets before it runs, fresh for every load: the Web MIDI shim, and the instrument
+        // files kept from the server (read again here, so a reload picks up files downloaded since launch).
+        let content = web.configuration.userContentController
+        content.removeAllUserScripts()
+        content.addUserScript(WKUserScript(source: MIDIShim.source, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        let data = InstrumentStore.pageScript()
+        if !data.isEmpty { content.addUserScript(WKUserScript(source: data, injectionTime: .atDocumentStart, forMainFrameOnly: true)) }
         if let page = bundledPage(), let html = try? String(contentsOf: page, encoding: .utf8) {
             web.loadHTMLString(html, baseURL: pageOrigin)
         } else {
@@ -101,6 +116,8 @@ final class MIDIBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate, 
             opened = true
             if !engine.start() { NSLog("[vwmidi] CoreMIDI did not start") }
             pushPorts()
+        case "reloadPage":   // the page's "Use them now" after new instrument data arrived
+            if let web = webView { opened = false; PlayView.loadPage(into: web) }
         case "send":
             guard let id = body["id"] as? String, let data = body["data"] as? [NSNumber] else { return }
             engine.send(data.map { UInt8(truncatingIfNeeded: $0.intValue) }, to: id)
