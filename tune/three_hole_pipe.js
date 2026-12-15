@@ -16,7 +16,11 @@
 const { VwWhistle } = require('../web/whistle-model.js');
 
 const SR = 96000;
-const WALL = 3.0, WINDOW = [3.0, 5.0, 1.5];   // mm
+const WALL = 3.0, WINDOW = [3.0, 5.0, 1.5];   // mm (default window: length, width, labium wall)
+// English pipe's sound settings (2026-12-14, Norm: the D clip sounded shrill and a little unstable; the real Potter
+// pipe "played pretty sweetly"): the generationDWall preset's jet (web/whistle-model.js, fitted to Norm's Generation
+// D recordings) with full theoretical wall losses for a polished ivory bore, and the window widened to the photo's
+// ~8 mm (length 2.4 mm, chosen so the top G and A sound within the breath range).
 
 // x = [length window-to-foot, thumb, index, middle hole centres from the foot, three diameters] (mm).
 // Fitted with `fit` below against the real-time model (French 2026-12-10, English refit to the Potter sizes 2026-12-11).
@@ -27,7 +31,9 @@ const PIPES = {
     chart: { xxx: ['Eb6', 'Bb6', 'Eb7', 'G7', 'Bb7'], xxo: ['F6', 'C7', 'F7'], xoo: ['G6', 'D7', 'G7'], ooo: ['A6', 'A7'] } },
   // English fingering: tone, tone, semitone (the thumb gives the semitone), then a tone at the register change
   // (English tabor pipe in D, all closed = D). D6 E F♯ G | A6 B C♯7 D7 | E7 F♯ G7.
-  english: { name: 'Tabor pipe in D (English fingering)', bore: 8.0, x: [273.77, 75.55, 63.18, 39.81, 5.73, 6.96, 6.38],
+  english: { name: 'Tabor pipe in D (English fingering)', bore: 8.0, window: [2.4, 8.0, 1.5],
+    settings: { dispersion: 0.996712, jetRatio: 0.838098, jetGain: -12.5645, jetOffset: 0.209474, jetStrouhal: 0.07977, wallLoss: 1.0 },
+    x: [277.93, 77.54, 63.37, 39.63, 4.99, 6.48, 6.34],
     chart: { xxx: ['D6', 'A6', 'D7', 'A7'], xxo: ['E6', 'B6', 'E7'], xoo: ['F#6', 'C#7', 'F#7'], ooo: ['G6', 'D7', 'G7'] } },
 };
 
@@ -35,16 +41,18 @@ const PIPES = {
 const SCALES = {
   french: [['xxx', 0.18, 'Eb6'], ['xxo', 0.2, 'F6'], ['xoo', 0.24, 'G6'], ['ooo', 0.3, 'A6'], ['xxx', 0.38, 'Bb6'],
     ['xxo', 0.44, 'C7'], ['xoo', 0.54, 'D7'], ['xxx', 0.62, 'Eb7'], ['xxo', 0.76, 'F7'], ['xoo', 0.86, 'G7'], ['ooo', 0.94, 'A7']],
-  english: [['xxx', 0.14, 'D6'], ['xxo', 0.2, 'E6'], ['xoo', 0.22, 'F#6'], ['ooo', 0.28, 'G6'], ['xxx', 0.36, 'A6'],
-    ['xxo', 0.4, 'B6'], ['xoo', 0.48, 'C#7'], ['ooo', 0.52, 'D7'], ['xxo', 0.68, 'E7'], ['xoo', 0.8, 'F#7'], ['ooo', 0.84, 'G7']],
+  english: [['xxx', 0.12, 'D6'], ['xxo', 0.14, 'E6'], ['xoo', 0.18, 'F#6'], ['ooo', 0.22, 'G6'], ['xxx', 0.26, 'A6'],
+    ['xxo', 0.3, 'B6'], ['xoo', 0.4, 'C#7'], ['ooo', 0.42, 'D7'], ['xxo', 0.54, 'E7'], ['xoo', 0.66, 'F#7'], ['ooo', 0.68, 'G7']],
 };
 
-function geometry(x, bore) {
+function geometry(x, bore, win = WINDOW) {
   const [L, p1, p2, p3, d1, d2, d3] = x, mm = (v) => v / 1000;
   return { boreRadius: mm(bore / 2), length: mm(L), holePos: [L - p1, L - p2, L - p3].map(mm),
     holeRadius: [d1, d2, d3].map((d) => mm(d / 2)), chimney: [mm(WALL), mm(WALL), mm(WALL)],
-    windowLength: mm(WINDOW[0]), windowWidth: mm(WINDOW[1]), windowWall: mm(WINDOW[2]), windowScale: 1.0 };
+    windowLength: mm(win[0]), windowWidth: mm(win[1]), windowWall: mm(win[2]), windowScale: 1.0 };
 }
+
+const pipeGeometry = (pipe, x = PIPES[pipe].x) => geometry(x, PIPES[pipe].bore, PIPES[pipe].window);
 
 function yin(x, fmin, fmax) {
   const tmin = Math.floor(SR / fmax), tmax = Math.ceil(SR / fmin), W = x.length - tmax - 1;
@@ -62,13 +70,13 @@ const noteName = (f) => { if (!f) return '-'; const m = 69 + 12 * Math.log2(f / 
 
 const LEVELS = []; for (let b = 0.04; b <= 1.0001; b += 0.04) LEVELS.push(+b.toFixed(2));
 // Breath staircase upward with the fingering held; the note heard at the end of each 0.2 s step.
-function sweep(g, pat) {
-  const w = new VwWhistle(g, { sampleRate: SR });
+function sweep(g, pat, settings = {}) {
+  const w = new VwWhistle(g, Object.assign({ sampleRate: SR }, settings));
   for (let h = 0; h < 3; h++) w.setOpenness(h, pat[h] === 'o' ? 1 : 0, true);
   return LEVELS.map((b) => {
     const n = Math.round(0.2 * SR), buf = new Float32Array(Math.round(0.05 * SR)); let rms = 0;
     for (let i = 0; i < n; i++) { if (i % 32 === 0) w.setBreath(b); const y = w.process(); const j = i - (n - buf.length); if (j >= 0) { buf[j] = y; rms += y * y; } }
-    return { b, f: Math.sqrt(rms / buf.length) > 1e-6 ? yin(buf, 400, 6000) : 0 };
+    return { b, f: Math.sqrt(rms / buf.length) > 1e-9 ? yin(buf, 400, 6000) : 0 };
   });
 }
 // Per chart note: the breath window where it sounds (within 70 c) and its error at the window's middle step.
@@ -85,7 +93,7 @@ function cost(pipe, x, verbose) {
   if (!(L > 150 && p1 > p2 + 6 && p2 > p3 + 6 && p3 > 8 && d.every((v) => v >= 3 && v <= 8))) return 1e9;
   let e = 0;
   for (const [pat, notes] of Object.entries(PIPES[pipe].chart)) {
-    let sw; try { sw = sweep(geometry(x, PIPES[pipe].bore), pat); } catch (err) { return 1e9; }
+    let sw; try { sw = sweep(pipeGeometry(pipe, x), pat, PIPES[pipe].settings); } catch (err) { return 1e9; }
     const sc = score(sw, notes);
     sc.forEach((s, i) => { const wgt = i < 3 ? 1 : 0.4; e += s.miss ? 1e4 * wgt : wgt * (s.c * s.c + 200 / s.n); });
     if (verbose) console.log(pat, sc.map((s) => s.miss ? `${s.t}: not reached` : `${s.t} ${s.c >= 0 ? '+' : ''}${s.c.toFixed(0)} c (breath ${s.lo}-${s.hi})`).join(', '));
@@ -109,7 +117,7 @@ function fit(pipe) {
 }
 // Tongued scale up and down: each note 0.42 s, breath to zero for 35 ms between notes (taborers tongue every note).
 function render(pipe, out) {
-  const w = new VwWhistle(geometry(PIPES[pipe].x, PIPES[pipe].bore), { sampleRate: SR }), up = SCALES[pipe];
+  const w = new VwWhistle(pipeGeometry(pipe), Object.assign({ sampleRate: SR }, PIPES[pipe].settings)), up = SCALES[pipe];
   const seq = [...up, ...up.slice(0, -1).reverse()], y = []; let b = 0;
   for (const [pat, target] of seq) {
     for (let i = 0, n = Math.round(0.42 * SR); i < n; i++) {
@@ -130,7 +138,7 @@ if (require.main === module) {
   if (!PIPES[pipe]) { console.error('pipe: french or english'); process.exit(2); }
   if (cmd === 'eval') console.log('cost', cost(pipe, PIPES[pipe].x, true).toFixed(0));
   else if (cmd === 'fit') fit(pipe);
-  else if (cmd === 'sweep') for (const pat of Object.keys(PIPES[pipe].chart)) console.log(pat, sweep(geometry(PIPES[pipe].x, PIPES[pipe].bore), pat).map((r) => `${r.b}:${noteName(r.f)}`).join(' '));
+  else if (cmd === 'sweep') for (const pat of Object.keys(PIPES[pipe].chart)) console.log(pat, sweep(pipeGeometry(pipe), pat, PIPES[pipe].settings).map((r) => `${r.b}:${noteName(r.f)}`).join(' '));
   else if (cmd === 'render') render(pipe, out);
 }
-module.exports = { PIPES, SCALES, geometry, sweep, score };
+module.exports = { PIPES, SCALES, geometry, pipeGeometry, sweep, score };

@@ -88,3 +88,27 @@ Tongued scale up and down, YIN on the output: -27.4 +6.4 -0.3 -5.2 +3.8 -1.5 +5.
 The fitted middle hole (6.4 mm) is about 1 mm smaller than the photo, beyond the photo's error; the rest are
 within it. The two front holes sit at 0.13 and 0.20 of the length from the foot and the labium at 0.89, the same as
 the Louis & Co. "after Bampton" pipe photographed on the NAS.
+
+## 2026-12-14: English pipe sound (Norm: the clip was shrill and a little unstable; the real pipe played sweetly)
+
+Measured on the 2026-12-11 clip: A6 wavered 115 cents peak to peak (register flipping), the 2nd harmonic sat 42-84 dB
+below the fundamental, and breath noise only 14-20 dB down on the upper notes. Changes, English pipe only:
+
+- Jet: the generationDWall preset (fitted to Norm's Generation D recordings, 2026-11-07) in place of the default jet.
+- Wall losses: 1.0, full theoretical viscothermal losses. Norm: the bore is polished ivory, extremely smooth and dense,
+  so no extra roughness loss; the model's walls are already rigid.
+- Window: 8.0 mm wide as in the photo (was 5.0); length 2.4 mm (not visible; 3.0 left the top A out of reach).
+- Refit with those settings: length 277.9 mm (photo ~279), holes 77.5 / 63.4 / 39.6 mm from the foot (photo front
+  holes 62.0 / 41.1), diameters 5.0 / 6.5 / 6.3 mm. The middle hole is still ~1 mm under the photo.
+
+Tongued scale (`render english`), per note: tuning, then 2nd harmonic and noise relative to the fundamental:
+
+| | D6 | E6 | F♯6 | G6 | A6 | B6 | C♯7 | D7 | E7 | F♯7 | G7 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| cents | -18 | +6 | -3 | +4 | 0 | +7 | +7 | +7 | +10 | -4 | 0 |
+| 2nd harmonic, dB | -13 | -23 | -26 | -24 | -13 | -26 | -24 | -37 | -23 | -25 | -16 |
+| noise, dB | -53 | -65 | -67 | -67 | -63 | -67 | -66 | -70 | -63 | -62 | -66 |
+
+Every note now holds steady (pitch spread under 2 cents) except the bottom D, which moves about 17 cents. The level
+rises about 28 dB from the bottom D to the top G (14 dB before), so the low notes are quiet. The galoubet is
+unchanged (render sample-identical).
