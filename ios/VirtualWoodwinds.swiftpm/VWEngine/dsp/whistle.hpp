@@ -1,0 +1,598 @@
+// virtual-whistle: real-time physical model of a six-hole whistle.
+//
+// Digital waveguide bore (pressure waves, both directions) split into
+// segments at each tonehole. Each tonehole is a shunt-admittance scattering
+// junction whose filter is derived from the same acoustics as the impedance
+// model (acoustics/tmm.py): open hole = inertance, closed hole = compliance,
+// partly open = both in parallel. The foot radiates as an unflanged pipe;
+// the window end reflects through the window inertance; the jet is an
+// STK-style delayed nonlinear feedback driven by breath pressure.
+//
+// Portable C++17, header-only, no heap allocation and no locks after
+// construction. Same source runs offline (render/) and on the Daisy Seed3.
+#pragma once
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <initializer_list>
+#include <utility>
+
+namespace vw {
+
+constexpr float kPi = 3.14159265358979323846f;
+// Closed-hole leak, rad/s: where the hole filter's slow pole stops as the hole closes (time constant
+// ~1 s), stable in float32 and far below audio frequencies; a matching zero cancels it when fully
+// closed. Same value as VW_HOLE_LEAK in the JS port.
+constexpr double kHoleLeak = 1.0;
+
+// ------------------------------------------------------------- delay line
+
+// Power-of-two ring buffer with 3rd-order Lagrange fractional read.
+template <int N>
+class DelayLine {
+    static_assert((N & (N - 1)) == 0, "N must be a power of two");
+
+public:
+    void clear() {
+        buf_.fill(0.f);
+        w_ = 0;
+    }
+    void write(float x) {
+        buf_[w_] = x;
+        w_ = (w_ + 1) & (N - 1);
+    }
+    // Delay in samples, measured from the most recent write; must be >= 2.
+    float read(float d) const {
+        if (d < 2.f) d = 2.f;
+        if (d > float(N - 3)) d = float(N - 3);
+        const int di = int(d);
+        const float f = d - float(di);  // 0..1
+        // Taps at delays di-1, di, di+1, di+2; fractional position D = f + 1 in [1, 2).
+        const float D = f + 1.f;
+        const float h0 = -(D - 1.f) * (D - 2.f) * (D - 3.f) / 6.f;
+        const float h1 = D * (D - 2.f) * (D - 3.f) / 2.f;
+        const float h2 = -D * (D - 1.f) * (D - 3.f) / 2.f;
+        const float h3 = D * (D - 1.f) * (D - 2.f) / 6.f;
+        return h0 * tap(di - 1) + h1 * tap(di) + h2 * tap(di + 1) + h3 * tap(di + 2);
+    }
+
+private:
+    float tap(int delay) const { return buf_[(w_ - delay) & (N - 1)]; }
+    std::array<float, N> buf_{};
+    int w_ = 0;
+};
+
+// ------------------------------------------------------------- biquad
+
+// Biquad designed from an analog prototype
+//   H(s) = (b0 + b1 s + b2 s^2) / (a0 + a1 s + a2 s^2)
+// via the bilinear transform. Coefficients can change while state is kept.
+class Biquad {
+public:
+    void setAnalog(double b0, double b1, double b2, double a0, double a1, double a2, double fs) {
+        const double K = 2.0 * fs, K2 = K * K;
+        if (b2 == 0.0 && a2 == 0.0) {
+            // First-order prototype: transform it as first order, otherwise the
+            // biquad form adds a cancelling pole/zero pair at Nyquist that is
+            // numerically marginal.
+            const double A0 = a0 + a1 * K;
+            nb0_ = float((b0 + b1 * K) / A0);
+            nb1_ = float((b0 - b1 * K) / A0);
+            nb2_ = 0.f;
+            na1_ = float((a0 - a1 * K) / A0);
+            na2_ = 0.f;
+            return;
+        }
+        const double B0 = b0 + b1 * K + b2 * K2, B1 = 2 * b0 - 2 * b2 * K2, B2 = b0 - b1 * K + b2 * K2;
+        const double A0 = a0 + a1 * K + a2 * K2, A1 = 2 * a0 - 2 * a2 * K2, A2 = a0 - a1 * K + a2 * K2;
+        nb0_ = float(B0 / A0);
+        nb1_ = float(B1 / A0);
+        nb2_ = float(B2 / A0);
+        na1_ = float(A1 / A0);
+        na2_ = float(A2 / A0);
+    }
+    float process(float x) {  // transposed direct form II
+        const float y = nb0_ * x + s1_;
+        s1_ = nb1_ * x - na1_ * y + s2_;
+        s2_ = nb2_ * x - na2_ * y;
+        return y;
+    }
+    void reset() { s1_ = s2_ = 0.f; }
+
+private:
+    float nb0_ = 1, nb1_ = 0, nb2_ = 0, na1_ = 0, na2_ = 0;
+    float s1_ = 0, s2_ = 0;
+};
+
+// One-pole DC blocker for the output.
+class DcBlock {
+public:
+    float process(float x) {
+        const float y = x - x1_ + 0.995f * y1_;
+        x1_ = x;
+        y1_ = y;
+        return y;
+    }
+
+private:
+    float x1_ = 0, y1_ = 0;
+};
+
+// First-order filter with unity gain at DC, for distributed wall losses:
+//   y = k (x + b x1) - a y1
+struct OnePole {
+    float k = 1, b = 0, a = 0, x1 = 0, y1 = 0;
+    float process(float x) {
+        const float y = k * (x + b * x1) - a * y1;
+        x1 = x;
+        y1 = y;
+        return y;
+    }
+    void reset() { x1 = y1 = 0.f; }
+};
+
+// Fit k (1 + b z^-1) / (1 + a z^-1), k = (1 + a) / (1 + b), to the wall-loss magnitude
+// exp(-alpha(f) len), alpha = scale * 3e-5 sqrt(f) / radius (Np/m; Fletcher & Rossing): least squares
+// on log magnitude, 100 Hz - 8 kHz. Same Nelder-Mead as vwFitWallLoss in web/whistle-model.js, so both
+// engines get the same filters. Runs at init or when the loss setting changes, never per sample.
+inline void fitWallLoss(double len, double radius, double scale, double fs, OnePole& out) {
+    constexpr int kMaxF = 40;
+    double fr[kMaxF], target[kMaxF];
+    int nf = 0;
+    for (double f = 100; f <= 8000 && nf < kMaxF; f *= 1.15) {
+        fr[nf] = f;
+        target[nf] = -scale * 3e-5 * std::sqrt(f) / radius * len;
+        ++nf;
+    }
+    auto err = [&](double a, double b) {
+        if (std::fabs(a) >= 0.999 || std::fabs(b) >= 0.999) return 1e9;
+        const double k = (1 + a) / (1 + b);
+        double e = 0;
+        for (int i = 0; i < nf; ++i) {
+            const double w = 2 * 3.141592653589793 * fr[i] / fs, c = std::cos(w);
+            const double m2 = k * k * (1 + b * b + 2 * b * c) / (1 + a * a + 2 * a * c);
+            const double d = 0.5 * std::log(m2) - target[i];
+            e += d * d;
+        }
+        return e;
+    };
+    struct Pt {
+        double a, b, e;
+    };
+    Pt p[3] = {{-0.5, -0.49, 0}, {-0.6, -0.59, 0}, {-0.5, -0.48, 0}};
+    for (auto& q : p) q.e = err(q.a, q.b);
+    auto sort3 = [&]() {  // stable, ascending error
+        if (p[1].e < p[0].e) std::swap(p[0], p[1]);
+        if (p[2].e < p[1].e) std::swap(p[1], p[2]);
+        if (p[1].e < p[0].e) std::swap(p[0], p[1]);
+    };
+    for (int it = 0; it < 600; ++it) {
+        sort3();
+        const Pt best = p[0], mid = p[1], worst = p[2];
+        const double ca = (best.a + mid.a) / 2, cb = (best.b + mid.b) / 2;
+        auto at = [&](double t) {
+            Pt q{ca + t * (worst.a - ca), cb + t * (worst.b - cb), 0};
+            q.e = err(q.a, q.b);
+            return q;
+        };
+        const Pt r = at(-1);
+        if (r.e < best.e) {
+            const Pt e2 = at(-2);
+            p[2] = e2.e < r.e ? e2 : r;
+        } else if (r.e < mid.e) {
+            p[2] = r;
+        } else {
+            const Pt cc = at(0.5);
+            if (cc.e < worst.e) {
+                p[2] = cc;
+            } else {
+                for (int i = 1; i < 3; ++i) {
+                    p[i].a = (p[i].a + best.a) / 2;
+                    p[i].b = (p[i].b + best.b) / 2;
+                    p[i].e = err(p[i].a, p[i].b);
+                }
+            }
+        }
+    }
+    sort3();
+    out.a = float(p[0].a);
+    out.b = float(p[0].b);
+    out.k = float((1 + p[0].a) / (1 + p[0].b));
+}
+
+// Tonehole junction filter: pJ / (a + b) for a shunt hole between two bore segments, open = 0 (closed
+// by a finger) .. 1 (fully open). Lengths in metres, c in m/s. Shared by every bore model.
+inline void designToneHole(Biquad& filt, double o, double boreRadius, double holeRadius, double chimney, double c,
+                           bool radiation, double fs) {
+    // Junction transfer pJ/(a+b) = 1 / (1 + Ys/(2 Y0)), Ys from open/closed parts.
+    const double a = boreRadius, b = holeRadius, t = chimney;
+    const double Sb = kPi * a * a, Sh = kPi * b * b;
+    auto ti = [&](double br) {
+        const double d = br / a;
+        return br * (0.82 - 0.193 * d - 1.09 * d * d + 1.27 * d * d * d - 0.71 * d * d * d * d);
+    };
+    const double tauC = (Sh / Sb) * (t + ti(b)) / c;  // closed: Ys/Y0 = s tauC
+    // One filter form all the way from open to fully closed. A closed hole is the o -> 0 limit of
+    // the open form (the slow pole and the zero at s = 0 meet); switching to a separate first-order
+    // closed form dumped the slow pole's stored state into the bore as a click every time a
+    // finger closed a hole (decisions.md, 2026-11-07). Below the leak level the slow pole stops at
+    // s = -kHoleLeak (inside the unit circle even in float32) and a zero moves from s = 0 to meet
+    // it: fully closed, they cancel and the response is the closed hole's, 1 / (1 + s tauC / 2).
+    const double oo = o <= 1e-4 ? 0.0 : o;
+    const double bo = b * std::sqrt(oo);
+    const double So = kPi * bo * bo;
+    if (!radiation) {
+        const double te = t + ti(bo) + 0.61 * bo;
+        const double invTauO = (So / Sb) * c / te;       // open part: Zs/Z0 = s / invTauO
+        // H = 2 s / (1/tauO + 2 s + (1-o) s^2 tauC)
+        const double leak = 2 * kHoleLeak;
+        filt.setAnalog(std::max(0.0, leak - invTauO), 2, 0, std::max(invTauO, leak), 2, (1.0 - oo) * tauC, fs);
+        return;
+    }
+    // Open part with radiation: inner inertance in series with the radiation
+    // impedance of the hole mouth, modelled as its end-correction mass in
+    // parallel with rho c / S (Re Z ~ (k b)^2 at low frequency):
+    //   Zs/Z0b = s tauI + s tauR / (1 + s tauR)
+    const double A = So / Sb;
+    const double tauI = (t + ti(bo)) / c;
+    const double tauR = 0.61 * bo / c;
+    const double t1 = tauI + tauR, t2 = tauI * tauR;
+    // H = 1 / (1 + Ys/(2 Y0) + (1-o) s tauC / 2); the closed part's s^3 term is dropped.
+    const double leak = 2 * t1 * kHoleLeak;
+    const double a0 = std::max(A, leak), b0 = std::max(0.0, leak - A);
+    filt.setAnalog(b0, 2 * t1, 2 * t2, a0, 2 * t1 + A * tauR, 2 * t2 + (1.0 - oo) * tauC * t1, fs);
+}
+
+// ------------------------------------------------------------- geometry
+
+// Up to nine holes: the WARBL has nine sensors (thumb, L1-L3, R1-R4, bell).
+// Storage is fixed at kMaxHoles (no heap); Geometry::numHoles says how many are used.
+constexpr int kMaxHoles = 9;
+
+struct Geometry {
+    // Positions in metres measured from the window (top of the bore) toward the foot.
+    float boreRadius = 0.0059f;
+    float length = 0.2634f;  // window to foot
+    int numHoles = 6;                         // holes in use, 0..kMaxHoles
+    // Hole centres in bore order (strictly increasing from the window), at least
+    // ~2 samples of travel apart (7 mm at 96 kHz). Which WARBL sensor drives which
+    // hole is the caller's mapping, not part of the acoustics.
+    std::array<float, kMaxHoles> holePos{};
+    std::array<float, kMaxHoles> holeRadius{};
+    std::array<float, kMaxHoles> chimney{};   // wall thickness at the hole
+    float windowLength = 0.005f;             // along the axis
+    float windowWidth = 0.0077f;
+    float windowWall = 0.002f;
+    float windowScale = 1.0f;                // calibration on the window inertance
+};
+
+struct Settings {
+    float sampleRate = 96000.f;
+    float tempC = 30.f;
+    float dispersion = 0.991f;   // boundary-layer slowing of sound in the bore (c_eff = c * dispersion)
+    float footLoss = 1.0f;       // extra broadband loss per foot reflection
+    bool radiation = true;       // radiation resistance at open holes and window
+    float lossRefHz = 0.f;       // >0: per-segment wall loss evaluated at this frequency (0 = off)
+    float levelComp = 0.f;       // experimental output levelling (off): see docs/results/2026-11-01-octave-break.md
+    float vortexLoss = 0.f;      // nonlinear window loss coefficient (model 2)
+    float jetRatio = 1.0f;       // scales jet travel time (window length / convection speed)
+    float jetReflection = 1.0f;  // jet receptivity to the window flow (model 2) / bore wave (model 0)
+    float jetGain = -100.0f;     // model 2 dipole source gain (sign sets the register phase); ~1 for model 0
+    float noiseGain = 0.002f;
+    int jetModel = 2;            // 2 = physical flue jet (default); 0 = STK-style; 1 = experimental
+    float jetOffset = 0.1f;      // labium offset relative to the jet (models 1, 2)
+    float jetCutoffHz = 8000.f;  // jet drive lowpass (fixed), used when jetStrouhal == 0
+    float jetStrouhal = 0.2f;    // >0: jet lowpass cutoff = jetStrouhal * U / window length
+    int jetLpOrder = 2;          // 1 or 2 poles
+    float maxPressurePa = 1500.f; // breath 1.0 corresponds to this mouth pressure
+    float jetDelayRise = 0.003f;  // max lengthening of the jet delay, samples per sample (at 96 kHz)
+    float wallLoss = 0.f;         // frequency-dependent viscothermal wall losses: 0 off, 1 physical strength
+    bool wallReleaseOnly = false; // experiment: wall losses only while breath is ~0 (note tails)
+};
+
+// ------------------------------------------------------------- model
+
+class Whistle {
+public:
+    // Bore segments need far less delay than the jet: 1024 samples is 3.6 m of bore at 96 kHz
+    // (1.8 m at 192 kHz), and keeps the whole model near 100 KB instead of 344 KB.
+    static constexpr int kSegN = 1024;
+    static constexpr int kJetN = 4096;
+
+    // Returns false (and stays silent) if the geometry can't be modelled: holes must be in bore order
+    // strictly inside the bore, and every segment between neighbours must be 2 .. kSegN - 3 samples of
+    // travel (about 7 mm at 96 kHz, 14 mm at 48 kHz). Closer holes used to be clamped without warning,
+    // which mistunes the instrument.
+    bool init(const Geometry& g, const Settings& s) {
+        valid_ = false;
+        g_ = g;
+        s_ = s;
+        c_ = 331.3f * std::sqrt((s.tempC + 273.15f) / 273.15f) * s.dispersion;
+        rho_ = 1.2041f * 293.15f / (s.tempC + 273.15f);
+
+        nh_ = g.numHoles < 0 ? 0 : (g.numHoles > kMaxHoles ? kMaxHoles : g.numHoles);
+        // Segment boundaries: window, holes in bore order, foot.
+        float x[kMaxHoles + 2];
+        x[0] = 0.f;
+        for (int i = 0; i < nh_; ++i) x[i + 1] = g.holePos[i];
+        x[nh_ + 1] = g.length;
+        // Visco-thermal wall loss per segment (Benade: alpha ~ 3e-5 sqrt(f) / r per metre),
+        // evaluated at lossRefHz and applied as a broadband gain on each pass.
+        const float alpha = s.lossRefHz > 0.f ? 3.0e-5f * std::sqrt(s.lossRefHz) / g.boreRadius : 0.f;
+        for (int k = 0; k < nh_ + 1; ++k) {
+            segLen_[k] = x[k + 1] - x[k];
+            segDelay_[k] = (x[k + 1] - x[k]) / c_ * s.sampleRate;
+            segGain_[k] = std::exp(-alpha * (x[k + 1] - x[k]));
+        }
+        bool ok = g.boreRadius > 0.f && g.length > 0.f && s.sampleRate > 0.f;
+        for (int k = 0; k < nh_ + 1; ++k)
+            if (!(segDelay_[k] >= 2.f && segDelay_[k] <= float(kSegN - 3))) ok = false;
+
+        for (auto& d : right_) d.clear();
+        for (auto& d : left_) d.clear();
+        jetDelay_.clear();
+        for (auto& h : holeFilt_) h.reset();
+        windowFilt_.reset();
+        footFilt_.reset();
+        for (auto& f : wallR_) f.reset();
+        for (auto& f : wallL_) f.reset();
+        dc_ = DcBlock();
+        vWinDc_ = DcBlock();
+        topLeak_ = Leak();
+        lastWin_ = 0.f;
+        breath_ = 0.f;
+        wallMix_ = 0.f;
+        if (!ok) return false;
+        setWallLoss(s.wallLoss, s.wallReleaseOnly);
+
+        designWindow();
+        designFoot();
+        for (int i = 0; i < nh_; ++i) setOpenness(i, 0.f, true);
+        noise_ = 22222u;
+        jetLp_ = 0.f;
+        lastTopOut_ = lastSplit_ = 0.f;
+        lastBreathForLp_ = -1.f;
+        jetLp2_ = 0.f;
+        jdSmooth_ = 2000.f;
+        jetLpCoef_ = 1.f - std::exp(-2.f * kPi * s.jetCutoffHz / s.sampleRate);
+        valid_ = true;
+        return true;
+    }
+
+    bool valid() const { return valid_; }
+
+    // Wall-loss strength: 0 off, 1 physical. Refits the per-segment filters (not for the audio thread).
+    void setWallLoss(float scale, bool releaseOnly) {
+        s_.wallLoss = scale > 0.f ? scale : 0.f;
+        s_.wallReleaseOnly = releaseOnly;
+        if (s_.wallLoss <= 0.f) return;
+        for (int k = 0; k < nh_ + 1; ++k) {
+            OnePole f;
+            fitWallLoss(segLen_[k], g_.boreRadius, s_.wallLoss, s_.sampleRate, f);
+            for (OnePole* flt : {&wallR_[k], &wallL_[k]}) {
+                flt->k = f.k;
+                flt->a = f.a;
+                flt->b = f.b;
+            }
+        }
+    }
+
+    // 0 = closed by a finger, 1 = fully open. Cheap enough to call every block.
+    void setOpenness(int hole, float o, bool force = false) {
+        if (hole < 0 || hole >= nh_) return;
+        o = o < 0.f ? 0.f : (o > 1.f ? 1.f : o);
+        if (!force && std::fabs(o - open_[hole]) < 1e-4f) return;
+        open_[hole] = o;
+        designHole(hole);
+    }
+
+    int numHoles() const { return nh_; }
+
+    // Breath 0..1 (fraction of maxPressurePa).
+    void setBreath(float b) { breath_ = b < 0.f ? 0.f : b; }
+
+    float process() {
+        if (!valid_) return 0.f;
+        const float fs = s_.sampleRate;
+
+        // Read every wave arriving at a boundary this sample.
+        float rOut[kMaxHoles + 1], lOut[kMaxHoles + 1];
+        for (int k = 0; k < nh_ + 1; ++k) {
+            rOut[k] = segGain_[k] * right_[k].read(segDelay_[k]);
+            lOut[k] = segGain_[k] * left_[k].read(segDelay_[k]);
+        }
+        if (s_.wallLoss > 0.f) {
+            // Release-only mode crossfades the losses in over ~10 ms once breath is ~0, and out as soon
+            // as it returns.
+            float m = 1.f;
+            if (s_.wallReleaseOnly) {
+                const float target = breath_ < 0.01f ? 1.f : 0.f, step = 1.f / (0.01f * fs);
+                const float d = target - wallMix_;
+                wallMix_ += d > step ? step : (d < -step ? -step : d);
+                m = wallMix_;
+            }
+            for (int k = 0; k < nh_ + 1; ++k) {
+                const float r = wallR_[k].process(rOut[k]), l = wallL_[k].process(lOut[k]);
+                rOut[k] += m * (r - rOut[k]);
+                lOut[k] += m * (l - lOut[k]);
+            }
+        }
+
+        // Window end: wave returning from the bore, reflected through the
+        // window inertance, plus the jet's contribution.
+        const float aTop = lOut[0];
+        const float pressurePa = breath_ * s_.maxPressurePa;
+        const float ujet = std::sqrt(2.f * pressurePa / rho_);           // jet speed, m/s
+        const float convect = (s_.jetModel == 2 ? 0.4f : 0.5f) * (ujet > 1e-3f ? ujet : 1e-3f);  // disturbance speed
+        float jetDelaySamples = s_.jetRatio * (g_.windowLength / convect) * fs;
+        jetDelaySamples = jetDelaySamples < 2.f ? 2.f : (jetDelaySamples > 2000.f ? 2000.f : jetDelaySamples);
+        // The jet delay may shorten quickly (attacks reach the second register
+        // at once) but lengthens only at a limited rate. On a quick release the
+        // drive (~ jet speed) falls to zero before the delay sweeps through the
+        // lower register's range, so the note stops instead of dropping through
+        // the first register with a clank. Slow diminuendos still track.
+        if (jetDelaySamples > jdSmooth_ + s_.jetDelayRise) jetDelaySamples = jdSmooth_ + s_.jetDelayRise;
+        jdSmooth_ = jetDelaySamples;
+
+        float jet;
+        if (s_.jetModel == 0) {
+            // STK-style flute jet (Cook): breath minus the returning bore wave
+            // passes through the jet delay and a cubic nonlinearity. Breath sets
+            // the operating point and, through jet speed, the delay.
+            const float pd = breath_ * (1.f + s_.noiseGain * white()) - s_.jetReflection * aTop;
+            jetDelay_.write(pd);
+            float jx = jetDelay_.read(jetDelaySamples);
+            jx = jx > 1.f ? 1.f : (jx < -1.f ? -1.f : jx);
+            jet = s_.jetGain * (jx * jx * jx - jx);
+        } else if (s_.jetModel == 2) {
+            // Physical flue jet (after Verge, Fabre, Hirschberg): the acoustic
+            // flow through the window deflects the jet (receptivity ~ v / U);
+            // the deflection convects to the labium in tau = W / (0.4 U); the
+            // labium splits the jet flow (tanh profile, offset = labium
+            // misalignment); the injected flow acts as a dipole pressure
+            // source ~ dQ/dt with Q ~ U * split. Breath changes the delay, so
+            // registers change with steady blowing pressure.
+            const float u = ujet > 0.5f ? ujet : 0.5f;
+            // The jet responds to acoustic flow, not to a static offset. The bore is
+            // lossless at DC (every boundary reflects -1), so any net impulse from
+            // the jet would sit there forever and pin the jet to one side: block DC.
+            const float vWin = vWinDc_.process(lastTopOut_ - aTop);
+            const float deflect = s_.jetReflection * vWin / u + s_.noiseGain * white();
+            jetDelay_.write(deflect);
+            const float eta = jetDelay_.read(jetDelaySamples);
+            const float F = std::tanh(eta + s_.jetOffset);
+            jet = s_.jetGain * ujet * (F - lastSplit_);  // no breath, no jet flow
+            lastSplit_ = F;
+            // Vortex shedding at the window edges: a nonlinear loss ~ v|v| that
+            // limits amplitude (Verge; Fabre & Hirschberg).
+            // Written as k v|v| / (1 + k|v|): quadratic at small amplitude,
+            // bounded by |v| at large amplitude so it stays numerically passive.
+            const float kv = s_.vortexLoss * std::fabs(vWin);
+            jet -= 0.5f * vWin * kv / (1.f + kv);
+        } else {
+            // Experimental: deflection from the window flow, tanh labium split,
+            // drive ~ jet speed. Not yet stable on the long fingerings.
+            const float deflect = -s_.jetReflection * aTop + s_.noiseGain * white();
+            jetDelay_.write(deflect);
+            const float jx = jetDelay_.read(jetDelaySamples);
+            jet = s_.jetGain * std::sqrt(breath_) * std::tanh(jx + s_.jetOffset);
+        }
+        // Jets only amplify over a limited band; one-pole lowpass on the drive.
+        // With jetStrouhal > 0 the band edge follows jet speed (f ~ St U / W):
+        // slow jets can't drive high modes, so soft blowing stays in the low register.
+        if (s_.jetStrouhal > 0.f && breath_ != lastBreathForLp_) {
+            const float fc = s_.jetStrouhal * (ujet > 0.5f ? ujet : 0.5f) / g_.windowLength;
+            jetLpCoef_ = 1.f - std::exp(-2.f * kPi * (fc < 0.45f * fs ? fc : 0.45f * fs) / fs);
+            lastBreathForLp_ = breath_;
+        }
+        jetLp_ += jetLpCoef_ * (jet - jetLp_);
+        jetLp2_ += jetLpCoef_ * (jetLp_ - jetLp2_);   // second pole: 12 dB/oct
+        jet = s_.jetLpOrder >= 2 ? jetLp2_ : jetLp_;
+        // Tiny leak at the window so a static bore pressure decays (mean flow escapes).
+        const float pTopOut = topLeak_.process(windowFilt_.process(aTop)) + jet;
+        right_[0].write(pTopOut);
+        lastTopOut_ = pTopOut;
+
+        // Toneholes: shunt junction between segment k-1 and segment k.
+        for (int i = 0; i < nh_; ++i) {
+            const float a = rOut[i];      // arriving from the window side
+            const float b = lOut[i + 1];  // arriving from the foot side
+            const float pJ = holeFilt_[i].process(a + b);
+            left_[i].write(pJ - a);
+            right_[i + 1].write(pJ - b);
+        }
+
+        // Foot: unflanged radiation reflectance with lumped losses.
+        left_[nh_].write(s_.footLoss * footFilt_.process(rOut[nh_]));
+
+        // Radiated sound ~ rate of change of window pressure. The source
+        // strength grows with jet speed and frequency; levelComp evens that out
+        // (a mixing choice, not physics) so low notes aren't buried.
+        const float pWin = aTop + pTopOut;
+        float out = dc_.process(pWin - lastWin_);
+        lastWin_ = pWin;
+        if (s_.levelComp > 0.f) {
+            const float drive = (ujet > 0.5f ? ujet : 0.5f) * (s_.sampleRate / jetDelaySamples);
+            out /= std::pow(drive, 2.f * s_.levelComp);
+        }
+        return out;
+    }
+
+    float speedOfSound() const { return c_; }
+
+private:
+    void designHole(int i) {
+        designToneHole(holeFilt_[i], open_[i], g_.boreRadius, g_.holeRadius[i], g_.chimney[i], c_, s_.radiation,
+                       s_.sampleRate);
+    }
+
+    void designWindow() {
+        // Top end reflectance R = (Zw - Z0)/(Zw + Z0), Zw/Z0 = s tauW.
+        const double Sb = kPi * g_.boreRadius * g_.boreRadius;
+        const double Sw = g_.windowLength * g_.windowWidth;
+        const double rw = std::sqrt(Sw / kPi);
+        const double le = g_.windowScale * (g_.windowWall + 1.7 * rw);
+        const double tauW = (Sb / Sw) * le / c_;
+        if (!s_.radiation) {
+            windowFilt_.setAnalog(-1, tauW, 0, 1, tauW, 0, s_.sampleRate);
+            return;
+        }
+        // Same mouth model as the holes: Zw/Z0 = B [s tauWi + s tauWr / (1 + s tauWr)],
+        // keeping the total low-frequency inertance equal to tauW.
+        const double B = Sb / Sw;
+        const double tauWr = 0.61 * rw / c_;
+        const double tauWi = (le / c_) - tauWr;
+        const double w1 = tauWi + tauWr, w2 = tauWi * tauWr;
+        windowFilt_.setAnalog(-1, B * w1 - tauWr, B * w2, 1, B * w1 + tauWr, B * w2, s_.sampleRate);
+    }
+
+    void designFoot() {
+        // Unflanged pipe reflectance, low-frequency fit:
+        //   |R| ~ 1 - (ka)^2/2  -> one-pole lowpass with time constant a/c
+        //   phase ~ end correction 0.6133 a -> round-trip delay 1.2266 a/c, split between
+        //   the lowpass (a/c) and a first-order allpass (2 tauA).
+        const double a = g_.boreRadius;
+        const double tl = a / c_;
+        const double tauA = 0.1133 * a / c_;
+        // R = -(1 - s tauA) / ((1 + s tauA)(1 + s tl))
+        footFilt_.setAnalog(-1, tauA, 0, 1, tauA + tl, tauA * tl, s_.sampleRate);
+    }
+
+    float white() {  // xorshift, -1..1
+        noise_ ^= noise_ << 13;
+        noise_ ^= noise_ >> 17;
+        noise_ ^= noise_ << 5;
+        return float(noise_) * (2.f / 4294967295.f) - 1.f;
+    }
+
+    Geometry g_;
+    Settings s_;
+    float c_ = 343.f, rho_ = 1.2f;
+    int nh_ = 0;
+    std::array<DelayLine<kSegN>, kMaxHoles + 1> right_{}, left_{};
+    std::array<float, kMaxHoles + 1> segDelay_{};
+    std::array<float, kMaxHoles + 1> segGain_{};
+    std::array<float, kMaxHoles + 1> segLen_{};
+    std::array<OnePole, kMaxHoles + 1> wallR_{}, wallL_{};
+    float wallMix_ = 0.f;
+    bool valid_ = false;
+    std::array<Biquad, kMaxHoles> holeFilt_{};
+    std::array<float, kMaxHoles> open_{};
+    Biquad windowFilt_, footFilt_;
+    DelayLine<kJetN> jetDelay_;
+    DcBlock dc_;
+    float breath_ = 0.f, lastWin_ = 0.f;
+    float jetLp_ = 0.f, jetLpCoef_ = 0.f;
+    float lastTopOut_ = 0.f, lastSplit_ = 0.f, lastBreathForLp_ = -1.f, jetLp2_ = 0.f;
+    DcBlock vWinDc_;
+    float jdSmooth_ = 2000.f;
+    struct Leak {  // passes AC, lets DC decay with a ~50 ms time constant
+        float process(float x) { dc += 0.0002f * (x - dc); return x - 0.0002f * dc; }
+        float dc = 0.f;
+    } topLeak_;
+    uint32_t noise_ = 22222u;
+};
+
+}  // namespace vw

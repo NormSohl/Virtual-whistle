@@ -156,6 +156,7 @@ function vwPageEntry(f, files = {}) {
       e.droneDefault = vwChartPattern(f.drones.default_pattern);
     }
     e.make = (sampleRate) => ({ w: new VwDuduk(sampleRate, p), rawGain });
+    e.native = () => vwNativeDuduk(p, br, rawGain) + vwNativeWarbl(e);
     return e;
   }
   // vw.chanter/1: a cornemuse chanter; its drones come from their own files.
@@ -172,7 +173,43 @@ function vwPageEntry(f, files = {}) {
     e.droneLevel = grand.default_level; e.droneMax = grand.max_level;
   }
   e.make = (sampleRate) => ({ w: new VwCornemuse(sampleRate, d), rawGain });
+  e.native = () => vwNativeCornemuse(d, br, rawGain) + vwNativeWarbl(e);
   return e;
+}
+
+// The same reed instruments as text for the iPad app's native engine (vw_engine_load in vw_engine.h): the numbers
+// the JS engines are built from, lengths in metres. The engine plays the page's control layer (VwDuduk,
+// VwCornemuse) on the C++ models.
+// How the app fingers the ten hole slots from the WARBL it reads itself (the page's dudukOpen): thumb mode, bell played.
+const vwNativeWarbl = (e) => 'warbl ' + (e.thumbLinear ? 1 : 0) + ' ' + (e.bell === false ? 0 : 1) + '\n';
+const vwNativeBreath = (br) => 'breath ' + [br.pad_max].concat(...br.curve).join(' ');
+function vwNativeDuduk(p, br, rawGain) {
+  const g = vwDudukGeometry(p), r = p.reed || VW_REED_DEFAULT, n = Math.min(VW_MAX_REED_HOLES, g.holePos.length);
+  const L = ['kind duduk', 'gain ' + rawGain, vwNativeBreath(br),
+    'bore ' + [g.boreRadius, g.length, g.reedLength, g.reedVolume].join(' ')];
+  for (let i = 0; i < n; i++) L.push('hole ' + [g.holePos[i], g.holeRadius[i], g.chimney[i]].join(' '));
+  L.push('reed ' + [r.opening, r.stiffness, r.freqHz, r.q, r.width].join(' '));
+  L.push('lipDepths ' + p.lipDepths.join(' '));
+  for (const row of p.lipFreqScale) L.push('lipRow ' + row.join(' '));
+  for (const [k, row] of Object.entries(p.lipFork || {})) L.push('fork ' + k + ' ' + row.join(' '));
+  return L.join('\n') + '\n';
+}
+function vwNativeCornemuse(d, br, rawGain) {
+  const mm = 1e-3;
+  const pipe = (name, q) => {
+    const r = Object.assign({}, VW_DOUBLE_REED_DEFAULT, q.reed || {});
+    const L = ['part ' + name, 'temp ' + q.tempC, 'profile ' + q.profX.map((x, i) => x * mm + ' ' + q.profD[i] / 2 * mm).join(' '),
+      'cavity ' + q.reedVolume * 1e-6 + ' ' + q.maxStep * mm];
+    q.holePos.forEach((x, i) => L.push('hole ' + [x * mm, q.holeDia[i] / 2 * mm, q.holeWall[i] * mm].join(' ')));
+    L.push('dreed ' + [r.opening, r.stiffness, r.freqHz, r.q, r.width, r.stapleArea, r.recovery].join(' '));
+    L.push('peak ' + q.rawPeak + ' ' + (q.h1 || 0));
+    return L;
+  };
+  let L = ['kind cornemuse', 'gain ' + rawGain, vwNativeBreath(br), 'fingers ' + d.fingerHoles, 'trim ' + (d.droneTrim || 1)];
+  L = L.concat(pipe('main', d));
+  if (d.drone) L = L.concat(pipe('drone', d.drone));
+  if (d.petit) L = L.concat(pipe('petit', d.petit));
+  return L.join('\n') + '\n';
 }
 
 // Build an entry's engine once at the page's lowest model rate (throws if the engine refuses it).
@@ -219,4 +256,4 @@ function vwInstallInstruments(target, builtin, extra = []) {
 
 if (typeof VW_BUILTIN_FILES !== 'undefined' && typeof VW_INSTRUMENTS !== 'undefined') vwInstallInstruments(VW_INSTRUMENTS, VW_BUILTIN_FILES);
 
-if (typeof module !== 'undefined') module.exports = { VW_SENSORS, VW_ENGINE_VERSION, VW_SCHEMA, VW_MODELS, VW_PAGE_KEYS, VW_MIN_MODEL_RATE, vwCurve, vwBreathFn, vwBreathInverse, vwCheckInstrument, vwFolder, vwPageEntry, vwInstallInstruments, vwChartPattern, vwDudukHolePattern };
+if (typeof module !== 'undefined') module.exports = { VW_SENSORS, VW_ENGINE_VERSION, VW_SCHEMA, VW_MODELS, VW_PAGE_KEYS, VW_MIN_MODEL_RATE, vwCurve, vwBreathFn, vwBreathInverse, vwCheckInstrument, vwFolder, vwPageEntry, vwInstallInstruments, vwChartPattern, vwDudukHolePattern, vwNativeDuduk, vwNativeCornemuse };

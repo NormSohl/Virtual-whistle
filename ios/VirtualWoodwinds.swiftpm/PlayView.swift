@@ -17,6 +17,7 @@ struct PlayView: UIViewRepresentable {
         let content = WKUserContentController()
         content.addUserScript(WKUserScript(source: MIDIShim.source, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         content.add(WeakHandler(bridge), name: "vwmidi")
+        content.add(WeakHandler(bridge.native), name: "vwaudio")   // native sound (NativeAudio.swift)
         config.userContentController = content
 
         let web = WKWebView(frame: .zero, configuration: config)
@@ -27,6 +28,7 @@ struct PlayView: UIViewRepresentable {
         web.scrollView.contentInsetAdjustmentBehavior = .never
         if #available(iOS 16.4, *) { web.isInspectable = true }       // Safari on a Mac can inspect it
         bridge.webView = web
+        bridge.native.webView = web
 
         Self.loadPage(into: web)
         return web
@@ -76,6 +78,7 @@ final class WeakHandler: NSObject, WKScriptMessageHandler {
 @MainActor
 final class MIDIBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
     weak var webView: WKWebView?
+    let native = NativeAudio()
     private let engine = MIDIEngine()
     private var opened = false
 
@@ -87,6 +90,8 @@ final class MIDIBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate, 
         engine.onPortsChanged = { [weak self] in
             MainActor.assumeIsolated { self?.pushPorts() }
         }
+        let warbl = native.warbl   // fed on CoreMIDI's thread, before the page sees the message
+        engine.tap = { source, msg in warbl.feed(source: source, msg) }
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
