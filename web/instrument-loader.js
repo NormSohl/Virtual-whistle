@@ -9,7 +9,7 @@ const VW_ENGINE_VERSION = '1.1.0';   // 1.1.0: vw.flue/1 pipes (thumb-played hol
 const VW_SCHEMA = [0, 2];   // major.minor of the format this loader reads (any 0.2.x; 0.2.1 added meta.folder)
 const VW_MODELS = ['vw.flue/1', 'vw.reed/1', 'vw.chanter/1'];   // the engines this build can play
 // Page keys of the bundled instruments, kept so saved choices, the help notes and the tests still find them.
-const VW_PAGE_KEYS = { 'generation-d': 'generationD', 'generation-d-low-c': 'generationDLowC', 'tabor-pipe-d-potter': 'taborPipeD', 'duduk-a': 'duduk', 'duduk-a-extended': 'dudukX',
+const VW_PAGE_KEYS = { 'generation-d': 'generationD', 'generation-d-low-c': 'generationDLowC', 'tabor-pipe-d-potter': 'taborPipeD', 'tabor-pipe-d-kennedy': 'taborPipeKennedy', 'duduk-a': 'duduk', 'duduk-a-extended': 'dudukX',
   'cornemuse-23-c': 'cornemuseCOctave', 'cornemuse-23-c-equal': 'cornemuseCOctaveEqual', 'cornemuse-16-g': 'cornemuseGStaple', 'cornemuse-16-g-equal': 'cornemuseGStapleEqual' };
 // Lowest model rate the page runs at (44.1 kHz x 2): hole spacing is checked there.
 const VW_MIN_MODEL_RATE = 88200;

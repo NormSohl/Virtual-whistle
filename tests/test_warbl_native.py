@@ -211,10 +211,11 @@ def test_app_fingers_the_reeds_as_the_page_does(harness, tmp_path, cases, key):
     assert tried == 3
 
 
-def test_app_fingers_the_pipe_as_the_page_does(harness, tmp_path, cases):
+@pytest.mark.parametrize("pipe", ["tabor-pipe-d-potter", "tabor-pipe-d-kennedy"])
+def test_app_fingers_the_pipe_as_the_page_does(harness, tmp_path, cases, pipe):
     """A three-hole pipe plays hole by sensor (the page's pipeOpen): thumb hole = 1 - thumb, then L1 and L2.
     The app's own WARBL reading plays the same as those three openings set by hand; the other fingers do nothing."""
-    subprocess.run(["node", str(ROOT / "tests/native-engine-ref.js"), str(ROOT / "data/instruments/tabor-pipe-d-potter.json"),
+    subprocess.run(["node", str(ROOT / "tests/native-engine-ref.js"), str(ROOT / f"data/instruments/{pipe}.json"),
                     str(tmp_path), "48000", "128"], check=True, capture_output=True)
     spec = (tmp_path / "spec.txt").read_text()
     assert "param sensor0 0" in spec and "param sensor1 1" in spec and "param sensor2 2" in spec

@@ -376,6 +376,31 @@ const VW_TABOR_D_CHART = [
   ['A7', 'xxx', [0.71, 0.96]],
 ];
 
+// Kennedy 'Bampton' pipe (Sermon, Folk Music Journal 2021, Table 2: VWML, ex Kennedy family; the original the Louis
+// copies were made from). Measured: sounding 277.0, holes from the foot 81.5 / 58.5 / 36.0, dia 5.5 / 6.0 / 6.0, bore
+// 8.5 at the foot, wall 2.5, window 3.5 x 5.5 mm. Refit to play in tune (A = 440) near those holes; length and holes
+// moved under 2.5 mm, the holes widened (the real pipe's F# is about 40 c flat, its whole tones narrow). Its longer
+// window needs about twice the Potter's pressure, so 1.0 here is 3000 Pa; the page's breath bands come out much the same.
+const VW_TABOR_KENNEDY = { length: 276.05, fromFoot: [81.08, 60.93, 35.36], dia: [4.0, 7.26, 7.1], bore: 8.5, wall: 2.5,
+  window: [3.5, 5.5, 1.5] };   // mm
+function vwTaborPipeKennedy() {
+  const t = VW_TABOR_KENNEDY, mm = (v) => v / 1000;
+  return {
+    boreRadius: mm(t.bore / 2), length: mm(t.length),
+    holePos: t.fromFoot.map((p) => mm(t.length - p)), holeRadius: t.dia.map((d) => mm(d / 2)), chimney: t.dia.map(() => mm(t.wall)),
+    windowLength: mm(t.window[0]), windowWidth: mm(t.window[1]), windowWall: mm(t.window[2]), windowScale: 1.0,
+  };
+}
+const VW_TABOR_KENNEDY_SETTINGS = Object.assign({}, VW_TABOR_D_SETTINGS, { maxPressurePa: 3000 });
+const VW_TABOR_KENNEDY_RAW_PEAK = 17;   // raw model peak near the top of its range (G7 ~16, A7 ~22)
+// Chart: as the Potter's; bands by the same staircase (fraction of this pipe's 3000 Pa).
+const VW_TABOR_KENNEDY_CHART = [
+  ['D6', 'xxx', [0.08, 0.16]], ['E6', 'xxo', [0.08, 0.2]], ['F#6', 'xoo', [0.11, 0.25]], ['G6', 'ooo', [0.1, 0.28]],
+  ['A6', 'xxx', [0.17, 0.32]], ['B6', 'xxo', [0.21, 0.39]], ['C#7', 'xoo', [0.26, 0.49]], ['D7', 'ooo', [0.29, 0.56]],
+  ['D7', 'xxx', [0.33, 0.52]], ['E7', 'xxo', [0.4, 0.65]], ['F#7', 'xoo', [0.5, 0.84]], ['G7', 'ooo', [0.57, 0.88]],
+  ['A7', 'xxx', [0.76, 1.0]],
+];
+
 // Instruments on the play page. holes: how many of the page's seven finger holes (L1 L2 L3 R1 R2 R3 R4) it uses.
 // sensors (pipes): the WARBL sensor that plays each model hole, in bore order ('T' the thumb); pipeChart: its notes.
 // ownVoice: plays its own settings and rawGain in every page wall mode.
@@ -385,6 +410,9 @@ const VW_INSTRUMENTS = {
   taborPipeD: { name: 'Ivory tabor pipe in D, by Potter (English fingering)', geometry: vwTaborPipeD, holes: 2,
     sensors: ['T', 'L1', 'L2'], pipeChart: VW_TABOR_D_CHART, settings: VW_TABOR_D_SETTINGS, ownVoice: true,
     rawGain: 1100 / VW_TABOR_D_RAW_PEAK, midiNote: 93, tracker: { fmin: 900, fmax: 4000 } },
+  taborPipeKennedy: { name: "Kennedy 'Bampton' pipe in D (English fingering)", geometry: vwTaborPipeKennedy, holes: 2,
+    sensors: ['T', 'L1', 'L2'], pipeChart: VW_TABOR_KENNEDY_CHART, settings: VW_TABOR_KENNEDY_SETTINGS, ownVoice: true,
+    rawGain: 1100 / VW_TABOR_KENNEDY_RAW_PEAK, midiNote: 93, tracker: { fmin: 900, fmax: 4000 } },
 };
 
 // Build a whistle for a page mode: 'off' Generation D, 'release' Generation D with wall losses only in
@@ -424,4 +452,4 @@ function vwNativeSpec(mode, inst = 'generationD') {
   return { params, holes, rawGain: p.rawGain, wall: mode === 'release' && !e.ownVoice ? 1 : 0, wallScale: 1 };
 }
 
-if (typeof module !== 'undefined') module.exports = { VW_TABOR_D, VW_TABOR_D_SETTINGS, VW_TABOR_D_RAW_PEAK, VW_TABOR_D_CHART, vwTaborPipeD, vwFingerStep, vwFingerSteps, VW_FINGER_MS, VW_TAIL, VW_TAIL_MS, VwWhistle, vwGenerationD, vwGenerationDLowC, VW_INSTRUMENTS, VW_DEFAULT_SETTINGS, VW_MAX_HOLES, VW_HOLE_LEAK, vwFitWallLoss, VW_PRESETS, vwMakeVariant, vwNativeSpec };
+if (typeof module !== 'undefined') module.exports = { VW_TABOR_D, VW_TABOR_D_SETTINGS, VW_TABOR_D_RAW_PEAK, VW_TABOR_D_CHART, vwTaborPipeD, VW_TABOR_KENNEDY, VW_TABOR_KENNEDY_SETTINGS, VW_TABOR_KENNEDY_RAW_PEAK, VW_TABOR_KENNEDY_CHART, vwTaborPipeKennedy, vwFingerStep, vwFingerSteps, VW_FINGER_MS, VW_TAIL, VW_TAIL_MS, VwWhistle, vwGenerationD, vwGenerationDLowC, VW_INSTRUMENTS, VW_DEFAULT_SETTINGS, VW_MAX_HOLES, VW_HOLE_LEAK, vwFitWallLoss, VW_PRESETS, vwMakeVariant, vwNativeSpec };
