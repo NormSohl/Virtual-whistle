@@ -32,6 +32,7 @@ function fmt(v, ind = '') {
 const FOLDERS = {
   'generation-d': ['Whistles'], 'generation-d-low-c': ['Whistles'],
   'tabor-pipe-d-potter': ['Three-hole pipes'],
+  'tabor-pipe-d-kennedy': ['Three-hole pipes'],
   'duduk-a': ['Duduks'], 'duduk-a-extended': ['Duduks'],
   'cornemuse-23-c': ['Cornemuses bourbonnaises', '23 pouces (C)'], 'cornemuse-23-c-equal': ['Cornemuses bourbonnaises', '23 pouces (C)'],
   'cornemuse-16-g': ['Cornemuses bourbonnaises', '16 pouces (G)'], 'cornemuse-16-g-equal': ['Cornemuses bourbonnaises', '16 pouces (G)'],
@@ -103,6 +104,10 @@ write(pipe('tabor-pipe-d-potter', 'taborPipeD', '2026.12.14',
   { name: E.VW_INSTRUMENTS.taborPipeD.name, family: 'three-hole pipe', tuning: 'English fingering, A = 440',
     description: 'English tabor pipe in D after the ivory pipe by Potter (Library of Congress, Dayton C. Miller Collection, DCM 1339), sized from its photographs.' },
   E.VW_TABOR_D, E.VW_TABOR_D_SETTINGS, E.VW_TABOR_D_RAW_PEAK, E.VW_TABOR_D_CHART));
+write(pipe('tabor-pipe-d-kennedy', 'taborPipeKennedy', '2026.12.14',
+  { name: E.VW_INSTRUMENTS.taborPipeKennedy.name, family: 'three-hole pipe', tuning: 'English fingering, A = 440',
+    description: "English morris tabor pipe after the Kennedy family's 'Bampton' pipe (Vaughan Williams Memorial Library), from Richard Sermon's measurements (Folk Music Journal, 2021), refit to play in tune." },
+  E.VW_TABOR_KENNEDY, E.VW_TABOR_KENNEDY_SETTINGS, E.VW_TABOR_KENNEDY_RAW_PEAK, E.VW_TABOR_KENNEDY_CHART));
 
 // ------------------------------------------------------------------ duduks (engine vw.reed/1)
 const R = E.VW_REED_DEFAULT;

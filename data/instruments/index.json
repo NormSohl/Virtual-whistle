@@ -40,6 +40,18 @@
       "sha256": "f4fafcfe5e267274e0d1d414e16cdf6acaa624167bb671db625701dc7c46ce9e"
     },
     {
+      "id": "tabor-pipe-d-kennedy",
+      "version": "2026.12.14",
+      "name": "Kennedy 'Bampton' pipe in D (English fingering)",
+      "folder": ["Three-hole pipes"],
+      "role": "playable",
+      "model": "vw.flue/1",
+      "min_engine": "1.1.0",
+      "url": "tabor-pipe-d-kennedy.json",
+      "bytes": 3024,
+      "sha256": "02414a4dacc180867a8f3763ae6e9c3a418752e149233cac7908ffb843d09834"
+    },
+    {
       "id": "duduk-a",
       "version": "2026.12.01",
       "name": "Duduk (A)",
