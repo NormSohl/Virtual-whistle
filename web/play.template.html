@@ -88,6 +88,7 @@ h1 { font-size: 1.75rem; font-weight: 700; letter-spacing: 0.01em; margin: 0; te
 .tube:not(.seven) .hole.r4 { display: none; }
 /* Three-hole pipe: the thumb sensor and holes 1-2 (L1, L2) only (Norm 2026-12-14). */
 .tube.pipe .hole:not(#hole1):not(#hole2) { display: none; }
+.tube.noholes .hole { display: none; }
 .notes:not(.seven) .key.lowc { display: none; }
 /* Duduk: thumb and bell are played (thumb: back hole, full lift also opens the top front hole; bell: the
    lower back hole), so they take clicks and show their cover like a hole. */
@@ -293,6 +294,7 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
       <p class="note how" data-for="duduk">Bell: covered closes the lower back hole.</p>
       <p class="note how" data-for="taborPipeD"><b>Ivory tabor pipe in D, by Potter</b>: a three-hole pipe with English fingering. Thumb (back), L1 and L2 only. All closed D, lift L2 for E, L1 too for F#, all open for G; blow harder for the next register: A B C# D, then E F# G, and A at the top. Each band is one note of this fingering, gentlest at the bottom. Like every three-hole pipe it doesn't use its lowest register.</p>
       <p class="note how" data-for="taborPipeKennedy"><b>Kennedy 'Bampton' pipe in D</b>: the morris pipe from the Kennedy family, measured by Richard Sermon, which the Louis copies Joan Sharp played were made from. Same fingering as the Potter: thumb (back), L1 and L2; D E F# G, then blow harder for A B C# D, E F# G and A.</p>
+      <p class="note how" data-for="willowFluteD"><b>Willow flute in D</b> (seljefløyte, sälgflöjt, videflöjt): no finger holes. Your finger over the foot, the bell sensor, stops the end, and breath picks the harmonic. Open, harder and harder: D5 A5 D6 F#6 A6 C7 D7 E7 F#7. Stopped, the pipe sounds an octave lower on odd harmonics only, so its notes fall between the open ones: A4 F#5 C6 E6 G#6 B6 C#7 D#7 F7. The tuning is natural, not equal: the C is low, the G# sits between G and G#, and the B is low. Half covering the foot bends the note between the two. Each band is one note, gentlest at the bottom. Sizes are typical ones for now (565 mm, 14 mm bore).</p>
       <p class="note how" data-for="dudukX"><b>Duduk (A), extended</b> has no bell hole: 7 fingers and the thumb, with forked fingerings for A#3, C4, D#4, F4 and G4 (see the note keys); below G#3, half-hole R4 (F3 a crack, F#3 a little, G3 about a third) or bend down with the lip.</p>
       <p class="note how" data-for="duduk dudukX"><b>Dam</b>: a second duduk held on one note by its own player, steady; it starts when you start and plays on for a second after you stop, then dies away. The tonic (A3) is the tradition. Its slider sets the loudness (0 turns it off), with a <b>Mute</b> button at its start; it sets the mix only, and MIDI out follows the melody only.</p>
       <p class="note how" data-for="cornemuseCOctave cornemuseCOctaveEqual cornemuseGStaple cornemuseGStapleEqual">A bagpipe chanter, designed to overblow as the old pipes did. The pad is bag pressure, steadiest in the gold band; the overblown notes are squeezed into the top band of the pad, and they slur into each other.</p>
@@ -387,7 +389,17 @@ const isReed = () => !!VW_INSTRUMENTS[inst].reed;
 // Three-hole pipe (a whistle engine with a thumb hole): VW_INSTRUMENTS[inst].sensors names the WARBL sensor of each
 // model hole in bore order ('T' the thumb), and its pipeChart [note, thumb-L1-L2 pattern, breath band] its notes.
 const isPipe = () => !!VW_INSTRUMENTS[inst].sensors;
-const thumbPlayed = () => isReed() || isPipe();
+// Willow flute: no finger holes; its foot sensor (the bell) stops the end, through a curve from the sensor's coverage
+// to the finger's cover (an end only changes pitch when nearly covered). Its chart letter follows the holes'.
+const hasFoot = () => !!VW_INSTRUMENTS[inst].foot;
+let footCurve = null, footCurveFor = null;
+function footCover() {
+  const ft = VW_INSTRUMENTS[inst].foot;
+  if (!ft) return 0;
+  if (footCurveFor !== ft) { footCurve = vwCurve(ft.curve); footCurveFor = ft; }
+  return clamp01(footCurve(clamp01(bellCov)));
+}
+const thumbPlayed = () => isReed() || (isPipe() && VW_INSTRUMENTS[inst].sensors.includes('T'));
 const PIPE_FINGERS = ['L1', 'L2', 'L3', 'R1', 'R2', 'R3', 'R4'];
 const pipeOpen = () => VW_INSTRUMENTS[inst].sensors.map((sn) => clamp01(1 - (sn === 'T' ? thumb : holes[PIPE_FINGERS.indexOf(sn)])));
 // The chart note sounding at this fingering and breath: the band holding the breath, else the nearest band (the pipe
@@ -404,7 +416,7 @@ const clamp01 = (x) => Math.max(0, Math.min(1, x));
 // Duduk holes 1-10 (bore order: 1 top front, 2 back thumb, 3-9 front, 10 lower back) from the WARBL sensors
 // (decided 2026-12-01): L1-R4 = holes 3-9; thumb = hole 2, and a full lift also opens hole 1; bell = hole 10.
 // The extended duduk (bell: false) has no lower back hole: hole 10 stays closed and the bell isn't played.
-const bellPlayed = () => isReed() && VW_INSTRUMENTS[inst].bell !== false;
+const bellPlayed = () => (isReed() && VW_INSTRUMENTS[inst].bell !== false) || hasFoot();
 function dudukOpen() {
   const u = 1 - thumb, o = new Array(10);
   if (VW_INSTRUMENTS[inst].thumbLinear) { o[0] = 0; o[1] = clamp01(u); }   // overblown cornemuse: pinch = slight lift
@@ -430,7 +442,7 @@ const bellEl = tube.querySelector('.sensor.bell');
 const thumbEl = tube.querySelector('.sensor.thumb');
 // Thumb cycles covered -> half (back hole open) -> off (top front hole too); bell toggles. Duduk only.
 function tapThumb() { thumb = isPipe() ? (thumb > 0.5 ? 0 : 1) : thumb > 0.75 ? 0.5 : thumb > 0.25 ? 0 : 1; update(); }   // pipe: on / off
-function tapBell() { bellCov = bellCov > 0.5 ? 0 : 1; update(); }
+function tapBell() { bellCov = bellCov > 0.5 ? 0 : 1; update(); }   // duduk: the lower back hole; willow flute: the foot
 for (const [el, fn, on] of [[thumbEl, tapThumb, thumbPlayed], [bellEl, tapBell, bellPlayed]]) {
   el.addEventListener('pointerdown', (e) => { if (!on()) return; e.preventDefault(); fn(); });
   el.addEventListener('keydown', (e) => { if (on() && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); fn(); } });
@@ -484,7 +496,13 @@ function buildKeys() {
     keyEls = VW_INSTRUMENTS[inst].pipeChart.filter(([n]) => !seen.has(n) && seen.add(n)).map(([n, p]) => {
       const b = document.createElement('button');
       b.className = 'key'; b.type = 'button'; b.textContent = n; b.id = 'key-' + n.replace('#', 's');
-      b.addEventListener('click', () => { thumb = p[0] === 'x' ? 1 : 0; holes.fill(0); holes[0] = p[1] === 'x' ? 1 : 0; holes[1] = p[2] === 'x' ? 1 : 0; update(); });
+      b.addEventListener('click', () => {   // each pattern letter: a hole's sensor in bore order, then the foot's
+        const sn = VW_INSTRUMENTS[inst].sensors;
+        holes.fill(0);
+        sn.forEach((s, i) => { const c = p[i] === 'x' ? 1 : 0; if (s === 'T') thumb = c; else holes[PIPE_FINGERS.indexOf(s)] = c; });
+        if (hasFoot()) bellCov = p[sn.length] === 'x' ? 1 : 0;
+        update();
+      });
       notesEl.appendChild(b);
       return [b, p, n];
     });
@@ -507,7 +525,7 @@ function pattern() {
     return t + dudukPat(dudukOpen()).slice(2);
   }
   if (isReed()) return dudukPat(dudukOpen());
-  if (isPipe()) return pipeOpen().map((o) => (o < 0.25 ? 'x' : o > 0.75 ? 'o' : 'h')).join('');
+  if (isPipe()) return pipeOpen().map((o) => (o < 0.25 ? 'x' : o > 0.75 ? 'o' : 'h')).join('') + (hasFoot() ? (bellCov > 0.75 ? 'x' : bellCov < 0.25 ? 'o' : 'h') : '');
   return holes.slice(0, nHoles()).map((h) => (h > 0.75 ? 'x' : h < 0.25 ? 'o' : 'h')).join('');
 }
 // REG / NAME / note-key lookup: the six finger holes, except low C (all seven closed). R4 closed under an
@@ -596,7 +614,8 @@ function update() {
     return;
   }
   if (isPipe()) {
-    thumbEl.style.setProperty('--cover', thumb.toFixed(3));
+    if (thumbPlayed()) thumbEl.style.setProperty('--cover', thumb.toFixed(3));
+    if (bellPlayed()) bellEl.style.setProperty('--cover', bellCov.toFixed(3));
     const n = pipeNote(p, breath);
     document.getElementById('noteOut').textContent = n ? n[0] : '–';
     keyEls.forEach(([b, kp, kn]) => b.classList.toggle('active', !!n && kp === p && kn === n[0]));
@@ -653,6 +672,7 @@ class WhistleProc extends AudioWorkletProcessor {
     this.w = new VwWhistle(vwGenerationD(), { sampleRate: sampleRate * this.factor });
     this.tHoles = [0,0,0,0,0,0,1,0,0,0,0,0]; this.cHoles = [0,0,0,0,0,0,1,0,0,0,0,0];   // up to 12 holes (duduk: 10)
     this.tBreath = 0; this.cBreath = 0; this.lip = 0;
+    this.tFoot = 1; this.cFoot = 1;   // the foot's openness (willow flute; 1 = open, every other instrument)
     this.gain = 0.0006;   // raw model peaks ~1100 at full second-octave breath
     this.rec = false;
     // MIDI out: the tracker listens to the model before the mute, so MIDI keeps working with audio muted.
@@ -669,12 +689,14 @@ class WhistleProc extends AudioWorkletProcessor {
         // doesn't cover keep their current value (a missing target made NaN, which silenced every model after).
         for (let i = 0; i < this.cHoles.length; i++) if (!Number.isFinite(this.cHoles[i])) this.cHoles[i] = 0;
         for (let i = 0; i < v.w.nh; i++) v.w.setOpenness(i, this.cHoles[i], true);
+        if (this.cFoot < 1 && v.w.setFootCover) v.w.setFootCover(1 - this.cFoot, true);
         this.w = v.w; this.gain = 0.0006 * v.rawGain;
         if (this.w.setDrone) this.w.setDrone(this.droneCfg || null);
         this.tr = new VwPitchTracker(sampleRate, VW_INSTRUMENTS[e.data.inst].tracker || {});
         return;
       }
       this.tHoles = e.data.holes; this.tBreath = e.data.breath; this.lip = e.data.lip || 0;
+      this.tFoot = e.data.foot === undefined ? 1 : e.data.foot;
       this.droneCfg = e.data.drone || null; if (this.w.setDrone) this.w.setDrone(this.droneCfg);
     };
   }
@@ -702,6 +724,7 @@ class WhistleProc extends AudioWorkletProcessor {
           const d = t - this.cHoles[i];
           if (d !== 0) { this.cHoles[i] = vwFingerStep(this.cHoles[i], this.tHoles[i], fSteps); this.w.setOpenness(i, this.cHoles[i]); }
         }
+        if (this.tFoot !== this.cFoot && this.w.setFootCover) { this.cFoot = vwFingerStep(this.cFoot, this.tFoot, fSteps); this.w.setFootCover(1 - this.cFoot); }
         const v = this.w.process();
         acc += v; dry += this.w.dry === undefined ? v : this.w.dry;   // drones: the tracker hears the chanter only
       }
@@ -726,7 +749,7 @@ registerProcessor('whistle', WhistleProc);
 `;
 
 // The model wants openness (1 - cover), in its own hole order.
-function message() { return { holes: isReed() ? dudukOpen() : isPipe() ? pipeOpen() : holes.map((h) => 1 - h), breath, lip, drone: droneCfg() }; }
+function message() { return { holes: isReed() ? dudukOpen() : isPipe() ? pipeOpen() : holes.map((h) => 1 - h), breath, lip, drone: droneCfg(), foot: 1 - footCover() }; }
 function send() { if (node) node.port.postMessage(message()); if (sp) sp.target = message(); }
 
 // ---------------------------------------------------------------- Statistics
@@ -784,7 +807,7 @@ async function start() {
     sp = ctx.createScriptProcessor(512, 0, 2);
     sp.whistle = w; sp.factor = factor; sp.gain = 0.0006;
     sp.target = message();
-    const cur = { holes: [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0], breath: 0 };
+    const cur = { holes: [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0], breath: 0, foot: 1 };
     sp.cur = cur;
     sp.tracker = new VwPitchTracker(ctx.sampleRate, VW_INSTRUMENTS[inst].tracker || {});
     let spFrame = 0;
@@ -802,6 +825,8 @@ async function start() {
           let a = 0, dry = 0;
           for (let j = 0; j < factor; j++) {
             for (let i = 0; i < w.nh; i++) { if (sp.target.holes[i] === undefined) continue; const dh = sp.target.holes[i] - cur.holes[i]; if (dh !== 0) { cur.holes[i] = vwFingerStep(cur.holes[i], sp.target.holes[i], f); w.setOpenness(i, cur.holes[i]); } }
+            const tf = sp.target.foot === undefined ? 1 : sp.target.foot;
+            if (tf !== cur.foot && w.setFootCover) { cur.foot = vwFingerStep(cur.foot, tf, f); w.setFootCover(1 - cur.foot); }
             const v = w.process(); a += v; dry += w.dry === undefined ? v : w.dry;
           }
           sp.lin[k] = gain * dry / factor;
@@ -913,17 +938,18 @@ function applyInstrument() {
   document.querySelectorAll('.note.how').forEach((n) => n.classList.toggle('show', n.dataset.for.split(' ').includes(inst)));
   document.body.classList.toggle('has-lip', !!VW_INSTRUMENTS[inst].lip);   // not 'lip': .lip is the slider-row class
   tube.classList.toggle('pipe', isPipe());
+  tube.classList.toggle('noholes', nHoles() === 0);
   for (const [el, on] of [[thumbEl, thumbPlayed()], [bellEl, bellPlayed()]]) {
     el.classList.toggle('played', on);
     el.setAttribute('aria-hidden', String(!on));
     if (on) { el.setAttribute('role', 'button'); el.tabIndex = 0; } else { el.removeAttribute('role'); el.removeAttribute('tabindex'); }
   }
-  thumbEl.title = isPipe() ? 'Thumb: covers the back hole; tap for off' : isReed() ? 'Thumb: tap for half off (back hole open), then off (top front hole open too)' : 'Thumb sensor (on the back; not used by these instruments)';
-  bellEl.title = bellPlayed() ? 'Bell: covered closes the lower back hole' : 'Bell sensor (not used by this instrument; can send a MIDI CC)';
+  thumbEl.title = thumbPlayed() && isPipe() ? 'Thumb: covers the back hole; tap for off' : isReed() ? 'Thumb: tap for half off (back hole open), then off (top front hole open too)' : 'Thumb sensor (on the back; not used by these instruments)';
+  bellEl.title = hasFoot() ? 'Bell: your finger over the foot; covered stops the end (an octave down, odd harmonics only); tap to toggle' : bellPlayed() ? 'Bell: covered closes the lower back hole' : 'Bell sensor (not used by this instrument; can send a MIDI CC)';
   if (builtFor !== inst) {
     if (isReed()) { holes.fill(1); thumb = 1; bellCov = 1; if (!bellPlayed()) bellEl.style.removeProperty('--cover'); }   // start on the lowest note, all closed
-    else if (isPipe()) { holes.fill(1); thumb = 1; }   // the pipe's lowest note, all closed
-    else { thumbEl.style.removeProperty('--cover'); if (builtFor && (VW_INSTRUMENTS[builtFor].reed || VW_INSTRUMENTS[builtFor].sensors)) { holes.fill(1); holes[6] = 0; } }
+    else if (isPipe()) { holes.fill(1); thumb = 1; if (hasFoot()) bellCov = 0; else bellEl.style.removeProperty('--cover'); }   // the pipe's lowest note, all closed; a willow flute starts open
+    else { thumbEl.style.removeProperty('--cover'); bellEl.style.removeProperty('--cover'); if (builtFor && (VW_INSTRUMENTS[builtFor].reed || VW_INSTRUMENTS[builtFor].sensors)) { holes.fill(1); holes[6] = 0; } }
     midiAllOff();
     buildKeys(); builtFor = inst;
   }

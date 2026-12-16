@@ -110,6 +110,13 @@ const VW_MAX_HOLES = 9;
 // Closed-hole leak, rad/s: where the hole filter's slow pole stops as the hole closes (time constant ~1 s),
 // stable in float32 and far below audio frequencies; a matching zero cancels it when fully closed.
 const VW_HOLE_LEAK = 1.0;
+// Stopped foot: the open area left under a fully covering finger (a fraction of the bore's). 1e-8 puts the reflection's
+// slow pole near 2 Hz, so a stopped end is +1 across the audio band; a finger is airtight enough for this.
+const VW_FOOT_SEAL = 1e-8;
+// A covering finger is soft and absorbs a little: the stopped end reflects 97 %. Without it the stopped series, played
+// loud and then softer, fell into a rough multiphonic and noise (0.83 to 0.2 on the way down); with it each harmonic
+// steps down to the next, as the open series does. Scaled by the cover, so an open end is unchanged.
+const VW_FOOT_ABSORB = 0.03;
 
 // Finger glide (2026-12-02, Norm: the model must follow the fingers, not lag them). A hole may move its
 // whole travel in 2 ms (one WARBL sensor frame); the 15 % nearest closed takes 4 ms, opening or
@@ -152,7 +159,7 @@ class VwWhistle {
     this.jetDelay = new VwDelay();
     this.holeFilt = Array.from({ length: this.nh }, () => new VwBiquad());
     this.open = new Float64Array(this.nh);
-    this.windowFilt = new VwBiquad(); this.footFilt = new VwBiquad();
+    this.windowFilt = new VwBiquad(); this.footFilt = new VwBiquad(); this.footCover = 0;
     this.dc = new VwDc(); this.vWinDc = new VwDc();
     this.leakDc = 0;
     this.breath = 0; this.lastWin = 0; this.jetLp = 0; this.jetLp2 = 0;
@@ -295,10 +302,27 @@ class VwWhistle {
     this.windowFilt.setAnalog(-1, B * w1 - tauWr, B * w2, 1, B * w1 + tauWr, B * w2, fs);
   }
 
+  // Foot end. Open (cover 0): the open-end reflection (end correction 0.613 a with radiation loss). A finger over the
+  // end (willow flute; Norm 2026-12-16) leaves an orifice of area (1 - cover) of the bore's: its mass grows as
+  // 1 / sqrt(open area), so the reflection turns from -1 (open) to +1 (stopped) with little loss and the pitch slides
+  // from the open series to the stopped one an octave lower. Same filter form at every cover; nothing switches.
+  setFootCover(cover, force = false) {
+    cover = Math.min(1, Math.max(0, cover));
+    if (!force && Math.abs(cover - this.footCover) < 1e-4) return;
+    this.footCover = cover;
+    this.designFoot();
+  }
+
   designFoot() {
-    const a = this.g.boreRadius, c = this.c;
-    const tl = a / c, tauA = 0.1133 * a / c;
-    this.footFilt.setAnalog(-1, tauA, 0, 1, tauA + tl, tauA * tl, this.s.sampleRate);
+    const a = this.g.boreRadius, c = this.c, cov = this.footCover || 0;
+    if (cov <= 0) {   // open end, as every instrument before the willow flute (bit-identical)
+      const tl = a / c, tauA = 0.1133 * a / c;
+      this.footFilt.setAnalog(-1, tauA, 0, 1, tauA + tl, tauA * tl, this.s.sampleRate);
+      return;
+    }
+    const sq = Math.sqrt(Math.max(1 - cov, VW_FOOT_SEAL));   // orifice radius / bore radius
+    const tl = a * sq / c, tau = 0.5 * (1.2266 * a / (c * sq) - tl), g = 1 - VW_FOOT_ABSORB * cov;   // low-frequency delay 2 tau + tl = 2 x end correction; g the finger's absorption
+    this.footFilt.setAnalog(-g, g * tau, 0, 1, tau + tl, tau * tl, this.s.sampleRate);
   }
 }
 
@@ -401,6 +425,35 @@ const VW_TABOR_KENNEDY_CHART = [
   ['A7', 'xxx', [0.76, 1.0]],
 ];
 
+// Willow flute in D (Norwegian seljefløyte, Swedish sälgflöjt / videflöjt; Norm 2026-12-16): no finger holes. Breath
+// picks the harmonic; a finger over the foot (the WARBL bell sensor) stops the end, giving the odd harmonics of a pipe
+// an octave lower, which fall between the open ones: D5 A5 D6 F#6 A6 C7 D7 E7 F#7 open, A4 F#5 C6 E6 G#6 B6 C#7 D#7 F7
+// G7 stopped (natural tuning: the 7th, 11th and 13th harmonics sit well off equal temperament). Typical sizes until
+// Bergelt's own figures arrive: 565 mm window to foot, a straight 14 mm bore (about 1:40), window 5 x 10 mm.
+// Bark is rough inside, so full wall losses; they also keep the stopped series clean up the top harmonics. Its window
+// needs about twice the whistles' pressure, so 1.0 here is 3000 Pa. See docs/results/2026-12-16-willow-flute.md.
+const VW_WILLOW_D = { length: 565, bore: 14, window: [5.0, 10.0, 2.0] };   // mm; window length, width, labium wall
+function vwWillowFluteD() {
+  const t = VW_WILLOW_D, mm = (v) => v / 1000;
+  return { boreRadius: mm(t.bore / 2), length: mm(t.length), holePos: [], holeRadius: [], chimney: [],
+    windowLength: mm(t.window[0]), windowWidth: mm(t.window[1]), windowWall: mm(t.window[2]), windowScale: 1.0 };
+}
+const VW_WILLOW_D_SETTINGS = { maxPressurePa: 3000, wallLoss: 1 };
+const VW_WILLOW_D_RAW_PEAK = 400;   // raw peaks: A4 7, D5 9, A6 141, E7 342, F7 718, G7 930; the loudest notes meet the soft limit, as the pipes do
+// The bell sensor's coverage c -> the finger's cover of the foot, 1 - (1 - c)^4: an end only changes pitch when nearly
+// covered (the open area left sets the slide), so this spreads the slide from open to stopped over the sensor.
+const VW_WILLOW_FOOT_CURVE = [[0, 0], [0.2, 0.5904], [0.4, 0.8704], [0.5, 0.9375], [0.6, 0.9744], [0.7, 0.9919], [0.8, 0.9984],
+  [0.85, 0.99949375], [0.9, 0.9999], [0.95, 0.99999375], [1, 1]];
+// Chart: [note, foot ('o' open, 'x' stopped), breath band (fraction of 3000 Pa)] in breath order; the harmonic in the
+// comments. Bands: an upward breath staircase (0.01 steps, 0.25 s each) at 96 kHz, the steps where that harmonic sounds.
+const VW_WILLOW_D_CHART = [
+  ['A4', 'x', [0.02, 0.04]], ['D5', 'o', [0.03, 0.06]], ['F#5', 'x', [0.05, 0.09]], ['A5', 'o', [0.07, 0.13]],   // s3 o2 s5 o3
+  ['C6', 'x', [0.1, 0.17]], ['D6', 'o', [0.14, 0.22]], ['E6', 'x', [0.18, 0.26]], ['F#6', 'o', [0.23, 0.32]],    // s7 o4 s9 o5
+  ['G#6', 'x', [0.28, 0.38]], ['A6', 'o', [0.33, 0.45]], ['B6', 'x', [0.39, 0.52]], ['C7', 'o', [0.46, 0.6]],    // s11 o6 s13 o7
+  ['C#7', 'x', [0.53, 0.68]], ['D7', 'o', [0.61, 0.81]], ['D#7', 'x', [0.69, 0.87]], ['E7', 'o', [0.82, 0.98]],  // s15 o8 s17 o9
+  ['F7', 'x', [0.88, 1.09]], ['F#7', 'o', [0.99, 1.23]], ['G7', 'x', [1.1, 1.25]],                                // s19 o10 s21
+];
+
 // Instruments on the play page. holes: how many of the page's seven finger holes (L1 L2 L3 R1 R2 R3 R4) it uses.
 // sensors (pipes): the WARBL sensor that plays each model hole, in bore order ('T' the thumb); pipeChart: its notes.
 // ownVoice: plays its own settings and rawGain in every page wall mode.
@@ -413,6 +466,10 @@ const VW_INSTRUMENTS = {
   taborPipeKennedy: { name: "Kennedy 'Bampton' pipe in D (English fingering)", geometry: vwTaborPipeKennedy, holes: 2,
     sensors: ['T', 'L1', 'L2'], pipeChart: VW_TABOR_KENNEDY_CHART, settings: VW_TABOR_KENNEDY_SETTINGS, ownVoice: true,
     rawGain: 1100 / VW_TABOR_KENNEDY_RAW_PEAK, midiNote: 93, tracker: { fmin: 900, fmax: 4000 } },
+  // foot: the WARBL sensor that covers the foot and its curve; no finger holes (sensors empty).
+  willowFluteD: { name: 'Willow flute in D (seljefløyte)', geometry: vwWillowFluteD, holes: 0,
+    sensors: [], foot: { sensor: 'B', curve: VW_WILLOW_FOOT_CURVE }, pipeChart: VW_WILLOW_D_CHART, settings: VW_WILLOW_D_SETTINGS,
+    ownVoice: true, rawGain: 1100 / VW_WILLOW_D_RAW_PEAK, midiNote: 86, tracker: { fmin: 380, fmax: 4000 } },
 };
 
 // Build a whistle for a page mode: 'off' Generation D, 'release' Generation D with wall losses only in
@@ -429,4 +486,4 @@ function vwMakeVariant(mode, sampleRate, inst = 'generationD') {
   return { w, rawGain: p.rawGain };
 }
 
-if (typeof module !== 'undefined') module.exports = { VW_TABOR_D, VW_TABOR_D_SETTINGS, VW_TABOR_D_RAW_PEAK, VW_TABOR_D_CHART, vwTaborPipeD, VW_TABOR_KENNEDY, VW_TABOR_KENNEDY_SETTINGS, VW_TABOR_KENNEDY_RAW_PEAK, VW_TABOR_KENNEDY_CHART, vwTaborPipeKennedy, vwFingerStep, vwFingerSteps, VW_FINGER_MS, VW_TAIL, VW_TAIL_MS, VwWhistle, vwGenerationD, vwGenerationDLowC, VW_INSTRUMENTS, VW_DEFAULT_SETTINGS, VW_MAX_HOLES, VW_HOLE_LEAK, vwFitWallLoss, VW_PRESETS, vwMakeVariant };
+if (typeof module !== 'undefined') module.exports = { VW_WILLOW_D, VW_WILLOW_D_SETTINGS, VW_WILLOW_D_RAW_PEAK, VW_WILLOW_FOOT_CURVE, VW_WILLOW_D_CHART, vwWillowFluteD, VW_FOOT_SEAL, VW_FOOT_ABSORB, VW_TABOR_D, VW_TABOR_D_SETTINGS, VW_TABOR_D_RAW_PEAK, VW_TABOR_D_CHART, vwTaborPipeD, VW_TABOR_KENNEDY, VW_TABOR_KENNEDY_SETTINGS, VW_TABOR_KENNEDY_RAW_PEAK, VW_TABOR_KENNEDY_CHART, vwTaborPipeKennedy, vwFingerStep, vwFingerSteps, VW_FINGER_MS, VW_TAIL, VW_TAIL_MS, VwWhistle, vwGenerationD, vwGenerationDLowC, VW_INSTRUMENTS, VW_DEFAULT_SETTINGS, VW_MAX_HOLES, VW_HOLE_LEAK, vwFitWallLoss, VW_PRESETS, vwMakeVariant };

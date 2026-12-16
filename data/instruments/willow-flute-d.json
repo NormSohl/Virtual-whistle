@@ -1,0 +1,87 @@
+{
+  "format": "vw-instrument",
+  "schema_version": "0.2.3",
+  "id": "willow-flute-d",
+  "version": "2026.12.16",
+  "engine": {"model": "vw.flue/1", "min_engine": "1.2.0"},
+  "meta": {
+    "a4_hz": 440,
+    "name": "Willow flute in D (seljefløyte)",
+    "folder": ["Overtone flutes"],
+    "family": "willow flute",
+    "tuning": "natural (harmonic series), A = 440",
+    "description": "Scandinavian willow flute (seljefløyte, sälgflöjt, videflöjt) in D: no finger holes; a finger over the foot (the bell sensor) stops it, and breath picks the harmonic. Typical sizes for now."
+  },
+  "air": {"temp_c": 30, "dispersion": 0.991, "wall_loss": 1, "wall_loss_mode": "always"},
+  "bore": {"origin": "window", "profile_mm": [[0, 14], [565, 14]]},
+  "holes": [],
+  "exciter": {
+    "type": "jet",
+    "window_length_mm": 5,
+    "window_width_mm": 10,
+    "window_wall_mm": 2,
+    "window_scale": 1,
+    "max_pressure_pa": 3000,
+    "jet_ratio": 1,
+    "jet_reflection": 1,
+    "jet_gain": -100,
+    "noise_gain": 0.002,
+    "jet_offset": 0.1,
+    "jet_strouhal": 0.2,
+    "jet_lowpass_order": 2,
+    "jet_cutoff_hz": 8000,
+    "jet_delay_rise": 0.003,
+    "foot_loss": 1,
+    "radiation": true
+  },
+  "controls": {
+    "holes": [],
+    "foot": {
+      "sensor": "B",
+      "curve": [
+        [0, 0],
+        [0.2, 0.5904],
+        [0.4, 0.8704],
+        [0.5, 0.9375],
+        [0.6, 0.9744],
+        [0.7, 0.9919],
+        [0.8, 0.9984],
+        [0.85, 0.99949375],
+        [0.9, 0.9999],
+        [0.95, 0.99999375],
+        [1, 1]
+      ]
+    },
+    "breath": {"unit": "max_pressure", "gate_pa": 8, "pad_max": 1.25}
+  },
+  "fingerings": {
+    "notation": "warbl9",
+    "chart": [
+      {"note": "A4", "pattern": "--------x", "breath_band": [0.02, 0.04]},
+      {"note": "D5", "pattern": "--------o", "breath_band": [0.03, 0.06]},
+      {"note": "F#5", "pattern": "--------x", "breath_band": [0.05, 0.09]},
+      {"note": "A5", "pattern": "--------o", "breath_band": [0.07, 0.13]},
+      {"note": "C6", "pattern": "--------x", "breath_band": [0.1, 0.17]},
+      {"note": "D6", "pattern": "--------o", "breath_band": [0.14, 0.22]},
+      {"note": "E6", "pattern": "--------x", "breath_band": [0.18, 0.26]},
+      {"note": "F#6", "pattern": "--------o", "breath_band": [0.23, 0.32]},
+      {"note": "G#6", "pattern": "--------x", "breath_band": [0.28, 0.38]},
+      {"note": "A6", "pattern": "--------o", "breath_band": [0.33, 0.45]},
+      {"note": "B6", "pattern": "--------x", "breath_band": [0.39, 0.52]},
+      {"note": "C7", "pattern": "--------o", "breath_band": [0.46, 0.6]},
+      {"note": "C#7", "pattern": "--------x", "breath_band": [0.53, 0.68]},
+      {"note": "D7", "pattern": "--------o", "breath_band": [0.61, 0.81]},
+      {"note": "D#7", "pattern": "--------x", "breath_band": [0.69, 0.87]},
+      {"note": "E7", "pattern": "--------o", "breath_band": [0.82, 0.98]},
+      {"note": "F7", "pattern": "--------x", "breath_band": [0.88, 1.09]},
+      {"note": "F#7", "pattern": "--------o", "breath_band": [0.99, 1.23]},
+      {"note": "G7", "pattern": "--------x", "breath_band": [1.1, 1.25]}
+    ]
+  },
+  "output": {
+    "raw_peak": 400,
+    "target_peak": 1100,
+    "pitch_tracker": {"fmin": 380, "fmax": 4000},
+    "midi_center_note": 86
+  }
+}
