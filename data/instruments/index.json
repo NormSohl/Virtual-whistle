@@ -1,7 +1,7 @@
 {
   "format": "vw-index",
   "schema_version": "0.2.3",
-  "updated": "2026-12-16",
+  "updated": "2026-12-17",
   "instruments": [
     {
       "id": "generation-d",
@@ -62,6 +62,18 @@
       "url": "willow-flute-d.json",
       "bytes": 3259,
       "sha256": "33817777f5b8fbe39a917a2d75de0b7d76496b72019baab0b50b406e6c0702d4"
+    },
+    {
+      "id": "willow-flute-c",
+      "version": "2026.12.17",
+      "name": "Willow flute in C (seljefløyte)",
+      "folder": ["Overtone flutes"],
+      "role": "playable",
+      "model": "vw.flue/1",
+      "min_engine": "1.2.0",
+      "url": "willow-flute-c.json",
+      "bytes": 3346,
+      "sha256": "a60f4480882dd1d4dd29acff5ffcfb587ca73bdbeb20adb85862a1e294fc8270"
     },
     {
       "id": "duduk-a",

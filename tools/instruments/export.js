@@ -33,7 +33,7 @@ const FOLDERS = {
   'generation-d': ['Whistles'], 'generation-d-low-c': ['Whistles'],
   'tabor-pipe-d-potter': ['Three-hole pipes'],
   'tabor-pipe-d-kennedy': ['Three-hole pipes'],
-  'willow-flute-d': ['Overtone flutes'],
+  'willow-flute-d': ['Overtone flutes'], 'willow-flute-c': ['Overtone flutes'],
   'duduk-a': ['Duduks'], 'duduk-a-extended': ['Duduks'],
   'cornemuse-23-c': ['Cornemuses bourbonnaises', '23 pouces (C)'], 'cornemuse-23-c-equal': ['Cornemuses bourbonnaises', '23 pouces (C)'],
   'cornemuse-16-g': ['Cornemuses bourbonnaises', '16 pouces (G)'], 'cornemuse-16-g-equal': ['Cornemuses bourbonnaises', '16 pouces (G)'],
@@ -138,6 +138,10 @@ write(willow('willow-flute-d', 'willowFluteD', '2026.12.16',
   { name: E.VW_INSTRUMENTS.willowFluteD.name, family: 'willow flute', tuning: 'natural (harmonic series), A = 440',
     description: 'Scandinavian willow flute (seljefløyte, sälgflöjt, videflöjt) in D: no finger holes; a finger over the foot (the bell sensor) stops it, and breath picks the harmonic. Typical sizes for now.' },
   E.VW_WILLOW_D, E.VW_WILLOW_D_SETTINGS, E.VW_WILLOW_D_RAW_PEAK, E.VW_WILLOW_D_CHART));
+write(willow('willow-flute-c', 'willowFluteC', '2026.12.17',
+  { name: E.VW_INSTRUMENTS.willowFluteC.name, family: 'willow flute', tuning: 'natural (harmonic series), A = 440',
+    description: 'Scandinavian willow flute in C, after the 656 mm example flute of Bobinska and Buikis, "A mathematical model for a willow flute": no finger holes; a finger over the foot (the bell sensor) stops it, and breath picks the harmonic. Bore and window scaled from the D flute.' },
+  E.VW_WILLOW_C, E.VW_WILLOW_C_SETTINGS, E.VW_WILLOW_C_RAW_PEAK, E.VW_WILLOW_C_CHART));
 
 // ------------------------------------------------------------------ duduks (engine vw.reed/1)
 const R = E.VW_REED_DEFAULT;
@@ -233,7 +237,7 @@ write(cornemuse('cornemuse-16-g-equal', 'Cornemuse bourbonnaise, 16 pouces (G), 
 
 // ------------------------------------------------------------------ index
 const crypto = require('crypto');
-const index = { format: 'vw-index', schema_version: SCHEMA, updated: '2026-12-16', instruments: files.map((o) => {
+const index = { format: 'vw-index', schema_version: SCHEMA, updated: '2026-12-17', instruments: files.map((o) => {
   const buf = fs.readFileSync(path.join(out, o.id + '.json'));
   return { id: o.id, version: o.version, name: o.meta.name, ...(o.meta.folder ? { folder: o.meta.folder } : {}), role: o.meta.role || 'playable', model: o.engine.model, min_engine: o.engine.min_engine,
     url: o.id + '.json', bytes: buf.length, sha256: crypto.createHash('sha256').update(buf).digest('hex') };

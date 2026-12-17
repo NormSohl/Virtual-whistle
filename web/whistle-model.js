@@ -454,6 +454,27 @@ const VW_WILLOW_D_CHART = [
   ['F7', 'x', [0.88, 1.09]], ['F#7', 'o', [0.99, 1.23]], ['G7', 'x', [1.1, 1.25]],                                // s19 o10 s21
 ];
 
+// Willow flute in C (Norm 2026-12-17: "one in C based on the study"): the example flute of Bobinska & Buikis, "A
+// mathematical model for a willow flute", 656 mm long and in C. The study gives no bore or window, so this is the D
+// flute scaled up a whole tone (x 2^(2/12)): 634 mm window to foot (the study's 656 mm less about 22 mm of head above
+// the window), a 15.7 mm bore, a 5.6 x 11.2 mm window. Scaled whole, it sounds every note a whole tone below the D
+// flute at the same breath, so its chart is the D chart transposed, with the same bands and settings.
+const VW_WILLOW_C = { length: 634, bore: 15.7, window: [5.6, 11.2, 2.2] };   // mm; window length, width, labium wall
+function vwWillowFluteC() {
+  const t = VW_WILLOW_C, mm = (v) => v / 1000;
+  return { boreRadius: mm(t.bore / 2), length: mm(t.length), holePos: [], holeRadius: [], chimney: [],
+    windowLength: mm(t.window[0]), windowWidth: mm(t.window[1]), windowWall: mm(t.window[2]), windowScale: 1.0 };
+}
+const VW_WILLOW_C_SETTINGS = { maxPressurePa: 3000, wallLoss: 1 };
+const VW_WILLOW_C_RAW_PEAK = 400;
+const VW_WILLOW_C_CHART = [
+  ['G4', 'x', [0.02, 0.04]], ['C5', 'o', [0.03, 0.06]], ['E5', 'x', [0.05, 0.09]], ['G5', 'o', [0.07, 0.13]],    // s3 o2 s5 o3
+  ['Bb5', 'x', [0.1, 0.17]], ['C6', 'o', [0.14, 0.22]], ['D6', 'x', [0.18, 0.26]], ['E6', 'o', [0.23, 0.32]],    // s7 o4 s9 o5
+  ['F#6', 'x', [0.28, 0.38]], ['G6', 'o', [0.33, 0.45]], ['A6', 'x', [0.39, 0.52]], ['Bb6', 'o', [0.46, 0.6]],   // s11 o6 s13 o7
+  ['B6', 'x', [0.53, 0.68]], ['C7', 'o', [0.61, 0.81]], ['C#7', 'x', [0.69, 0.87]], ['D7', 'o', [0.82, 0.98]],   // s15 o8 s17 o9
+  ['Eb7', 'x', [0.88, 1.09]], ['E7', 'o', [0.99, 1.23]], ['F7', 'x', [1.1, 1.25]],                                // s19 o10 s21
+];
+
 // Instruments on the play page. holes: how many of the page's seven finger holes (L1 L2 L3 R1 R2 R3 R4) it uses.
 // sensors (pipes): the WARBL sensor that plays each model hole, in bore order ('T' the thumb); pipeChart: its notes.
 // ownVoice: plays its own settings and rawGain in every page wall mode.
@@ -470,6 +491,9 @@ const VW_INSTRUMENTS = {
   willowFluteD: { name: 'Willow flute in D (seljefløyte)', geometry: vwWillowFluteD, holes: 0,
     sensors: [], foot: { sensor: 'B', curve: VW_WILLOW_FOOT_CURVE }, pipeChart: VW_WILLOW_D_CHART, settings: VW_WILLOW_D_SETTINGS,
     ownVoice: true, rawGain: 1100 / VW_WILLOW_D_RAW_PEAK, midiNote: 86, tracker: { fmin: 380, fmax: 4000 } },
+  willowFluteC: { name: 'Willow flute in C (seljefløyte)', geometry: vwWillowFluteC, holes: 0,
+    sensors: [], foot: { sensor: 'B', curve: VW_WILLOW_FOOT_CURVE }, pipeChart: VW_WILLOW_C_CHART, settings: VW_WILLOW_C_SETTINGS,
+    ownVoice: true, rawGain: 1100 / VW_WILLOW_C_RAW_PEAK, midiNote: 84, tracker: { fmin: 340, fmax: 3600 } },
 };
 
 // Build a whistle for a page mode: 'off' Generation D, 'release' Generation D with wall losses only in
@@ -486,4 +510,4 @@ function vwMakeVariant(mode, sampleRate, inst = 'generationD') {
   return { w, rawGain: p.rawGain };
 }
 
-if (typeof module !== 'undefined') module.exports = { VW_WILLOW_D, VW_WILLOW_D_SETTINGS, VW_WILLOW_D_RAW_PEAK, VW_WILLOW_FOOT_CURVE, VW_WILLOW_D_CHART, vwWillowFluteD, VW_FOOT_SEAL, VW_FOOT_ABSORB, VW_TABOR_D, VW_TABOR_D_SETTINGS, VW_TABOR_D_RAW_PEAK, VW_TABOR_D_CHART, vwTaborPipeD, VW_TABOR_KENNEDY, VW_TABOR_KENNEDY_SETTINGS, VW_TABOR_KENNEDY_RAW_PEAK, VW_TABOR_KENNEDY_CHART, vwTaborPipeKennedy, vwFingerStep, vwFingerSteps, VW_FINGER_MS, VW_TAIL, VW_TAIL_MS, VwWhistle, vwGenerationD, vwGenerationDLowC, VW_INSTRUMENTS, VW_DEFAULT_SETTINGS, VW_MAX_HOLES, VW_HOLE_LEAK, vwFitWallLoss, VW_PRESETS, vwMakeVariant };
+if (typeof module !== 'undefined') module.exports = { VW_WILLOW_C, VW_WILLOW_C_SETTINGS, VW_WILLOW_C_RAW_PEAK, VW_WILLOW_C_CHART, vwWillowFluteC, VW_WILLOW_D, VW_WILLOW_D_SETTINGS, VW_WILLOW_D_RAW_PEAK, VW_WILLOW_FOOT_CURVE, VW_WILLOW_D_CHART, vwWillowFluteD, VW_FOOT_SEAL, VW_FOOT_ABSORB, VW_TABOR_D, VW_TABOR_D_SETTINGS, VW_TABOR_D_RAW_PEAK, VW_TABOR_D_CHART, vwTaborPipeD, VW_TABOR_KENNEDY, VW_TABOR_KENNEDY_SETTINGS, VW_TABOR_KENNEDY_RAW_PEAK, VW_TABOR_KENNEDY_CHART, vwTaborPipeKennedy, vwFingerStep, vwFingerSteps, VW_FINGER_MS, VW_TAIL, VW_TAIL_MS, VwWhistle, vwGenerationD, vwGenerationDLowC, VW_INSTRUMENTS, VW_DEFAULT_SETTINGS, VW_MAX_HOLES, VW_HOLE_LEAK, vwFitWallLoss, VW_PRESETS, vwMakeVariant };
