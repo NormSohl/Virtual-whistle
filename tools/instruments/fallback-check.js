@@ -59,5 +59,14 @@ rejected('not instrument files', [null, 'junk', {}, { format: 'vw-instrument' }]
     && target['duduk-a-new-folder'].folder.join('/') === 'Duduks/Test' && target.duduk.folder.join('/') === 'Duduks';
   say(ok, 'a 0.2.0 file with no folder, and one with an unusable folder, still play (top level); a nested folder is kept');
 }
+// Pages (schema 0.2.4) are only a link: a file whose page is not an https address on sohl.com still plays, with no link.
+{
+  const bad = ['http://www.sohl.com/x/', 'https://evil.example/x/', 'https://www.sohl.com.evil.example/', 'javascript:alert(1)', 'https://user@www.sohl.com/', 42];
+  const fs2 = bad.map((p, i) => { const f = copy('duduk-a'); f.id = 'duduk-a-page-' + i; f.meta.page = p; return f; });
+  const { target, r } = install(fs2);
+  const ok = !r.problems.length && fs2.every((f) => r.used[f.id] === 'extra' && target[f.id].page === '')
+    && target.duduk.page === 'https://www.sohl.com/2026/11/30/playing-virtual-woodwind/duduks/#duduk-a';
+  say(ok, 'a file whose page is not an https address on sohl.com still plays, with no link; the bundled link stays');
+}
 console.log(fails ? fails + ' failed' : 'all passed');
 process.exit(fails ? 1 : 0);

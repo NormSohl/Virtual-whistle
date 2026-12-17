@@ -114,6 +114,7 @@ body.reed .whistle-only { display: none; }
 .top-right { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
 .top-right .setup-btns { justify-content: flex-end; }
 label.field.inst { font-size: 0.8rem; grid-column: 1 / -1; }
+.setup .inst-page { grid-column: 1 / -1; margin: -8px 0 0; }
 label.field.inst select { font-family: var(--display); font-size: 1.4rem; font-weight: 700; padding: 8px 10px; }
 .drones-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.8rem; color: var(--muted); }
 .btn.small { font-size: 0.85rem; padding: 6px 12px; }
@@ -221,6 +222,8 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
     <h2 class="panel-title" id="instTitle">Instrument</h2>   <!-- Norm 2026-12-04: matches Mouse control -->
     <div class="setup-grid">
       <label class="field inst"><select id="instSel" aria-labelledby="instTitle"></select></label>
+      <!-- Norm 2026-12-17: each instrument links to its page on sohl.com, here with its settings, not in the menu -->
+      <p class="note inst-page" id="instPage" hidden>About this instrument, with a great album and how to learn it: <a id="instPageLink" href="https://www.sohl.com/2026/11/30/playing-virtual-woodwind/" target="_blank" rel="noopener">read its page on sohl.com</a> (opens in a new tab)</p>
       <!-- Norm 2026-12-04: the WARBL's lip setting under the instrument; the lip slider is with the notes and breath -->
       <div class="field lip-only">
         <label class="field">Lip from the WARBL<select id="lipSrc">
@@ -932,9 +935,18 @@ function buildInstrumentMenu() {
   }
 }
 buildInstrumentMenu();
+// The chosen instrument's page on sohl.com (its file's meta.page), under the menu; hidden for one without a page.
+const instPage = document.getElementById('instPage'), instPageLink = document.getElementById('instPageLink');
+function showInstrumentPage() {
+  const url = VW_INSTRUMENTS[inst].page || '';
+  instPage.hidden = !url;
+  if (url) instPageLink.href = url;
+}
+instPageLink.addEventListener('click', () => stat('instrument-page', { instrument: inst }));
 let builtFor = null;
 function applyInstrument() {
   instSel.value = inst;
+  showInstrumentPage();
   document.body.classList.toggle('reed', isReed());
   document.querySelectorAll('.note.how').forEach((n) => n.classList.toggle('show', n.dataset.for.split(' ').includes(inst)));
   document.body.classList.toggle('has-lip', !!VW_INSTRUMENTS[inst].lip);   // not 'lip': .lip is the slider-row class

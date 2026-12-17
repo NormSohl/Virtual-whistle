@@ -1,6 +1,6 @@
 {
   "format": "vw-instrument",
-  "schema_version": "0.2.3",
+  "schema_version": "0.2.4",
   "id": "tabor-pipe-d-kennedy",
   "version": "2026.12.14",
   "engine": {"model": "vw.flue/1", "min_engine": "1.1.0"},
@@ -8,6 +8,7 @@
     "a4_hz": 440,
     "name": "Kennedy 'Bampton' pipe in D (English fingering)",
     "folder": ["Three-hole pipes"],
+    "page": "https://www.sohl.com/2026/11/30/playing-virtual-woodwind/three-hole-pipes/#kennedy-bampton-pipe-in-d",
     "family": "three-hole pipe",
     "tuning": "English fingering, A = 440",
     "description": "English morris tabor pipe after the Kennedy family's 'Bampton' pipe (Vaughan Williams Memorial Library), from Richard Sermon's measurements (Folk Music Journal, 2021), refit to play in tune."
