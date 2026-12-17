@@ -7,7 +7,7 @@ const E = require('./engine.js')(repo);
 const tpl = fs.readFileSync(path.join(repo, 'web/play.template.html'), 'utf8');
 const grab = (name) => { const m = tpl.match(new RegExp('const ' + name + ' = ([\\s\\S]*?\\n[\\]}]);')); return vm.runInNewContext('(' + m[1] + ')'); };
 const REG = grab('REG'), NOTES = grab('NOTES');
-const SCHEMA = '0.2.3', ENGINE = '1.0.0';   // 0.2.1: optional meta.folder; 0.2.2: pipes (thumb-played flue holes, breath_band, wall_loss_mode 'always'); 0.2.3: controls.foot (a foot a sensor stops)
+const SCHEMA = '0.2.4', ENGINE = '1.0.0';   // 0.2.1: optional meta.folder; 0.2.2: pipes (thumb-played flue holes, breath_band, wall_loss_mode 'always'); 0.2.3: controls.foot (a foot a sensor stops); 0.2.4: optional meta.page
 const SENS = ['T', 'L1', 'L2', 'L3', 'R1', 'R2', 'R3', 'R4', 'B'];
 const files = [];
 // Numbers are written at full precision (JSON keeps every double exactly), in the units each engine takes, so the page
@@ -38,8 +38,22 @@ const FOLDERS = {
   'cornemuse-23-c': ['Cornemuses bourbonnaises', '23 pouces (C)'], 'cornemuse-23-c-equal': ['Cornemuses bourbonnaises', '23 pouces (C)'],
   'cornemuse-16-g': ['Cornemuses bourbonnaises', '16 pouces (G)'], 'cornemuse-16-g-equal': ['Cornemuses bourbonnaises', '16 pouces (G)'],
 };
+// Each playable instrument's page on sohl.com (meta.page, schema 0.2.4): its folder's page, at the instrument's own
+// section where it has one (Norm 2026-12-17: a link from each instrument to its page). The anchors are the ids Hugo
+// gives those pages' headings; a renamed heading still opens the page, at the top.
+const VW_SITE = 'https://www.sohl.com/2026/11/30/playing-virtual-woodwind/';
+const PAGES = {
+  'generation-d': 'whistles/#generation-d', 'generation-d-low-c': 'whistles/#generation-d--low-c-r4',
+  'tabor-pipe-d-potter': 'three-hole-pipes/#ivory-tabor-pipe-in-d-by-potter',
+  'tabor-pipe-d-kennedy': 'three-hole-pipes/#kennedy-bampton-pipe-in-d',
+  'willow-flute-d': 'overtone-flutes/#willow-flute-in-d-seljefl%C3%B8yte', 'willow-flute-c': 'overtone-flutes/#willow-flute-in-c-seljefl%C3%B8yte',
+  'duduk-a': 'duduks/#duduk-a', 'duduk-a-extended': 'duduks/#duduk-a-extended',
+  'cornemuse-23-c': 'cornemuses/#23-pouces-c', 'cornemuse-23-c-equal': 'cornemuses/#23-pouces-c',
+  'cornemuse-16-g': 'cornemuses/#16-pouces-g', 'cornemuse-16-g-equal': 'cornemuses/#16-pouces-g',
+};
 const write = (o) => {
   if (FOLDERS[o.id]) o.meta = Object.fromEntries(Object.entries(o.meta).flatMap(([k, v]) => (k === 'name' ? [[k, v], ['folder', FOLDERS[o.id]]] : [[k, v]])));
+  if (PAGES[o.id]) o.meta = Object.fromEntries(Object.entries(o.meta).flatMap(([k, v]) => (k === 'folder' ? [[k, v], ['page', VW_SITE + PAGES[o.id]]] : [[k, v]])));
   fs.writeFileSync(path.join(out, o.id + '.json'), fmt(o) + '\n'); files.push(o);
 };
 const head = (id, version, model, meta) => ({ format: 'vw-instrument', schema_version: SCHEMA, id, version,
@@ -239,7 +253,7 @@ write(cornemuse('cornemuse-16-g-equal', 'Cornemuse bourbonnaise, 16 pouces (G), 
 const crypto = require('crypto');
 const index = { format: 'vw-index', schema_version: SCHEMA, updated: '2026-12-17', instruments: files.map((o) => {
   const buf = fs.readFileSync(path.join(out, o.id + '.json'));
-  return { id: o.id, version: o.version, name: o.meta.name, ...(o.meta.folder ? { folder: o.meta.folder } : {}), role: o.meta.role || 'playable', model: o.engine.model, min_engine: o.engine.min_engine,
+  return { id: o.id, version: o.version, name: o.meta.name, ...(o.meta.folder ? { folder: o.meta.folder } : {}), ...(o.meta.page ? { page: o.meta.page } : {}), role: o.meta.role || 'playable', model: o.engine.model, min_engine: o.engine.min_engine,
     url: o.id + '.json', bytes: buf.length, sha256: crypto.createHash('sha256').update(buf).digest('hex') };
 }) };
 fs.writeFileSync(path.join(out, 'index.json'), fmt(index) + '\n');

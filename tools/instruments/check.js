@@ -81,6 +81,16 @@ for (const [id, f] of Object.entries(files)) {
   say(ok, `${id}: folder ${JSON.stringify(f.meta.folder)}${ok ? ' (file, page entry and index agree)' : ' -- missing, rejected or not the same in the page entry or index'}`);
 }
 
+// 3c. Pages (meta.page, schema 0.2.4): every playable file links to its page on sohl.com, the loader keeps it, the
+// page entry carries it, and the index lists the same one.
+for (const [id, f] of Object.entries(files)) {
+  if (f.meta.role === 'component') continue;
+  const key = E1.VW_PAGE_KEYS[id] || id, page = E1.vwPage(f), ix = index.instruments.find((e) => e.id === id);
+  const ok = /^https:\/\/www\.sohl\.com\/2026\/11\/30\/playing-virtual-woodwind\/[a-z-]+\/#/.test(page || '') && page === f.meta.page
+    && E1.VW_INSTRUMENTS[key].page === page && ix && ix.page === page;
+  say(ok, `${id}: page ${f.meta.page}${ok ? ' (file, page entry and index agree)' : ' -- missing, rejected or not the same in the page entry or index'}`);
+}
+
 // 4. Render: hand-written entry vs file, the same control script, every sample compared (bit-identical expected).
 const FS = 96000, N = Math.round(0.6 * FS);
 for (const key of keys0) {
