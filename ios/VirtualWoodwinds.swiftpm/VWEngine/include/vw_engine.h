@@ -21,6 +21,9 @@ void vw_engine_destroy(vw_engine* e);
 // the geometry (the old instrument keeps playing).
 // A pipe also sends sensor<i> = the WARBL sensor that plays hole i (0 thumb, 1-7 L1-R4), one per hole, so the
 // app's own WARBL reading fingers it as the page's pipeOpen; commit refuses a pipe with a hole missing its sensor.
+// A stopped foot (the willow flute) sends footSensor = 8 (the bell) and footX<i> / footY<i>, the curve from the
+// bell's coverage to the finger's cover of the foot; its openness (1 - cover) is then the hole slot after the holes,
+// in vw_engine_set_hole too. Commit refuses another sensor, fewer than two points or a curve not increasing.
 void vw_engine_flue_begin(vw_engine* e);
 void vw_engine_flue_param(vw_engine* e, const char* name, double value);
 void vw_engine_flue_hole(vw_engine* e, int index, double pos, double radius, double chimney);

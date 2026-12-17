@@ -32,7 +32,7 @@ def test_engine_copy_of_dsp_is_current():
         assert (ENGINE / "dsp" / h.name).read_text() == h.read_text(), f"run ios/sync.py ({h.name} differs)"
 
 
-@pytest.mark.parametrize("inst", ["generation-d", "generation-d-low-c", "tabor-pipe-d-potter", "tabor-pipe-d-kennedy"])
+@pytest.mark.parametrize("inst", ["generation-d", "generation-d-low-c", "tabor-pipe-d-potter", "tabor-pipe-d-kennedy", "willow-flute-d", "willow-flute-c"])
 @pytest.mark.parametrize("block", [128, 64])
 def test_native_matches_page(harness, tmp_path, inst, block):
     subprocess.run(["node", str(ROOT / "tests/native-engine-ref.js"), str(ROOT / f"data/instruments/{inst}.json"),
@@ -46,7 +46,7 @@ def test_native_matches_page(harness, tmp_path, inst, block):
     assert len(ref) == len(nat)
     for k in range(4):   # notes 0.8 s each plus 0.15 s release (tests/native-engine-ref.js)
         s = slice(int((k * 0.95 + 0.35) * SR), int((k * 0.95 + 0.75) * SR))
-        f = [np.nanmedian(pitch_track(y[s], SR, fmin=400, fmax=4000).freqs) for y in (ref, nat)]
+        f = [np.nanmedian(pitch_track(y[s], SR, fmin=350, fmax=4000).freqs) for y in (ref, nat)]
         assert abs(cents(f[1], f[0])) < 0.5, (k, f)
         lv = [20 * np.log10(np.sqrt(np.mean(y[s] ** 2))) for y in (ref, nat)]
         assert abs(lv[1] - lv[0]) < 0.2, (k, lv)

@@ -5,11 +5,11 @@
 // the hand-written entries in the model files (tools/instruments/null-test.js checks the page's own audio path).
 // A downloaded file goes through the same functions: vwInstallInstruments keeps the bundled file whenever another fails.
 const VW_SENSORS = ['T', 'L1', 'L2', 'L3', 'R1', 'R2', 'R3', 'R4', 'B'];
-const VW_ENGINE_VERSION = '1.1.0';   // 1.1.0: vw.flue/1 pipes (thumb-played holes, own wall losses)
-const VW_SCHEMA = [0, 2];   // major.minor of the format this loader reads (any 0.2.x; 0.2.1 added meta.folder)
+const VW_ENGINE_VERSION = '1.2.0';   // 1.1.0: vw.flue/1 pipes (thumb-played holes, own wall losses); 1.2.0: a foot a sensor stops (controls.foot)
+const VW_SCHEMA = [0, 2];   // major.minor of the format this loader reads (any 0.2.x; 0.2.1 added meta.folder; 0.2.3 controls.foot)
 const VW_MODELS = ['vw.flue/1', 'vw.reed/1', 'vw.chanter/1'];   // the engines this build can play
 // Page keys of the bundled instruments, kept so saved choices, the help notes and the tests still find them.
-const VW_PAGE_KEYS = { 'generation-d': 'generationD', 'generation-d-low-c': 'generationDLowC', 'tabor-pipe-d-potter': 'taborPipeD', 'tabor-pipe-d-kennedy': 'taborPipeKennedy', 'duduk-a': 'duduk', 'duduk-a-extended': 'dudukX',
+const VW_PAGE_KEYS = { 'generation-d': 'generationD', 'generation-d-low-c': 'generationDLowC', 'tabor-pipe-d-potter': 'taborPipeD', 'tabor-pipe-d-kennedy': 'taborPipeKennedy', 'willow-flute-d': 'willowFluteD', 'willow-flute-c': 'willowFluteC', 'duduk-a': 'duduk', 'duduk-a-extended': 'dudukX',
   'cornemuse-23-c': 'cornemuseCOctave', 'cornemuse-23-c-equal': 'cornemuseCOctaveEqual', 'cornemuse-16-g': 'cornemuseGStaple', 'cornemuse-16-g-equal': 'cornemuseGStapleEqual' };
 // Lowest model rate the page runs at (44.1 kHz x 2): hole spacing is checked there.
 const VW_MIN_MODEL_RATE = 88200;
@@ -78,7 +78,15 @@ function vwCheckInstrument(f, files = {}, sampleRate = VW_MIN_MODEL_RATE) {
   }
   for (const h of f.holes) if (!ctl.holes.some((m) => m.hole === h.id)) p.push('hole ' + h.id + ' has no control');
   for (const n of (f.fingerings && f.fingerings.chart) || []) if (!/^[xoh-]{9}$/.test(n.pattern)) p.push('bad pattern for ' + n.note);
-  if (model === 'vw.flue/1' && ctl.holes.some((m) => m.sensor === 'T')) {   // a pipe: every hole on a sensor, a band per note
+  // A foot a sensor stops (engine 1.2.0, the willow flute): one sensor, and a curve from its coverage to the finger's cover.
+  if (ctl.foot !== undefined) {
+    const ft = ctl.foot, c = ft && ft.curve;
+    if (model !== 'vw.flue/1') p.push('only vw.flue/1 takes a stopped foot');
+    if (!ft || !VW_SENSORS.includes(ft.sensor) || ft.sensor === 'T' || ctl.holes.some((m) => m.sensor === ft.sensor)) p.push('the foot needs a sensor of its own (not the thumb)');
+    if (!Array.isArray(c) || c.length < 2 || !c.every((q) => Array.isArray(q) && num(q[0]) && num(q[1]) && q[1] >= 0 && q[1] <= 1)) p.push('bad foot curve');
+    else for (let i = 1; i < c.length; i++) if (!(c[i][0] > c[i - 1][0])) p.push('foot curve not increasing at point ' + i);
+  }
+  if (model === 'vw.flue/1' && (ctl.holes.some((m) => m.sensor === 'T') || ctl.foot)) {   // a pipe: every hole on a sensor, a band per note
     if (ctl.holes.some((m) => !m.sensor)) p.push('a pipe plays every hole from a sensor');
     const chart = (f.fingerings && f.fingerings.chart) || [];
     if (!chart.length) p.push('a pipe needs its chart');
@@ -130,11 +138,14 @@ function vwPageEntry(f, files = {}) {
     const L = prof[prof.length - 1][0], d = prof[0][1];
     // A pipe (engine 1.1.0): a hole played by the thumb sensor. Its holes follow their sensors, and its chart, one
     // breath band per note, drives the page's note keys, names and pad bands.
-    const pipe = ctl.holes.some((m) => m.sensor === 'T');
+    // A foot a sensor stops (engine 1.2.0) makes a pipe too, with the foot's chart letter after the holes'.
+    const pipe = ctl.holes.some((m) => m.sensor === 'T') || !!ctl.foot;
     const extra = {};
     if (pipe) {
       extra.sensors = f.holes.map((h) => ctl.holes.find((m) => m.hole === h.id).sensor);
-      extra.pipeChart = f.fingerings.chart.map((n) => [n.note, extra.sensors.map((s) => n.pattern[VW_SENSORS.indexOf(s)]).join(''), n.breath_band]);
+      if (ctl.foot) extra.foot = { sensor: ctl.foot.sensor, curve: ctl.foot.curve };
+      const cols = extra.sensors.concat(ctl.foot ? [ctl.foot.sensor] : []);
+      extra.pipeChart = f.fingerings.chart.map((n) => [n.note, cols.map((s) => n.pattern[VW_SENSORS.indexOf(s)]).join(''), n.breath_band]);
     }
     // Wall losses all the time (wall_loss_mode 'always'): the instrument keeps its own settings and gain in every page mode.
     const own = f.air.wall_loss_mode === 'always';

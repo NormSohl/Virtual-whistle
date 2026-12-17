@@ -69,12 +69,31 @@ struct Voice {
     // whistle, whose holes are L1-R4 in order.
     int numSensors = 0;
     std::array<int8_t, vw::kMaxHoles> sensor{};
+    // Flue with a stopped foot (the willow flute, the page's controls.foot): the foot is one more slot after the
+    // holes, its openness 1 - cover; the WARBL's bell coverage reaches the cover through the page's curve.
+    bool foot = false;
+    static constexpr int kFootPts = 16;
+    int footN = 0;
+    float footX[kFootPts] = {}, footY[kFootPts] = {};
+    float footCover(float c) const {   // the page's vwCurve: piecewise linear, held inside the table's y range
+        if (footN < 2) return 0.f;
+        if (c < footX[0]) return footY[0];
+        int i = 1;
+        while (i < footN - 1 && !(c < footX[i])) ++i;
+        float lo = footY[0], hi = footY[0];
+        for (int k = 1; k < footN; ++k) { lo = std::fmin(lo, footY[k]); hi = std::fmax(hi, footY[k]); }
+        const float v = footY[i - 1] + (footY[i] - footY[i - 1]) * (c - footX[i - 1]) / (footX[i] - footX[i - 1]);
+        return std::fmin(hi, std::fmax(lo, v));
+    }
 };
 
 struct FlueVoice final : Voice {
     vw::Whistle w;
-    int numHoles() const override { return w.numHoles(); }
-    void setOpenness(int i, float o, bool force) override { w.setOpenness(i, o, force); }
+    int numHoles() const override { return w.numHoles() + (foot ? 1 : 0); }
+    void setOpenness(int i, float o, bool force) override {
+        if (foot && i == w.numHoles()) w.setFootCover(1.f - o, force);
+        else w.setOpenness(i, o, force);
+    }
     void setBreath(float b) override { w.setBreath(b); }
     float process() override { return w.process(); }
 };
@@ -380,6 +399,8 @@ struct vw_engine {
     int stagedHoles = 0;
     int stagedSensors = 0;
     std::array<int8_t, vw::kMaxHoles> stagedSensor{};
+    int stagedFootSensor = -1, stagedFootN = 0;
+    float stagedFootX[Voice::kFootPts] = {}, stagedFootY[Voice::kFootPts] = {};
 
     // Hand-over: main thread stores a new voice in `pending`; the audio thread takes it, and leaves the
     // old one in `retired` for the main thread to free. `clearReq` asks the audio thread to drop its voice.
@@ -457,6 +478,8 @@ void vw_engine_flue_begin(vw_engine* e) {
     e->s = vw::Settings();
     e->stagedHoles = 0;
     e->stagedSensors = 0;
+    e->stagedFootSensor = -1;
+    e->stagedFootN = 0;
 }
 
 void vw_engine_flue_param(vw_engine* e, const char* name, double v) {
@@ -482,6 +505,14 @@ void vw_engine_flue_param(vw_engine* e, const char* name, double v) {
         if (i >= 0 && i < vw::kMaxHoles && v >= 0 && v <= vw::kWarblWhistleHoles) {
             e->stagedSensor[i] = (int8_t)v;
             if (i + 1 > e->stagedSensors) e->stagedSensors = i + 1;
+        }
+    }
+    else if (std::strcmp(name, "footSensor") == 0) e->stagedFootSensor = (int)v;   // the willow flute: 8 = bell
+    else if ((std::strncmp(name, "footX", 5) == 0 || std::strncmp(name, "footY", 5) == 0) && name[5] >= '0' && name[5] <= '9') {
+        const int i = std::atoi(name + 5);
+        if (i >= 0 && i < Voice::kFootPts) {
+            (name[4] == 'X' ? e->stagedFootX : e->stagedFootY)[i] = f;
+            if (i + 1 > e->stagedFootN) e->stagedFootN = i + 1;
         }
     }
 }
@@ -510,8 +541,17 @@ int vw_engine_flue_commit(vw_engine* e, double rawGain, int wallMode, double wal
         v->numSensors = e->stagedSensors;
         v->sensor = e->stagedSensor;
     }
+    if (e->stagedFootSensor >= 0) {   // a stopped foot: on the bell (the only sensor the page gives it), with its curve
+        if (e->stagedFootSensor != 8 || e->stagedFootN < 2) return 0;
+        for (int i = 0; i < e->stagedFootN; ++i)
+            if ((i > 0 && !(e->stagedFootX[i] > e->stagedFootX[i - 1])) || !(e->stagedFootY[i] >= 0.f && e->stagedFootY[i] <= 1.f)) return 0;
+        v->foot = true;
+        v->footN = e->stagedFootN;
+        std::copy(e->stagedFootX, e->stagedFootX + v->footN, v->footX);
+        std::copy(e->stagedFootY, e->stagedFootY + v->footN, v->footY);
+    }
     // Start with the fingers where they are now (the audio thread's current openness is close enough).
-    for (int i = 0; i < v->w.numHoles(); ++i) v->w.setOpenness(i, e->tHoles[i].load(std::memory_order_relaxed), true);
+    for (int i = 0; i < v->numHoles(); ++i) v->setOpenness(i, e->tHoles[i].load(std::memory_order_relaxed), true);
     delete e->pending.exchange(v.release());   // an instrument the audio thread never took
     e->clearReq.store(false);
     return 1;
@@ -754,9 +794,9 @@ void vw_engine_render(vw_engine* e, float* left, float* right, int n) {
                     const int sn = v->sensor[i];
                     tH[i] = sn == 0 ? c01(1.f - wb->thumb.load(std::memory_order_relaxed)) : wb->open[sn - 1].load(std::memory_order_relaxed);
                 }
-            } else if (v->flue) {
+            } else if (v->flue && !v->foot) {
                 for (int i = 0; i < vw::kWarblWhistleHoles; ++i) tH[i] = wb->open[i].load(std::memory_order_relaxed);
-            } else {
+            } else if (!v->flue) {
                 // The page's dudukOpen: slot 0 top front hole, 1 back thumb hole, 2-8 L1-R4, 9 lower back (bell).
                 const float u = 1.f - wb->thumb.load(std::memory_order_relaxed);
                 const auto c01 = [](float x) { return x < 0.f ? 0.f : (x > 1.f ? 1.f : x); };
@@ -764,6 +804,10 @@ void vw_engine_render(vw_engine* e, float* left, float* right, int n) {
                 else { tH[0] = c01((u - 0.75f) / 0.25f); tH[1] = c01(u / 0.5f); }
                 for (int i = 0; i < vw::kWarblWhistleHoles; ++i) tH[2 + i] = wb->open[i].load(std::memory_order_relaxed);
                 tH[9] = v->bellPlayed ? 1.f - wb->bell.load(std::memory_order_relaxed) : 0.f;
+            }
+            if (v->foot) {   // the page's footCover: the bell's coverage through the curve; the slot is its openness
+                const float c = wb->bell.load(std::memory_order_relaxed);
+                tH[v->numHoles() - 1] = 1.f - v->footCover(c < 0.f ? 0.f : (c > 1.f ? 1.f : c));
             }
             tB = wb->breath.load(std::memory_order_relaxed);
         }

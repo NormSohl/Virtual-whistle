@@ -26,6 +26,11 @@ constexpr float kPi = 3.14159265358979323846f;
 // ~1 s), stable in float32 and far below audio frequencies; a matching zero cancels it when fully
 // closed. Same value as VW_HOLE_LEAK in the JS port.
 constexpr double kHoleLeak = 1.0;
+// Stopped foot (the willow flute, VwWhistle.setFootCover): the open area left under a fully covering finger, a fraction
+// of the bore's (its slow pole sits near 2 Hz, so a stopped end is +1 across the audio band), and the finger's
+// absorption (the stopped end reflects 97 %, scaled by the cover, so an open end is unchanged).
+constexpr double kFootSeal = 1e-8;
+constexpr double kFootAbsorb = 0.03;
 
 // ------------------------------------------------------------- delay line
 
@@ -336,6 +341,7 @@ public:
         for (auto& h : holeFilt_) h.reset();
         windowFilt_.reset();
         footFilt_.reset();
+        footCover_ = 0.f;
         for (auto& f : wallR_) f.reset();
         for (auto& f : wallL_) f.reset();
         dc_ = DcBlock();
@@ -522,6 +528,17 @@ public:
 
     float speedOfSound() const { return c_; }
 
+    // Foot end with a finger over it (the willow flute; JS VwWhistle.setFootCover). cover 0 is the open end,
+    // bit-identical to every instrument before it; a finger leaves an orifice of area (1 - cover) of the bore's, whose
+    // mass grows as 1 / sqrt(open area), so the reflection turns from -1 (open) to +1 (stopped). No allocation.
+    void setFootCover(float cover, bool force = false) {
+        cover = cover < 0.f ? 0.f : (cover > 1.f ? 1.f : cover);
+        if (!force && std::fabs(cover - footCover_) < 1e-4f) return;
+        footCover_ = cover;
+        designFoot();
+    }
+    float footCover() const { return footCover_; }
+
 private:
     void designHole(int i) {
         designToneHole(holeFilt_[i], open_[i], g_.boreRadius, g_.holeRadius[i], g_.chimney[i], c_, s_.radiation,
@@ -549,6 +566,13 @@ private:
     }
 
     void designFoot() {
+        if (footCover_ > 0.f) {
+            const double a = g_.boreRadius, c = c_, cov = footCover_;
+            const double sq = std::sqrt(std::max(1.0 - cov, kFootSeal));   // orifice radius / bore radius
+            const double tl = a * sq / c, tau = 0.5 * (1.2266 * a / (c * sq) - tl), g = 1.0 - kFootAbsorb * cov;
+            footFilt_.setAnalog(-g, g * tau, 0, 1, tau + tl, tau * tl, s_.sampleRate);
+            return;
+        }
         // Unflanged pipe reflectance, low-frequency fit:
         //   |R| ~ 1 - (ka)^2/2  -> one-pole lowpass with time constant a/c
         //   phase ~ end correction 0.6133 a -> round-trip delay 1.2266 a/c, split between
@@ -581,6 +605,7 @@ private:
     std::array<Biquad, kMaxHoles> holeFilt_{};
     std::array<float, kMaxHoles> open_{};
     Biquad windowFilt_, footFilt_;
+    float footCover_ = 0.f;
     DelayLine<kJetN> jetDelay_;
     DcBlock dc_;
     float breath_ = 0.f, lastWin_ = 0.f;

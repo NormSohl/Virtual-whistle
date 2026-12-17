@@ -7,7 +7,7 @@ const E = require('./engine.js')(repo);
 const tpl = fs.readFileSync(path.join(repo, 'web/play.template.html'), 'utf8');
 const grab = (name) => { const m = tpl.match(new RegExp('const ' + name + ' = ([\\s\\S]*?\\n[\\]}]);')); return vm.runInNewContext('(' + m[1] + ')'); };
 const REG = grab('REG'), NOTES = grab('NOTES');
-const SCHEMA = '0.2.2', ENGINE = '1.0.0';   // 0.2.1: optional meta.folder; 0.2.2: pipes (thumb-played flue holes, breath_band, wall_loss_mode 'always')
+const SCHEMA = '0.2.3', ENGINE = '1.0.0';   // 0.2.1: optional meta.folder; 0.2.2: pipes (thumb-played flue holes, breath_band, wall_loss_mode 'always'); 0.2.3: controls.foot (a foot a sensor stops)
 const SENS = ['T', 'L1', 'L2', 'L3', 'R1', 'R2', 'R3', 'R4', 'B'];
 const files = [];
 // Numbers are written at full precision (JSON keeps every double exactly), in the units each engine takes, so the page
@@ -33,6 +33,7 @@ const FOLDERS = {
   'generation-d': ['Whistles'], 'generation-d-low-c': ['Whistles'],
   'tabor-pipe-d-potter': ['Three-hole pipes'],
   'tabor-pipe-d-kennedy': ['Three-hole pipes'],
+  'willow-flute-d': ['Overtone flutes'], 'willow-flute-c': ['Overtone flutes'],
   'duduk-a': ['Duduks'], 'duduk-a-extended': ['Duduks'],
   'cornemuse-23-c': ['Cornemuses bourbonnaises', '23 pouces (C)'], 'cornemuse-23-c-equal': ['Cornemuses bourbonnaises', '23 pouces (C)'],
   'cornemuse-16-g': ['Cornemuses bourbonnaises', '16 pouces (G)'], 'cornemuse-16-g-equal': ['Cornemuses bourbonnaises', '16 pouces (G)'],
@@ -108,6 +109,39 @@ write(pipe('tabor-pipe-d-kennedy', 'taborPipeKennedy', '2026.12.14',
   { name: E.VW_INSTRUMENTS.taborPipeKennedy.name, family: 'three-hole pipe', tuning: 'English fingering, A = 440',
     description: "English morris tabor pipe after the Kennedy family's 'Bampton' pipe (Vaughan Williams Memorial Library), from Richard Sermon's measurements (Folk Music Journal, 2021), refit to play in tune." },
   E.VW_TABOR_KENNEDY, E.VW_TABOR_KENNEDY_SETTINGS, E.VW_TABOR_KENNEDY_RAW_PEAK, E.VW_TABOR_KENNEDY_CHART));
+
+// ------------------------------------------------------------------ willow flute (engine vw.flue/1, engine 1.2.0)
+// No finger holes: the bell sensor stops the foot (controls.foot), breath picks the harmonic.
+function willow(id, key, version, meta, t, settings, rawPeak, chart) {
+  const I = E.VW_INSTRUMENTS[key], s = Object.assign({}, S, settings), fi = SENS.indexOf(I.foot.sensor);
+  const pat = (c) => { const a = Array(9).fill('-'); a[fi] = c; return a.join(''); };
+  return Object.assign(head(id, version, 'vw.flue/1', meta), {
+    engine: { model: 'vw.flue/1', min_engine: '1.2.0' },
+    air: { temp_c: s.tempC, dispersion: s.dispersion, wall_loss: s.wallLoss, wall_loss_mode: 'always' },
+    bore: { origin: 'window', profile_mm: [[0, t.bore], [t.length, t.bore]] },
+    holes: [],
+    exciter: { type: 'jet', window_length_mm: t.window[0], window_width_mm: t.window[1], window_wall_mm: t.window[2], window_scale: 1,
+      max_pressure_pa: s.maxPressurePa, jet_ratio: s.jetRatio, jet_reflection: s.jetReflection, jet_gain: s.jetGain,
+      noise_gain: s.noiseGain, jet_offset: s.jetOffset, jet_strouhal: s.jetStrouhal, jet_lowpass_order: s.jetLpOrder,
+      jet_cutoff_hz: s.jetCutoffHz, jet_delay_rise: s.jetDelayRise, foot_loss: s.footLoss, radiation: s.radiation },
+    controls: {
+      holes: [],
+      foot: { sensor: I.foot.sensor, curve: I.foot.curve },   // sensor coverage -> the finger's cover of the foot
+      breath: { unit: 'max_pressure', gate_pa: 8, pad_max: 1.25 },
+    },
+    // One breath band per note, in breath order; the bell letter: 'x' stopped, 'o' open.
+    fingerings: { notation: 'warbl9', chart: chart.map(([note, c, band]) => ({ note, pattern: pat(c), breath_band: band })) },
+    output: { raw_peak: rawPeak, target_peak: 1100, pitch_tracker: I.tracker, midi_center_note: I.midiNote },
+  });
+}
+write(willow('willow-flute-d', 'willowFluteD', '2026.12.16',
+  { name: E.VW_INSTRUMENTS.willowFluteD.name, family: 'willow flute', tuning: 'natural (harmonic series), A = 440',
+    description: 'Scandinavian willow flute (seljefløyte, sälgflöjt, videflöjt) in D: no finger holes; a finger over the foot (the bell sensor) stops it, and breath picks the harmonic. Typical sizes for now.' },
+  E.VW_WILLOW_D, E.VW_WILLOW_D_SETTINGS, E.VW_WILLOW_D_RAW_PEAK, E.VW_WILLOW_D_CHART));
+write(willow('willow-flute-c', 'willowFluteC', '2026.12.17',
+  { name: E.VW_INSTRUMENTS.willowFluteC.name, family: 'willow flute', tuning: 'natural (harmonic series), A = 440',
+    description: 'Scandinavian willow flute in C, after the 656 mm example flute of Bobinska and Buikis, "A mathematical model for a willow flute": no finger holes; a finger over the foot (the bell sensor) stops it, and breath picks the harmonic. Bore and window scaled from the D flute.' },
+  E.VW_WILLOW_C, E.VW_WILLOW_C_SETTINGS, E.VW_WILLOW_C_RAW_PEAK, E.VW_WILLOW_C_CHART));
 
 // ------------------------------------------------------------------ duduks (engine vw.reed/1)
 const R = E.VW_REED_DEFAULT;
@@ -203,7 +237,7 @@ write(cornemuse('cornemuse-16-g-equal', 'Cornemuse bourbonnaise, 16 pouces (G), 
 
 // ------------------------------------------------------------------ index
 const crypto = require('crypto');
-const index = { format: 'vw-index', schema_version: SCHEMA, updated: '2026-12-14', instruments: files.map((o) => {
+const index = { format: 'vw-index', schema_version: SCHEMA, updated: '2026-12-17', instruments: files.map((o) => {
   const buf = fs.readFileSync(path.join(out, o.id + '.json'));
   return { id: o.id, version: o.version, name: o.meta.name, ...(o.meta.folder ? { folder: o.meta.folder } : {}), role: o.meta.role || 'playable', model: o.engine.model, min_engine: o.engine.min_engine,
     url: o.id + '.json', bytes: buf.length, sha256: crypto.createHash('sha256').update(buf).digest('hex') };
