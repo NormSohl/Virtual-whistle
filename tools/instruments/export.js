@@ -33,6 +33,7 @@ const FOLDERS = {
   'generation-d': ['Whistles'], 'generation-d-low-c': ['Whistles'],
   'tabor-pipe-d-potter': ['Three-hole pipes'],
   'tabor-pipe-d-kennedy': ['Three-hole pipes'],
+  'galoubet-a-fabre': ['Three-hole pipes'],
   'willow-flute-d': ['Overtone flutes'], 'willow-flute-c': ['Overtone flutes'],
   'duduk-a': ['Duduks'], 'duduk-a-extended': ['Duduks'],
   'cornemuse-23-c': ['Cornemuses bourbonnaises', '23 pouces (C)'], 'cornemuse-23-c-equal': ['Cornemuses bourbonnaises', '23 pouces (C)'],
@@ -46,6 +47,7 @@ const PAGES = {
   'generation-d': 'whistles/#generation-d', 'generation-d-low-c': 'whistles/#generation-d--low-c-r4',
   'tabor-pipe-d-potter': 'three-hole-pipes/#ivory-tabor-pipe-in-d-by-potter',
   'tabor-pipe-d-kennedy': 'three-hole-pipes/#kennedy-bampton-pipe-in-d',
+  'galoubet-a-fabre': 'three-hole-pipes/#galoubet-in-a-by-m-fabre',
   'willow-flute-d': 'overtone-flutes/#willow-flute-in-d-seljefl%C3%B8yte', 'willow-flute-c': 'overtone-flutes/#willow-flute-in-c-seljefl%C3%B8yte',
   'duduk-a': 'duduks/#duduk-a', 'duduk-a-extended': 'duduks/#duduk-a-extended',
   'cornemuse-23-c': 'cornemuses/#23-pouces-c', 'cornemuse-23-c-equal': 'cornemuses/#23-pouces-c',
@@ -123,6 +125,10 @@ write(pipe('tabor-pipe-d-kennedy', 'taborPipeKennedy', '2026.12.14',
   { name: E.VW_INSTRUMENTS.taborPipeKennedy.name, family: 'three-hole pipe', tuning: 'English fingering, A = 440',
     description: "English morris tabor pipe after the Kennedy family's 'Bampton' pipe (Vaughan Williams Memorial Library), from Richard Sermon's measurements (Folk Music Journal, 2021), refit to play in tune." },
   E.VW_TABOR_KENNEDY, E.VW_TABOR_KENNEDY_SETTINGS, E.VW_TABOR_KENNEDY_RAW_PEAK, E.VW_TABOR_KENNEDY_CHART));
+write(pipe('galoubet-a-fabre', 'galoubetFabre', '2026.12.18',
+  { name: E.VW_INSTRUMENTS.galoubetFabre.name, family: 'three-hole pipe', tuning: 'French fingering, A = 440',
+    description: 'Provençal galoubet in A after a pipe by M. Fabre of Barjols, from its owner\'s measurements, refit to play in tune.' },
+  E.VW_GALOUBET_FABRE, E.VW_GALOUBET_FABRE_SETTINGS, E.VW_GALOUBET_FABRE_RAW_PEAK, E.VW_GALOUBET_FABRE_CHART));
 
 // ------------------------------------------------------------------ willow flute (engine vw.flue/1, engine 1.2.0)
 // No finger holes: the bell sensor stops the foot (controls.foot), breath picks the harmonic.
