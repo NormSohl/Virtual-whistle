@@ -493,11 +493,12 @@ function vwGaloubetFabre() {
 }
 const VW_GALOUBET_FABRE_SETTINGS = Object.assign({}, VW_TABOR_D_SETTINGS, { maxPressurePa: 5000 });
 const VW_GALOUBET_FABRE_RAW_PEAK = 20;   // raw model peak near the top of its range (G#7 ~23, A7 ~25)
-// Chart: French fingering; bands by the same staircase (fraction of this pipe's 5000 Pa).
+// Chart: French fingering; bands by the same staircase (fraction of this pipe's 5000 Pa), except F#7, where a tongued
+// start above about 0.57 jumps to A#7, so its band is the tongued one.
 const VW_GALOUBET_FABRE_CHART = [
   ['D6', 'xxx', [0.11, 0.15]], ['E6', 'xxo', [0.08, 0.2]], ['F#6', 'xoo', [0.09, 0.25]], ['G#6', 'ooo', [0.11, 0.31]],
   ['A6', 'xxx', [0.16, 0.32]], ['B6', 'xxo', [0.21, 0.42]], ['C#7', 'xoo', [0.26, 0.53]], ['D7', 'xxx', [0.33, 0.49]],
-  ['E7', 'xxo', [0.43, 0.69]], ['F#7', 'xoo', [0.55, 0.7]], ['G#7', 'ooo', [0.65, 1.0]], ['A7', 'xxx', [0.75, 1.0]],
+  ['E7', 'xxo', [0.43, 0.69]], ['F#7', 'xoo', [0.5, 0.6]], ['G#7', 'ooo', [0.65, 1.0]], ['A7', 'xxx', [0.75, 1.0]],
 ];
 
 // Instruments on the play page. holes: how many of the page's seven finger holes (L1 L2 L3 R1 R2 R3 R4) it uses.
