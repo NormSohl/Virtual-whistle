@@ -6,7 +6,7 @@
 // A downloaded file goes through the same functions: vwInstallInstruments keeps the bundled file whenever another fails.
 const VW_SENSORS = ['T', 'L1', 'L2', 'L3', 'R1', 'R2', 'R3', 'R4', 'B'];
 const VW_ENGINE_VERSION = '1.2.0';   // 1.1.0: vw.flue/1 pipes (thumb-played holes, own wall losses); 1.2.0: a foot a sensor stops (controls.foot)
-const VW_SCHEMA = [0, 2];   // major.minor of the format this loader reads (any 0.2.x; 0.2.1 added meta.folder; 0.2.3 controls.foot)
+const VW_SCHEMA = [0, 2];   // major.minor of the format this loader reads (any 0.2.x; 0.2.1 added meta.folder; 0.2.3 controls.foot; 0.2.4 meta.page)
 const VW_MODELS = ['vw.flue/1', 'vw.reed/1', 'vw.chanter/1'];   // the engines this build can play
 // Page keys of the bundled instruments, kept so saved choices, the help notes and the tests still find them.
 const VW_PAGE_KEYS = { 'generation-d': 'generationD', 'generation-d-low-c': 'generationDLowC', 'tabor-pipe-d-potter': 'taborPipeD', 'tabor-pipe-d-kennedy': 'taborPipeKennedy', 'willow-flute-d': 'willowFluteD', 'willow-flute-c': 'willowFluteC', 'duduk-a': 'duduk', 'duduk-a-extended': 'dudukX',
@@ -111,6 +111,17 @@ function vwFolder(f) {
   return names.every((n) => n && n.length <= VW_FOLDER_NAME_MAX) ? names : [];
 }
 
+// The instrument's page on sohl.com (meta.page, optional since schema 0.2.4), shown as a link in the Instrument panel.
+// Only an https address on sohl.com is used, so a file from elsewhere can't send players to another site; anything
+// else gives no link, and the instrument still plays.
+const VW_PAGE_HOSTS = ['sohl.com', 'www.sohl.com'];
+function vwPage(f) {
+  const v = f && f.meta && f.meta.page;
+  if (typeof v !== 'string' || v.length > 300) return '';
+  let u; try { u = new URL(v); } catch (e) { return ''; }
+  return u.protocol === 'https:' && !u.username && !u.password && !u.port && VW_PAGE_HOSTS.includes(u.hostname) ? u.href : '';
+}
+
 // Chart pattern in sensor form (thumb x/h/o, L1..R4 x/o, then the bell) -> the page's chart form (thumb, then 1 = closed).
 const vwChartPattern = (s) => s[0] + Array.from(s.slice(1, 8), (c) => (c === 'x' ? '1' : '0')).join('');
 // Sensor form -> the duduk's ten model holes, 'x' closed / 'o' open (the keys of its lip fork rows).
@@ -150,7 +161,7 @@ function vwPageEntry(f, files = {}) {
     // Wall losses all the time (wall_loss_mode 'always'): the instrument keeps its own settings and gain in every page mode.
     const own = f.air.wall_loss_mode === 'always';
     if (own) { extra.ownVoice = true; extra.rawGain = rawGain; }
-    return Object.assign({ name: f.meta.name, folder: vwFolder(f), holes, midiNote: out.midi_center_note, tracker,
+    return Object.assign({ name: f.meta.name, folder: vwFolder(f), page: vwPage(f), holes, midiNote: out.midi_center_note, tracker,
       geometry: () => ({
         boreRadius: d / 2 / 1000, length: L / 1000,
         holePos: f.holes.map((h) => h.pos_mm / 1000), holeRadius: f.holes.map((h) => h.dia_mm / 2 / 1000), chimney: f.holes.map((h) => h.chimney_mm / 1000),
@@ -161,7 +172,7 @@ function vwPageEntry(f, files = {}) {
         ...(own ? { wallLoss: f.air.wall_loss } : {}) } }, extra);
   }
   const br = ctl.breath, breathFn = vwBreathFn(br);
-  const e = { name: f.meta.name, folder: vwFolder(f), holes, reed: true };
+  const e = { name: f.meta.name, folder: vwFolder(f), page: vwPage(f), holes, reed: true };
   const bell = ctl.holes.some((m) => m.sensor === 'B');
   if (!bell) e.bell = false;
   e.midiNote = out.midi_center_note;
@@ -285,4 +296,4 @@ function vwInstallInstruments(target, builtin, extra = []) {
 
 if (typeof VW_BUILTIN_FILES !== 'undefined' && typeof VW_INSTRUMENTS !== 'undefined') vwInstallInstruments(VW_INSTRUMENTS, VW_BUILTIN_FILES);
 
-if (typeof module !== 'undefined') module.exports = { VW_SENSORS, VW_ENGINE_VERSION, VW_SCHEMA, VW_MODELS, VW_PAGE_KEYS, VW_MIN_MODEL_RATE, vwCurve, vwBreathFn, vwBreathInverse, vwCheckInstrument, vwFolder, vwPageEntry, vwInstallInstruments, vwChartPattern, vwDudukHolePattern, vwNativeDuduk, vwNativeCornemuse };
+if (typeof module !== 'undefined') module.exports = { VW_SENSORS, VW_ENGINE_VERSION, VW_SCHEMA, VW_MODELS, VW_PAGE_KEYS, VW_MIN_MODEL_RATE, vwCurve, vwBreathFn, vwBreathInverse, vwCheckInstrument, vwFolder, vwPage, vwPageEntry, vwInstallInstruments, vwChartPattern, vwDudukHolePattern, vwNativeDuduk, vwNativeCornemuse };

@@ -16,7 +16,7 @@ turns them into the page's instruments. They are the page's built-in set, so it 
 
 ## Files
 
-- `index.json` (`format: vw-index`): every file with id, version, name, folder (as the file's), role (`playable` or `component`), model, min_engine, url, bytes, sha256.
+- `index.json` (`format: vw-index`): every file with id, version, name, folder and page (as the file's), role (`playable` or `component`), model, min_engine, url, bytes, sha256.
   Its order is the page's menu order; a folder opens in the menu where its first instrument comes. The folder is in the
   index too, so a catalogue of instruments to download can be shown in its folders before any file is fetched.
 - `<id>.json` (`format: vw-instrument`): one instrument. Drones are their own `component` files, used by id.
@@ -31,6 +31,7 @@ so loading copies them and the sound stays bit-identical.
   0.2.2 added three-hole pipes on `vw.flue/1` (engine 1.1.0): a flue hole may be played by the thumb sensor `T`, and then
   every hole needs a sensor and every chart note a `breath_band`; `air.wall_loss_mode: always` keeps the file's own wall
   losses whatever the page's wall setting.
+  0.2.3 added `controls.foot` (a foot a sensor stops, the willow flutes). 0.2.4 added the optional `meta.page`.
 - `id`, `version`: the file's name and its own date version.
 - `engine.model`: `vw.flue/1` (whistle, web/whistle-model.js), `vw.reed/1` (duduk, web/reed-model.js), `vw.chanter/1` (cornemuse chanter and drones, web/chanter-model.js). A model whose sound changes gets a new number. `engine.min_engine`: oldest engine build that plays the file.
 - `meta`: name, family, tuning, A4 pitch, description; `role: component` for a part such as a drone.
@@ -38,6 +39,10 @@ so loading copies them and the sound stays bit-identical.
   of one instrument sit together: `["Duduks"]`, or `["Cornemuses bourbonnaises", "23 pouces (C)"]` for a folder inside a
   folder (at most 4 deep, names up to 60 characters). No folder, or one the loader can't use, puts the instrument at the
   top level of the menu; it is still played. Components have none.
+  `page` (optional, 0.2.4): the instrument's page on sohl.com, at its own section where it has one
+  (`https://www.sohl.com/2026/11/30/playing-virtual-woodwind/duduks/#duduk-a`). The play page shows it as a link under the
+  menu in the Instrument panel, opening in a new tab. Only an https address on sohl.com or www.sohl.com is used; any
+  other gives no link, and the instrument still plays. Components have none.
 - `air`: temperature, dispersion, wall loss and its mode (`always`, 0.2.2: the file's wall loss is used as is, and the
   instrument is level-matched by its own `output.raw_peak`).
 - `bore`: `profile_mm` as [position, diameter] points from `origin`; `max_step_mm` (chanter); `reed_section_mm` (duduk, above its body; the duduk's holes are measured from the body top).

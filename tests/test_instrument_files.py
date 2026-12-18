@@ -42,3 +42,19 @@ def test_page_is_built_from_files():
     page = (ROOT / "web/play.html").read_text()
     assert page.count("const VW_BUILTIN_FILES = [") == 2   # the page's script and the audio worklet's copy
     assert page.count("vwInstallInstruments(VW_INSTRUMENTS, VW_BUILTIN_FILES)") == 2
+
+
+def test_each_instrument_links_to_its_page():
+    # Norm 2026-12-17: every playable instrument links to its page on sohl.com, shown under the menu in the Instrument
+    # panel (with its settings, not in the menu itself), opening in a new tab. check.js checks the files, page entries
+    # and index agree, and fallback-check.js that a link off sohl.com is dropped.
+    import json
+    index = json.loads((ROOT / "data/instruments/index.json").read_text())
+    for e in index["instruments"]:
+        if e["role"] == "playable":
+            assert e.get("page", "").startswith("https://www.sohl.com/2026/11/30/playing-virtual-woodwind/"), e["id"]
+    page = (ROOT / "web/play.html").read_text()
+    setup = page[page.index('<section class="panel setup"'):page.index('<section class="panel play"')]
+    assert 'id="instPageLink"' in setup and 'target="_blank" rel="noopener"' in setup
+    apply = page[page.index("function applyInstrument() {"):]
+    assert "showInstrumentPage();" in apply[:apply.index("\n}")]
