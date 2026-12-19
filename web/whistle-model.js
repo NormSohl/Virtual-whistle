@@ -118,6 +118,7 @@ const VW_FOOT_SEAL = 1e-8;
 // steps down to the next, as the open series does. Scaled by the cover, so an open end is unchanged.
 const VW_FOOT_ABSORB = 0.03;
 const VW_FOOT_RAMP_MS = 10;   // how long a finger takes to close or open the foot (the reflection's glide)
+const VW_FOOT_HOLD_MS = 5;   // how long it stays half way, where the end soaks up the old note
 
 // Finger glide (2026-12-02, Norm: the model must follow the fingers, not lag them). A hole may move its
 // whole travel in 2 ms (one WARBL sensor frame); the 15 % nearest closed takes 4 ms, opening or
@@ -162,6 +163,7 @@ class VwWhistle {
     this.open = new Float64Array(this.nh);
     this.windowFilt = new VwBiquad(); this.footFilt = new VwBiquad(); this.footCover = 0; this.footTarget = 0;
     this.footStop = null;   // the stopped end's reflection, from the first time a finger covers the foot
+    this.footHold = 0;   // samples left at the half-way point
     this.dc = new VwDc(); this.vWinDc = new VwDc();
     this.leakDc = 0;
     this.breath = 0; this.lastWin = 0; this.jetLp = 0; this.jetLp2 = 0;
@@ -320,12 +322,21 @@ class VwWhistle {
   setFootCover(cover, force = false) {
     cover = Math.min(1, Math.max(0, cover));
     if (cover > 0 && !this.footStop) { this.footStop = new VwBiquad(); this.designFootFilter(this.footStop, 1); }
-    if (force) { this.footTarget = this.footCover = cover; return; }
+    if (force) { this.footTarget = this.footCover = cover; this.footHold = 0; return; }
     this.footTarget = cover;
   }
-  stepFoot() {   // once a sample, while the finger moves
+  // Once a sample, while the finger moves. Half way it rests VW_FOOT_HOLD_MS, a little over one round trip of the
+  // bore, so the old note is gone before the new end forms. Without the rest the old note survived the glide and
+  // slid into the nearest new note, which on opening at a soft breath was a register too high (Norm's C flute: G5
+  // where C5 belongs).
+  stepFoot() {
+    if (this.footHold > 0) { this.footHold--; return; }
     const step = 1 / (VW_FOOT_RAMP_MS * 0.001 * this.s.sampleRate), d = this.footTarget - this.footCover;
-    this.footCover = Math.abs(d) <= step ? this.footTarget : this.footCover + (d > 0 ? step : -step);
+    let u = Math.abs(d) <= step ? this.footTarget : this.footCover + (d > 0 ? step : -step);
+    if ((this.footCover - 0.5) * (u - 0.5) < 0 || (u === 0.5 && this.footCover !== 0.5)) {
+      u = 0.5; this.footHold = Math.round(VW_FOOT_HOLD_MS * 0.001 * this.s.sampleRate);
+    }
+    this.footCover = u;
   }
 
   designFoot() { this.designFootFilter(this.footFilt, 0); }
@@ -555,4 +566,4 @@ function vwNativeSpec(mode, inst = 'generationD') {
   return { params, holes, rawGain: p.rawGain, wall: mode === 'release' && !e.ownVoice ? 1 : 0, wallScale: 1 };
 }
 
-if (typeof module !== 'undefined') module.exports = { VW_WILLOW_C, VW_WILLOW_C_SETTINGS, VW_WILLOW_C_RAW_PEAK, VW_WILLOW_C_CHART, vwWillowFluteC, VW_WILLOW_D, VW_WILLOW_D_SETTINGS, VW_WILLOW_D_RAW_PEAK, VW_WILLOW_FOOT_CURVE, VW_WILLOW_D_CHART, vwWillowFluteD, VW_FOOT_SEAL, VW_FOOT_ABSORB, VW_FOOT_RAMP_MS, VW_TABOR_D, VW_TABOR_D_SETTINGS, VW_TABOR_D_RAW_PEAK, VW_TABOR_D_CHART, vwTaborPipeD, VW_TABOR_KENNEDY, VW_TABOR_KENNEDY_SETTINGS, VW_TABOR_KENNEDY_RAW_PEAK, VW_TABOR_KENNEDY_CHART, vwTaborPipeKennedy, vwFingerStep, vwFingerSteps, VW_FINGER_MS, VW_TAIL, VW_TAIL_MS, VwWhistle, vwGenerationD, vwGenerationDLowC, VW_INSTRUMENTS, VW_DEFAULT_SETTINGS, VW_MAX_HOLES, VW_HOLE_LEAK, vwFitWallLoss, VW_PRESETS, vwMakeVariant, vwNativeSpec };
+if (typeof module !== 'undefined') module.exports = { VW_WILLOW_C, VW_WILLOW_C_SETTINGS, VW_WILLOW_C_RAW_PEAK, VW_WILLOW_C_CHART, vwWillowFluteC, VW_WILLOW_D, VW_WILLOW_D_SETTINGS, VW_WILLOW_D_RAW_PEAK, VW_WILLOW_FOOT_CURVE, VW_WILLOW_D_CHART, vwWillowFluteD, VW_FOOT_SEAL, VW_FOOT_ABSORB, VW_FOOT_RAMP_MS, VW_FOOT_HOLD_MS, VW_TABOR_D, VW_TABOR_D_SETTINGS, VW_TABOR_D_RAW_PEAK, VW_TABOR_D_CHART, vwTaborPipeD, VW_TABOR_KENNEDY, VW_TABOR_KENNEDY_SETTINGS, VW_TABOR_KENNEDY_RAW_PEAK, VW_TABOR_KENNEDY_CHART, vwTaborPipeKennedy, vwFingerStep, vwFingerSteps, VW_FINGER_MS, VW_TAIL, VW_TAIL_MS, VwWhistle, vwGenerationD, vwGenerationDLowC, VW_INSTRUMENTS, VW_DEFAULT_SETTINGS, VW_MAX_HOLES, VW_HOLE_LEAK, vwFitWallLoss, VW_PRESETS, vwMakeVariant, vwNativeSpec };
