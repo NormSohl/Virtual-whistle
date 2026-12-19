@@ -40,7 +40,7 @@
     "radiation": true,
     "breath_power": 2,
     "output_pressure": true,
-    "finger_loss": 5
+    "finger_loss": 0
   },
   "controls": {
     "holes": [
