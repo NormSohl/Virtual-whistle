@@ -108,6 +108,10 @@ const VW_DEFAULT_SETTINGS = {
   outputPressure: false,   // false: sound = rate of change of window pressure; true: the window pressure itself (radiated
                            // sound goes as the rate of change of flow, and the window's pressure is already that)
   fingerLoss: 0,   // loss while a finger is part way over a hole (designHole); 0 none, the three-hole pipes use 5
+  jetPolesOnDeflection: 0,   // how many of the jet's band-limit poles (jetStrouhal lowpass) act on its deflection, before
+                             // the labium splits the flow; the rest act on the injected flow, after it. 0: all after (every
+                             // instrument before 2026-12-19). See the whistles' settings.
+  jetThinning: 0, jetThinRefPa: 300,   // 1 / jet width ~ jet speed^jetThinning, 1 at jetThinRefPa; 0 off (fixed width)
 };
 
 const VW_MAX_HOLES = 9;
@@ -170,7 +174,7 @@ class VwWhistle {
     this.footHold = 0;   // samples left at the half-way point
     this.dc = new VwDc(); this.vWinDc = new VwDc();
     this.leakDc = 0;
-    this.breath = 0; this.pBreath = 0; this.lastWin = 0; this.jetLp = 0; this.jetLp2 = 0;
+    this.breath = 0; this.pBreath = 0; this.lastWin = 0; this.jetLp = 0; this.jetLp2 = 0; this.etaLp = 0; this.etaLp2 = 0;
     this.jetLpCoef = 1 - Math.exp(-2 * Math.PI * S.jetCutoffHz / S.sampleRate);
     this.lastTopOut = 0; this.lastSplit = 0; this.lastBreathForLp = -1; this.jdSmooth = 2000;
     this.noise = 22222 >>> 0;
@@ -252,18 +256,28 @@ class VwWhistle {
     const u = ujet > 0.5 ? ujet : 0.5;
     const vWin = this.vWinDc.process(this.lastTopOut - aTop);
     this.jetDelay.write(S.jetReflection * vWin / u + S.noiseGain * this.white());
-    const F = Math.tanh(this.jetDelay.read(jd) + S.jetOffset);
-    let jet = S.jetGain * ujet * (F - this.lastSplit);
-    this.lastSplit = F;
-
     if (S.jetStrouhal > 0 && this.breath !== this.lastBreathForLp) {
       const fc = S.jetStrouhal * u / g.windowLength;
       this.jetLpCoef = 1 - Math.exp(-2 * Math.PI * Math.min(fc, 0.45 * fs) / fs);
       this.lastBreathForLp = this.breath;
     }
-    this.jetLp += this.jetLpCoef * (jet - this.jetLp);
-    this.jetLp2 += this.jetLpCoef * (this.jetLp - this.jetLp2);
-    jet = S.jetLpOrder >= 2 ? this.jetLp2 : this.jetLp;
+    let eta = this.jetDelay.read(jd);
+    const nPre = Math.min(S.jetPolesOnDeflection, S.jetLpOrder >= 2 ? 2 : 1);
+    if (nPre > 0) {   // the jet's band limit on its deflection, before the labium splits the flow (see VW_DEFAULT_SETTINGS)
+      this.etaLp += this.jetLpCoef * (eta - this.etaLp);
+      if (nPre > 1) { this.etaLp2 += this.jetLpCoef * (this.etaLp - this.etaLp2); eta = this.etaLp2; } else eta = this.etaLp;
+    }
+    // jetThinning: the jet's profile gets thinner as it speeds up (its boundary layers go as Re^-1/2), so the labium splits
+    // a faster jet more sharply: deflection and offset both scale by 1 / width ~ (pressure / jetThinRefPa)^(jetThinning / 2).
+    const kw = S.jetThinning > 0 ? Math.pow(Math.max(pressurePa, 1) / S.jetThinRefPa, 0.5 * S.jetThinning) : 1;
+    const F = Math.tanh(kw * (eta + S.jetOffset));
+    let jet = S.jetGain * ujet * (F - this.lastSplit);
+    this.lastSplit = F;
+    const nPost = (S.jetLpOrder >= 2 ? 2 : 1) - nPre;
+    if (nPost > 0) {
+      this.jetLp += this.jetLpCoef * (jet - this.jetLp);
+      if (nPost > 1) { this.jetLp2 += this.jetLpCoef * (this.jetLp - this.jetLp2); jet = this.jetLp2; } else jet = this.jetLp;
+    }
 
     let w = this.windowFilt.process(aTop);
     this.leakDc += 0.0002 * (w - this.leakDc);
