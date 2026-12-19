@@ -220,10 +220,13 @@ def test_app_fingers_the_pipe_as_the_page_does(harness, tmp_path, cases, pipe):
     spec = (tmp_path / "spec.txt").read_text()
     assert "param sensor0 0" in spec and "param sensor1 1" in spec and "param sensor2 2" in spec
     stream = [c for c in cases["stream"] if c["line"].startswith("1 ")]
+    # The pipe sounds from its lowest breath band up (with breath_power 2, 2026-12-19, that is near page breath 0.25).
+    f = json.loads((ROOT / f"data/instruments/{pipe}.json").read_text())
+    least = min(n["breath_band"][0] for n in f["fingerings"]["chart"])
     tried = 0
     for c in stream:
         x = c["expect"]
-        if not x or x[7] < 0.2:
+        if not x or x[7] < max(0.2, least):
             continue
         tried += 1
         slots = [min(1.0, max(0.0, 1 - x[8])), x[0], x[1]]

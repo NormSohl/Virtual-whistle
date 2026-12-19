@@ -1,12 +1,12 @@
 {
   "format": "vw-instrument",
-  "schema_version": "0.2.5",
+  "schema_version": "0.2.6",
   "id": "tabor-pipe-d-kennedy",
   "version": "2026.12.14",
-  "engine": {"model": "vw.flue/1", "min_engine": "1.1.0"},
+  "engine": {"model": "vw.flue/1", "min_engine": "1.4.0"},
   "meta": {
     "a4_hz": 440,
-    "name": "Kennedy 'Bampton' pipe in D (English fingering)",
+    "name": "Kennedy 'Bampton' pipe in D, A 440 (English fingering)",
     "folder": ["Three-hole pipes"],
     "page": "https://www.sohl.com/2026/11/30/playing-virtual-woodwind/three-hole-pipes/#kennedy-bampton-pipe-in-d",
     "family": "three-hole pipe",
@@ -37,7 +37,10 @@
     "jet_cutoff_hz": 8000,
     "jet_delay_rise": 0.003,
     "foot_loss": 1,
-    "radiation": true
+    "radiation": true,
+    "breath_power": 2,
+    "output_pressure": true,
+    "finger_loss": 5
   },
   "controls": {
     "holes": [
@@ -50,23 +53,23 @@
   "fingerings": {
     "notation": "warbl9",
     "chart": [
-      {"note": "D6", "pattern": "xxx------", "breath_band": [0.08, 0.16]},
-      {"note": "E6", "pattern": "xxo------", "breath_band": [0.08, 0.2]},
-      {"note": "F#6", "pattern": "xoo------", "breath_band": [0.11, 0.25]},
-      {"note": "G6", "pattern": "ooo------", "breath_band": [0.1, 0.28]},
-      {"note": "A6", "pattern": "xxx------", "breath_band": [0.17, 0.32]},
-      {"note": "B6", "pattern": "xxo------", "breath_band": [0.21, 0.39]},
-      {"note": "C#7", "pattern": "xoo------", "breath_band": [0.26, 0.49]},
-      {"note": "D7", "pattern": "ooo------", "breath_band": [0.29, 0.56]},
-      {"note": "D7", "pattern": "xxx------", "breath_band": [0.33, 0.52]},
-      {"note": "E7", "pattern": "xxo------", "breath_band": [0.4, 0.65]},
-      {"note": "F#7", "pattern": "xoo------", "breath_band": [0.5, 0.84]},
-      {"note": "G7", "pattern": "ooo------", "breath_band": [0.57, 0.88]},
-      {"note": "A7", "pattern": "xxx------", "breath_band": [0.76, 1]}
+      {"note": "D6", "pattern": "xxx------", "breath_band": [0.28, 0.4]},
+      {"note": "E6", "pattern": "xxo------", "breath_band": [0.28, 0.45]},
+      {"note": "F#6", "pattern": "xoo------", "breath_band": [0.33, 0.5]},
+      {"note": "G6", "pattern": "ooo------", "breath_band": [0.32, 0.53]},
+      {"note": "A6", "pattern": "xxx------", "breath_band": [0.41, 0.57]},
+      {"note": "B6", "pattern": "xxo------", "breath_band": [0.46, 0.62]},
+      {"note": "C#7", "pattern": "xoo------", "breath_band": [0.51, 0.7]},
+      {"note": "D7", "pattern": "ooo------", "breath_band": [0.54, 0.75]},
+      {"note": "D7", "pattern": "xxx------", "breath_band": [0.57, 0.72]},
+      {"note": "E7", "pattern": "xxo------", "breath_band": [0.63, 0.81]},
+      {"note": "F#7", "pattern": "xoo------", "breath_band": [0.71, 0.92]},
+      {"note": "G7", "pattern": "ooo------", "breath_band": [0.75, 0.94]},
+      {"note": "A7", "pattern": "xxx------", "breath_band": [0.87, 1]}
     ]
   },
   "output": {
-    "raw_peak": 17,
+    "raw_peak": 65,
     "target_peak": 1100,
     "pitch_tracker": {"fmin": 900, "fmax": 4000},
     "midi_center_note": 93

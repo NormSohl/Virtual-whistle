@@ -494,13 +494,14 @@ void vw_engine_flue_param(vw_engine* e, const char* name, double v) {
         {"jetRatio", &e->s.jetRatio}, {"jetReflection", &e->s.jetReflection}, {"jetGain", &e->s.jetGain},
         {"noiseGain", &e->s.noiseGain}, {"jetOffset", &e->s.jetOffset}, {"jetCutoffHz", &e->s.jetCutoffHz},
         {"jetStrouhal", &e->s.jetStrouhal}, {"maxPressurePa", &e->s.maxPressurePa}, {"breathPower", &e->s.breathPower}, {"jetDelayRise", &e->s.jetDelayRise},
-        {"wallLoss", &e->s.wallLoss},
+        {"wallLoss", &e->s.wallLoss}, {"fingerLoss", &e->s.fingerLoss},
     };
     for (auto& x : floats) if (std::strcmp(name, x.k) == 0) { *x.p = f; return; }
     if (std::strcmp(name, "jetLpOrder") == 0) e->s.jetLpOrder = (int)v;
     else if (std::strcmp(name, "jetModel") == 0) e->s.jetModel = (int)v;
     else if (std::strcmp(name, "radiation") == 0) e->s.radiation = v != 0;
     else if (std::strcmp(name, "wallReleaseOnly") == 0) e->s.wallReleaseOnly = v != 0;
+    else if (std::strcmp(name, "outputPressure") == 0) e->s.outputPressure = v != 0;   // the three-hole pipes (2026-12-19)
     else if (std::strncmp(name, "sensor", 6) == 0 && name[6] >= '0' && name[6] <= '9') {   // a pipe: sensor<i> = WARBL sensor of hole i
         const int i = std::atoi(name + 6);
         if (i >= 0 && i < vw::kMaxHoles && v >= 0 && v <= vw::kWarblWhistleHoles) {

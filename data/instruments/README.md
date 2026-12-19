@@ -34,7 +34,10 @@ so loading copies them and the sound stays bit-identical.
   0.2.3 added `controls.foot` (a foot a sensor stops, the willow flutes). 0.2.4 added the optional `meta.page`.
   0.2.5 added the optional `exciter.breath_power` on `vw.flue/1` (engine 1.3.0): mouth pressure = `max_pressure_pa` x
   breath^`breath_power` (1 if absent). The willow flutes use 2, so breath sets the jet's speed and each harmonic gets
-  about the same share of the breath.
+  about the same share of the breath; so do the three-hole pipes.
+  0.2.6 added the optional `exciter.output_pressure` on `vw.flue/1` (engine 1.4.0): true makes the sound the window's
+  pressure, not its rate of change (false if absent), and `exciter.finger_loss`: a loss while a finger is part way over a
+  hole, a shunt conductance `finger_loss` x 4 o (1 - o) times the bore's (0 if absent). The three-hole pipes use both.
 - `id`, `version`: the file's name and its own date version.
 - `engine.model`: `vw.flue/1` (whistle, web/whistle-model.js), `vw.reed/1` (duduk, web/reed-model.js), `vw.chanter/1` (cornemuse chanter and drones, web/chanter-model.js). A model whose sound changes gets a new number. `engine.min_engine`: oldest engine build that plays the file.
 - `meta`: name, family, tuning, A4 pitch, description; `role: component` for a part such as a drone.

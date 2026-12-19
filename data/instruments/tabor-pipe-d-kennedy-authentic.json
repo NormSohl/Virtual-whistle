@@ -1,0 +1,77 @@
+{
+  "format": "vw-instrument",
+  "schema_version": "0.2.6",
+  "id": "tabor-pipe-d-kennedy-authentic",
+  "version": "2026.12.18",
+  "engine": {"model": "vw.flue/1", "min_engine": "1.4.0"},
+  "meta": {
+    "a4_hz": 440,
+    "name": "Kennedy 'Bampton' pipe in D, authentic (English fingering)",
+    "folder": ["Three-hole pipes"],
+    "page": "https://www.sohl.com/2026/11/30/playing-virtual-woodwind/three-hole-pipes/#kennedy-bampton-pipe-in-d",
+    "family": "three-hole pipe",
+    "tuning": "English fingering, its own pitch and temperament",
+    "description": "English morris tabor pipe after the Kennedy family's 'Bampton' pipe (Vaughan Williams Memorial Library), at Richard Sermon's measured sizes (Folk Music Journal, 2021), not refit."
+  },
+  "air": {"temp_c": 30, "dispersion": 0.996712, "wall_loss": 1, "wall_loss_mode": "always"},
+  "bore": {"origin": "window", "profile_mm": [[0, 8.5], [277, 8.5]]},
+  "holes": [
+    {"id": "thumb", "pos_mm": 195.5, "dia_mm": 5.5, "chimney_mm": 2.5, "side": "back"},
+    {"id": "index", "pos_mm": 218.5, "dia_mm": 6, "chimney_mm": 2.5, "side": "front"},
+    {"id": "middle", "pos_mm": 241, "dia_mm": 6, "chimney_mm": 2.5, "side": "front"}
+  ],
+  "exciter": {
+    "type": "jet",
+    "window_length_mm": 3.5,
+    "window_width_mm": 5.5,
+    "window_wall_mm": 1.5,
+    "window_scale": 1,
+    "max_pressure_pa": 3000,
+    "jet_ratio": 0.838098,
+    "jet_reflection": 1,
+    "jet_gain": -12.5645,
+    "noise_gain": 0.002,
+    "jet_offset": 0.209474,
+    "jet_strouhal": 0.07977,
+    "jet_lowpass_order": 2,
+    "jet_cutoff_hz": 8000,
+    "jet_delay_rise": 0.003,
+    "foot_loss": 1,
+    "radiation": true,
+    "breath_power": 2,
+    "output_pressure": true,
+    "finger_loss": 5
+  },
+  "controls": {
+    "holes": [
+      {"hole": "thumb", "sensor": "T", "curve": [[0, 0], [1, 1]]},
+      {"hole": "index", "sensor": "L1", "curve": [[0, 0], [1, 1]]},
+      {"hole": "middle", "sensor": "L2", "curve": [[0, 0], [1, 1]]}
+    ],
+    "breath": {"unit": "max_pressure", "gate_pa": 8, "pad_max": 1.25}
+  },
+  "fingerings": {
+    "notation": "warbl9",
+    "chart": [
+      {"note": "D6", "pattern": "xxx------", "breath_band": [0.24, 0.4]},
+      {"note": "E6", "pattern": "xxo------", "breath_band": [0.26, 0.44]},
+      {"note": "F#6", "pattern": "xoo------", "breath_band": [0.3, 0.48]},
+      {"note": "G6", "pattern": "ooo------", "breath_band": [0.32, 0.54]},
+      {"note": "A6", "pattern": "xxx------", "breath_band": [0.41, 0.57]},
+      {"note": "B6", "pattern": "xxo------", "breath_band": [0.46, 0.62]},
+      {"note": "C#7", "pattern": "xoo------", "breath_band": [0.5, 0.69]},
+      {"note": "D7", "pattern": "ooo------", "breath_band": [0.55, 0.77]},
+      {"note": "D7", "pattern": "xxx------", "breath_band": [0.57, 0.71]},
+      {"note": "E7", "pattern": "xxo------", "breath_band": [0.63, 0.81]},
+      {"note": "F#7", "pattern": "xoo------", "breath_band": [0.69, 0.88]},
+      {"note": "G7", "pattern": "ooo------", "breath_band": [0.78, 0.88]},
+      {"note": "A7", "pattern": "xxx------", "breath_band": [0.87, 1]}
+    ]
+  },
+  "output": {
+    "raw_peak": 60,
+    "target_peak": 1100,
+    "pitch_tracker": {"fmin": 900, "fmax": 4000},
+    "midi_center_note": 93
+  }
+}
