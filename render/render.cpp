@@ -153,6 +153,8 @@ int main(int argc, char** argv) {
     s.maxPressurePa = float(get("max_pressure_pa", s.maxPressurePa));
     s.wallLoss = float(get("wall_loss", s.wallLoss));
     s.wallReleaseOnly = get("wall_release_only", 0) != 0;
+    s.breathPower = float(get("breath_power", s.breathPower));
+    s.outputPressure = get("output_pressure", 0) != 0;
 
     int nCols = 0;
     auto rows = readControl(argv[2], nCols);

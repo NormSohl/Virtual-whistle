@@ -290,6 +290,8 @@ struct Settings {
     float jetDelayRise = 0.003f;  // max lengthening of the jet delay, samples per sample (at 96 kHz)
     float wallLoss = 0.f;         // frequency-dependent viscothermal wall losses: 0 off, 1 physical strength
     bool wallReleaseOnly = false; // experiment: wall losses only while breath is ~0 (note tails)
+    float breathPower = 1.f;      // mouth pressure = maxPressurePa * breath^breathPower (2: breath sets the jet speed)
+    bool outputPressure = false;  // true: sound = window pressure; false: its rate of change
 };
 
 // ------------------------------------------------------------- model
@@ -423,7 +425,7 @@ public:
         // Window end: wave returning from the bore, reflected through the
         // window inertance, plus the jet's contribution.
         const float aTop = lOut[0];
-        const float pressurePa = breath_ * s_.maxPressurePa;
+        const float pressurePa = (s_.breathPower == 1.f ? breath_ : std::pow(breath_, s_.breathPower)) * s_.maxPressurePa;
         const float ujet = std::sqrt(2.f * pressurePa / rho_);           // jet speed, m/s
         const float convect = (s_.jetModel == 2 ? 0.4f : 0.5f) * (ujet > 1e-3f ? ujet : 1e-3f);  // disturbance speed
         float jetDelaySamples = s_.jetRatio * (g_.windowLength / convect) * fs;
@@ -511,7 +513,7 @@ public:
         // strength grows with jet speed and frequency; levelComp evens that out
         // (a mixing choice, not physics) so low notes aren't buried.
         const float pWin = aTop + pTopOut;
-        float out = dc_.process(pWin - lastWin_);
+        float out = dc_.process(s_.outputPressure ? pWin : pWin - lastWin_);
         lastWin_ = pWin;
         if (s_.levelComp > 0.f) {
             const float drive = (ujet > 0.5f ? ujet : 0.5f) * (s_.sampleRate / jetDelaySamples);
