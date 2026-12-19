@@ -303,7 +303,7 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
       <p class="note how" data-for="galoubetFabre"><b>Galoubet in A, by M. Fabre</b>: a Provençal three-hole pipe with French fingering. Thumb (back), L1 and L2 only. All closed D, lift L2 for E, L1 too for F#, all open for G#; blow harder for the next register: A B C#, then all closed again for D, E F# G#, and A at the top. The bottom D is weak and a little flat, as on the real pipe.</p>
       <p class="note how" data-for="galoubetFabreMeasured"><b>Galoubet in A, by M. Fabre, authentic</b>: the same pipe at its measured sizes, not refit, so it plays at its own pitch (its A about 30 cents below 440) with its own uneven steps. Same French fingering as the A 440 version, but no top G#: all open, it jumps from E straight to a sharp A.</p>
       <p class="note how" data-for="taborPipeKennedyMeasured"><b>Kennedy 'Bampton' pipe in D, authentic</b>: the same pipe at Sermon's measured sizes, not refit. Its whole tones are narrow and its F# and C# are well flat, as Sermon found on the real pipe. Same fingering as the A 440 version.</p>
-      <p class="note how" data-for="willowFluteD"><b>Willow flute in D</b> (seljefløyte, sälgflöjt, videflöjt): no finger holes. Your finger over the foot, the bell sensor, stops the end, and breath picks the harmonic. Open, harder and harder: D5 A5 D6 F#6 A6 C7 D7 E7 F#7. Stopped, the pipe sounds an octave lower on odd harmonics only, so its notes fall between the open ones: A4 F#5 C6 E6 G#6 B6 C#7 D#7 F7. The tuning is natural, not equal: the C is low, the G# sits between G and G#, and the B is low. Half covering the foot bends the note between the two. Each band is one note, gentlest at the bottom. Sizes are typical ones for now (565 mm, 14 mm bore).</p>
+      <p class="note how" data-for="willowFluteD"><b>Willow flute in D</b> (seljefløyte, sälgflöjt, videflöjt): no finger holes. Your finger over the foot, the bell sensor, stops the end, and breath picks the harmonic. Open, harder and harder: D5 A5 D6 F#6 A6 C7 D7 E7 F#7. Stopped, the pipe sounds an octave lower on odd harmonics only, so its notes fall between the open ones: A4 F#5 C6 E6 G#6 B6 C#7 D#7 F7. The tuning is natural, not equal: the C is low, the G# sits between G and G#, and the B is low. The foot is open or stopped, nothing in between, so the note changes cleanly. Each band is one note, gentlest at the bottom. Sizes are typical ones for now (565 mm, 14 mm bore).</p>
       <p class="note how" data-for="willowFluteC"><b>Willow flute in C</b>, after the 656 mm flute in Bobinska and Buikis's study of the willow flute: played like the one in D, a whole tone lower. Open, harder and harder: C5 G5 C6 E6 G6 Bb6 C7 D7 E7. Stopped: G4 E5 Bb5 D6 F#6 A6 B6 C#7 Eb7. The tuning is natural: the Bb is low, the F# sits between F and F#, and the A is low. The study gives no bore, so its bore and window are the D flute's scaled up (15.7 mm bore).</p>
       <p class="note how" data-for="dudukX"><b>Duduk (A), extended</b> has no bell hole: 7 fingers and the thumb, with forked fingerings for A#3, C4, D#4, F4 and G4 (see the note keys); below G#3, half-hole R4 (F3 a crack, F#3 a little, G3 about a third) or bend down with the lip.</p>
       <p class="note how" data-for="duduk dudukX"><b>Dam</b>: a second duduk held on one note by its own player, steady; it starts when you start and plays on for a second after you stop, then dies away. The tonic (A3) is the tradition. Its slider sets the loudness (0 turns it off), with a <b>Mute</b> button at its start; it sets the mix only, and MIDI out follows the melody only.</p>
@@ -586,6 +586,7 @@ const VW_FOOT_SEAL = 1e-8;
 // loud and then softer, fell into a rough multiphonic and noise (0.83 to 0.2 on the way down); with it each harmonic
 // steps down to the next, as the open series does. Scaled by the cover, so an open end is unchanged.
 const VW_FOOT_ABSORB = 0.03;
+const VW_FOOT_RAMP_MS = 2;   // how fast the model's foot follows a change of cover
 
 // Finger glide (2026-12-02, Norm: the model must follow the fingers, not lag them). A hole may move its
 // whole travel in 2 ms (one WARBL sensor frame); the 15 % nearest closed takes 4 ms, opening or
@@ -628,7 +629,7 @@ class VwWhistle {
     this.jetDelay = new VwDelay();
     this.holeFilt = Array.from({ length: this.nh }, () => new VwBiquad());
     this.open = new Float64Array(this.nh);
-    this.windowFilt = new VwBiquad(); this.footFilt = new VwBiquad(); this.footCover = 0;
+    this.windowFilt = new VwBiquad(); this.footFilt = new VwBiquad(); this.footCover = 0; this.footTarget = 0;
     this.dc = new VwDc(); this.vWinDc = new VwDc();
     this.leakDc = 0;
     this.breath = 0; this.lastWin = 0; this.jetLp = 0; this.jetLp2 = 0;
@@ -679,6 +680,7 @@ class VwWhistle {
 
   process() {
     const S = this.s, g = this.g, fs = S.sampleRate;
+    if (this.footCover !== this.footTarget) this.stepFoot();
     for (let k = 0; k < this.nh + 1; k++) {
       this.rOut[k] = this.right[k].read(this.segDelay[k]);
       this.lOut[k] = this.left[k].read(this.segDelay[k]);
@@ -775,10 +777,19 @@ class VwWhistle {
   // end (willow flute; Norm 2026-12-16) leaves an orifice of area (1 - cover) of the bore's: its mass grows as
   // 1 / sqrt(open area), so the reflection turns from -1 (open) to +1 (stopped) with little loss and the pitch slides
   // from the open series to the stopped one an octave lower. Same filter form at every cover; nothing switches.
+  // A change of cover moves there over VW_FOOT_RAMP_MS (Norm 2026-12-18: switching with the bell clanked). Slowly shading
+  // the end sweeps the mode series through a region where the jet jumps up to high partials and can stay there
+  // squealing after the end is shut; a quick 2 ms move gets past it every time (docs/results/2026-12-18-willow-foot-switch.md).
+  // force: there at once (a new instrument).
   setFootCover(cover, force = false) {
     cover = Math.min(1, Math.max(0, cover));
-    if (!force && Math.abs(cover - this.footCover) < 1e-4) return;
-    this.footCover = cover;
+    if (force) { this.footTarget = this.footCover = cover; this.designFoot(); return; }
+    if (Math.abs(cover - this.footTarget) < 1e-4) return;
+    this.footTarget = cover;
+  }
+  stepFoot() {   // once a sample, while the cover is on its way
+    const step = 1 / (VW_FOOT_RAMP_MS * 0.001 * this.s.sampleRate), d = this.footTarget - this.footCover;
+    this.footCover = Math.abs(d) <= step ? this.footTarget : this.footCover + (d > 0 ? step : -step);
     this.designFoot();
   }
 
@@ -1050,7 +1061,7 @@ function vwMakeVariant(mode, sampleRate, inst = 'generationD') {
   return { w, rawGain: p.rawGain };
 }
 
-if (typeof module !== 'undefined') module.exports = { VW_WILLOW_C, VW_WILLOW_C_SETTINGS, VW_WILLOW_C_RAW_PEAK, VW_WILLOW_C_CHART, vwWillowFluteC, VW_WILLOW_D, VW_WILLOW_D_SETTINGS, VW_WILLOW_D_RAW_PEAK, VW_WILLOW_FOOT_CURVE, VW_WILLOW_D_CHART, vwWillowFluteD, VW_FOOT_SEAL, VW_FOOT_ABSORB, VW_TABOR_D, VW_TABOR_D_SETTINGS, VW_TABOR_D_RAW_PEAK, VW_TABOR_D_CHART, vwTaborPipeD, VW_TABOR_KENNEDY, VW_TABOR_KENNEDY_SETTINGS, VW_TABOR_KENNEDY_RAW_PEAK, VW_TABOR_KENNEDY_CHART, vwTaborPipeKennedy, VW_GALOUBET_FABRE, VW_GALOUBET_FABRE_SETTINGS, VW_GALOUBET_FABRE_RAW_PEAK, VW_GALOUBET_FABRE_CHART, vwGaloubetFabre, VW_GALOUBET_FABRE_MEASURED, VW_GALOUBET_FABRE_MEASURED_RAW_PEAK, VW_GALOUBET_FABRE_MEASURED_CHART, vwGaloubetFabreMeasured, VW_TABOR_KENNEDY_MEASURED, VW_TABOR_KENNEDY_MEASURED_RAW_PEAK, VW_TABOR_KENNEDY_MEASURED_CHART, vwTaborPipeKennedyMeasured, vwPipeGeometry, vwFingerStep, vwFingerSteps, VW_FINGER_MS, VW_TAIL, VW_TAIL_MS, VwWhistle, vwGenerationD, vwGenerationDLowC, VW_INSTRUMENTS, VW_DEFAULT_SETTINGS, VW_MAX_HOLES, VW_HOLE_LEAK, vwFitWallLoss, VW_PRESETS, vwMakeVariant };
+if (typeof module !== 'undefined') module.exports = { VW_WILLOW_C, VW_WILLOW_C_SETTINGS, VW_WILLOW_C_RAW_PEAK, VW_WILLOW_C_CHART, vwWillowFluteC, VW_WILLOW_D, VW_WILLOW_D_SETTINGS, VW_WILLOW_D_RAW_PEAK, VW_WILLOW_FOOT_CURVE, VW_WILLOW_D_CHART, vwWillowFluteD, VW_FOOT_SEAL, VW_FOOT_ABSORB, VW_FOOT_RAMP_MS, VW_TABOR_D, VW_TABOR_D_SETTINGS, VW_TABOR_D_RAW_PEAK, VW_TABOR_D_CHART, vwTaborPipeD, VW_TABOR_KENNEDY, VW_TABOR_KENNEDY_SETTINGS, VW_TABOR_KENNEDY_RAW_PEAK, VW_TABOR_KENNEDY_CHART, vwTaborPipeKennedy, VW_GALOUBET_FABRE, VW_GALOUBET_FABRE_SETTINGS, VW_GALOUBET_FABRE_RAW_PEAK, VW_GALOUBET_FABRE_CHART, vwGaloubetFabre, VW_GALOUBET_FABRE_MEASURED, VW_GALOUBET_FABRE_MEASURED_RAW_PEAK, VW_GALOUBET_FABRE_MEASURED_CHART, vwGaloubetFabreMeasured, VW_TABOR_KENNEDY_MEASURED, VW_TABOR_KENNEDY_MEASURED_RAW_PEAK, VW_TABOR_KENNEDY_MEASURED_CHART, vwTaborPipeKennedyMeasured, vwPipeGeometry, vwFingerStep, vwFingerSteps, VW_FINGER_MS, VW_TAIL, VW_TAIL_MS, VwWhistle, vwGenerationD, vwGenerationDLowC, VW_INSTRUMENTS, VW_DEFAULT_SETTINGS, VW_MAX_HOLES, VW_HOLE_LEAK, vwFitWallLoss, VW_PRESETS, vwMakeVariant };
 
 // JavaScript port of dsp/reed.hpp (reed exciter + reed instrument), plus the duduk's control layer for
 // the play page (VwDuduk: breath map, lip bends). Kept line-for-line close to the C++ so the two can be
@@ -2218,12 +2229,18 @@ const isPipe = () => !!VW_INSTRUMENTS[inst].sensors;
 // Willow flute: no finger holes; its foot sensor (the bell) stops the end, through a curve from the sensor's coverage
 // to the finger's cover (an end only changes pitch when nearly covered). Its chart letter follows the holes'.
 const hasFoot = () => !!VW_INSTRUMENTS[inst].foot;
-let footCurve = null, footCurveFor = null;
+// Norm 2026-12-18 (switching with the bell clanked): the foot is a switch with a dead band, shut once the bell reads
+// past 60 % covered, open again below 40 %, so a finger on its way or a sensor near its threshold never holds the end
+// part shut (the model then glides there in 2 ms, VW_FOOT_RAMP_MS). The data's curve still maps the switch's 0 and 1.
+let footCurve = null, footCurveFor = null, footShut = false;
+const FOOT_SHUT = 0.6, FOOT_OPEN = 0.4;
 function footCover() {
   const ft = VW_INSTRUMENTS[inst].foot;
   if (!ft) return 0;
   if (footCurveFor !== ft) { footCurve = vwCurve(ft.curve); footCurveFor = ft; }
-  return clamp01(footCurve(clamp01(bellCov)));
+  const c = clamp01(bellCov);
+  if (c >= FOOT_SHUT) footShut = true; else if (c <= FOOT_OPEN) footShut = false;
+  return clamp01(footCurve(footShut ? 1 : 0));
 }
 const thumbPlayed = () => isReed() || (isPipe() && VW_INSTRUMENTS[inst].sensors.includes('T'));
 const PIPE_FINGERS = ['L1', 'L2', 'L3', 'R1', 'R2', 'R3', 'R4'];
@@ -3502,6 +3519,7 @@ const VW_FOOT_SEAL = 1e-8;
 // loud and then softer, fell into a rough multiphonic and noise (0.83 to 0.2 on the way down); with it each harmonic
 // steps down to the next, as the open series does. Scaled by the cover, so an open end is unchanged.
 const VW_FOOT_ABSORB = 0.03;
+const VW_FOOT_RAMP_MS = 2;   // how fast the model's foot follows a change of cover
 
 // Finger glide (2026-12-02, Norm: the model must follow the fingers, not lag them). A hole may move its
 // whole travel in 2 ms (one WARBL sensor frame); the 15 % nearest closed takes 4 ms, opening or
@@ -3544,7 +3562,7 @@ class VwWhistle {
     this.jetDelay = new VwDelay();
     this.holeFilt = Array.from({ length: this.nh }, () => new VwBiquad());
     this.open = new Float64Array(this.nh);
-    this.windowFilt = new VwBiquad(); this.footFilt = new VwBiquad(); this.footCover = 0;
+    this.windowFilt = new VwBiquad(); this.footFilt = new VwBiquad(); this.footCover = 0; this.footTarget = 0;
     this.dc = new VwDc(); this.vWinDc = new VwDc();
     this.leakDc = 0;
     this.breath = 0; this.lastWin = 0; this.jetLp = 0; this.jetLp2 = 0;
@@ -3595,6 +3613,7 @@ class VwWhistle {
 
   process() {
     const S = this.s, g = this.g, fs = S.sampleRate;
+    if (this.footCover !== this.footTarget) this.stepFoot();
     for (let k = 0; k < this.nh + 1; k++) {
       this.rOut[k] = this.right[k].read(this.segDelay[k]);
       this.lOut[k] = this.left[k].read(this.segDelay[k]);
@@ -3691,10 +3710,19 @@ class VwWhistle {
   // end (willow flute; Norm 2026-12-16) leaves an orifice of area (1 - cover) of the bore's: its mass grows as
   // 1 / sqrt(open area), so the reflection turns from -1 (open) to +1 (stopped) with little loss and the pitch slides
   // from the open series to the stopped one an octave lower. Same filter form at every cover; nothing switches.
+  // A change of cover moves there over VW_FOOT_RAMP_MS (Norm 2026-12-18: switching with the bell clanked). Slowly shading
+  // the end sweeps the mode series through a region where the jet jumps up to high partials and can stay there
+  // squealing after the end is shut; a quick 2 ms move gets past it every time (docs/results/2026-12-18-willow-foot-switch.md).
+  // force: there at once (a new instrument).
   setFootCover(cover, force = false) {
     cover = Math.min(1, Math.max(0, cover));
-    if (!force && Math.abs(cover - this.footCover) < 1e-4) return;
-    this.footCover = cover;
+    if (force) { this.footTarget = this.footCover = cover; this.designFoot(); return; }
+    if (Math.abs(cover - this.footTarget) < 1e-4) return;
+    this.footTarget = cover;
+  }
+  stepFoot() {   // once a sample, while the cover is on its way
+    const step = 1 / (VW_FOOT_RAMP_MS * 0.001 * this.s.sampleRate), d = this.footTarget - this.footCover;
+    this.footCover = Math.abs(d) <= step ? this.footTarget : this.footCover + (d > 0 ? step : -step);
     this.designFoot();
   }
 
@@ -3966,7 +3994,7 @@ function vwMakeVariant(mode, sampleRate, inst = 'generationD') {
   return { w, rawGain: p.rawGain };
 }
 
-if (typeof module !== 'undefined') module.exports = { VW_WILLOW_C, VW_WILLOW_C_SETTINGS, VW_WILLOW_C_RAW_PEAK, VW_WILLOW_C_CHART, vwWillowFluteC, VW_WILLOW_D, VW_WILLOW_D_SETTINGS, VW_WILLOW_D_RAW_PEAK, VW_WILLOW_FOOT_CURVE, VW_WILLOW_D_CHART, vwWillowFluteD, VW_FOOT_SEAL, VW_FOOT_ABSORB, VW_TABOR_D, VW_TABOR_D_SETTINGS, VW_TABOR_D_RAW_PEAK, VW_TABOR_D_CHART, vwTaborPipeD, VW_TABOR_KENNEDY, VW_TABOR_KENNEDY_SETTINGS, VW_TABOR_KENNEDY_RAW_PEAK, VW_TABOR_KENNEDY_CHART, vwTaborPipeKennedy, VW_GALOUBET_FABRE, VW_GALOUBET_FABRE_SETTINGS, VW_GALOUBET_FABRE_RAW_PEAK, VW_GALOUBET_FABRE_CHART, vwGaloubetFabre, VW_GALOUBET_FABRE_MEASURED, VW_GALOUBET_FABRE_MEASURED_RAW_PEAK, VW_GALOUBET_FABRE_MEASURED_CHART, vwGaloubetFabreMeasured, VW_TABOR_KENNEDY_MEASURED, VW_TABOR_KENNEDY_MEASURED_RAW_PEAK, VW_TABOR_KENNEDY_MEASURED_CHART, vwTaborPipeKennedyMeasured, vwPipeGeometry, vwFingerStep, vwFingerSteps, VW_FINGER_MS, VW_TAIL, VW_TAIL_MS, VwWhistle, vwGenerationD, vwGenerationDLowC, VW_INSTRUMENTS, VW_DEFAULT_SETTINGS, VW_MAX_HOLES, VW_HOLE_LEAK, vwFitWallLoss, VW_PRESETS, vwMakeVariant };
+if (typeof module !== 'undefined') module.exports = { VW_WILLOW_C, VW_WILLOW_C_SETTINGS, VW_WILLOW_C_RAW_PEAK, VW_WILLOW_C_CHART, vwWillowFluteC, VW_WILLOW_D, VW_WILLOW_D_SETTINGS, VW_WILLOW_D_RAW_PEAK, VW_WILLOW_FOOT_CURVE, VW_WILLOW_D_CHART, vwWillowFluteD, VW_FOOT_SEAL, VW_FOOT_ABSORB, VW_FOOT_RAMP_MS, VW_TABOR_D, VW_TABOR_D_SETTINGS, VW_TABOR_D_RAW_PEAK, VW_TABOR_D_CHART, vwTaborPipeD, VW_TABOR_KENNEDY, VW_TABOR_KENNEDY_SETTINGS, VW_TABOR_KENNEDY_RAW_PEAK, VW_TABOR_KENNEDY_CHART, vwTaborPipeKennedy, VW_GALOUBET_FABRE, VW_GALOUBET_FABRE_SETTINGS, VW_GALOUBET_FABRE_RAW_PEAK, VW_GALOUBET_FABRE_CHART, vwGaloubetFabre, VW_GALOUBET_FABRE_MEASURED, VW_GALOUBET_FABRE_MEASURED_RAW_PEAK, VW_GALOUBET_FABRE_MEASURED_CHART, vwGaloubetFabreMeasured, VW_TABOR_KENNEDY_MEASURED, VW_TABOR_KENNEDY_MEASURED_RAW_PEAK, VW_TABOR_KENNEDY_MEASURED_CHART, vwTaborPipeKennedyMeasured, vwPipeGeometry, vwFingerStep, vwFingerSteps, VW_FINGER_MS, VW_TAIL, VW_TAIL_MS, VwWhistle, vwGenerationD, vwGenerationDLowC, VW_INSTRUMENTS, VW_DEFAULT_SETTINGS, VW_MAX_HOLES, VW_HOLE_LEAK, vwFitWallLoss, VW_PRESETS, vwMakeVariant };
 
 // JavaScript port of dsp/reed.hpp (reed exciter + reed instrument), plus the duduk's control layer for
 // the play page (VwDuduk: breath map, lip bends). Kept line-for-line close to the C++ so the two can be
