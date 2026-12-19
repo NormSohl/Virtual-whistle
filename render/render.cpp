@@ -158,6 +158,9 @@ int main(int argc, char** argv) {
     s.fingerLoss = float(get("finger_loss", s.fingerLoss));
     s.breathOffset = float(get("breath_offset", s.breathOffset));
     s.jetOnset = float(get("jet_onset", s.jetOnset));
+    s.jetPolesOnDeflection = int(get("jet_poles_on_deflection", s.jetPolesOnDeflection));
+    s.jetPostRatio = float(get("jet_post_ratio", s.jetPostRatio));
+    s.outputFlow = get("output_flow", 0) != 0;
 
     int nCols = 0;
     auto rows = readControl(argv[2], nCols);

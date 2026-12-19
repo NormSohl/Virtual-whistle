@@ -41,6 +41,12 @@ so loading copies them and the sound stays bit-identical.
   0.2.7 added the optional `exciter.breath_offset` and `exciter.jet_onset` on `vw.flue/1` (engine 1.5.0): mouth pressure =
   `max_pressure_pa` x (breath - `breath_offset`)^`breath_power`, none below the offset (0 if absent); `jet_onset` scales the
   F dU part of the jet's flow source, a kick as the jet's speed changes (0 if absent). The three-hole pipes use 0.15 and 1.
+  0.2.8 added the optional `exciter.jet_poles_on_deflection`, `exciter.jet_post_ratio` and `exciter.output_flow` on
+  `vw.flue/1` (engine 1.6.0): how many of the `jet_strouhal` poles act on the jet's deflection before the labium splits the
+  flow (0 if absent: all on the split flow); `jet_post_ratio` > 0 gives the split flow two poles of its own at that many
+  times the `jet_strouhal` edge (0 if absent); `output_flow` true makes the sound the rate of change of the flow out of the
+  window (false if absent). A non-pipe `vw.flue/1` file's `target_peak / raw_peak` now scales its output too (it was always 1).
+  Generation D and its low C use all three, refit to Norm's recordings (docs/results/2026-12-19-whistle-jet-refit.md).
 - `id`, `version`: the file's name and its own date version.
 - `engine.model`: `vw.flue/1` (whistle, web/whistle-model.js), `vw.reed/1` (duduk, web/reed-model.js), `vw.chanter/1` (cornemuse chanter and drones, web/chanter-model.js). A model whose sound changes gets a new number. `engine.min_engine`: oldest engine build that plays the file.
 - `meta`: name, family, tuning, A4 pitch, description; `role: component` for a part such as a drone.
