@@ -428,7 +428,7 @@ function vwTaborPipeD() {
 // sweetly", and ivory has an extremely smooth, dense bore): the generationDWall jet below, with full physical wall
 // losses all the time, whatever the page's wall mode (ownVoice). rawGain matches its loudest notes to the whistles'.
 const VW_TABOR_D_SETTINGS = { dispersion: 0.996712, jetRatio: 0.838098, jetGain: -12.5645, jetOffset: 0.209474, jetStrouhal: 0.07977, wallLoss: 1,
-  breathPower: 2, outputPressure: true, fingerLoss: 5 };   // Norm 2026-12-18: wider low-note breath range, louder; see docs/decisions.md
+  breathPower: 2, outputPressure: true };   // Norm 2026-12-18: wider low-note breath range, louder; see docs/decisions.md
 const VW_TABOR_D_RAW_PEAK = 47;   // raw model peak near the top of its range (G7 ~84, A7 ~79; window pressure out; 0.7 of the top for a louder dance pipe)
 // Chart: [note, pattern thumb-L1-L2 ('x' closed), breath band (fraction of 1500 Pa)] in scale order. Bands: an upward
 // breath staircase per fingering at 96 kHz, the steps within 35 cents of the note around its scale breath. With

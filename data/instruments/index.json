@@ -40,7 +40,7 @@
       "min_engine": "1.4.0",
       "url": "tabor-pipe-d-potter.json",
       "bytes": 3160,
-      "sha256": "3f3fafc24cbf063e9b410a19b5d91f7dd1279a5db1ea7bd8ec2edcbb8579862e"
+      "sha256": "6f0e185734f597ab4d38508969a0ef9a9603ecc9b944a7b97e4033f435068a0e"
     },
     {
       "id": "tabor-pipe-d-kennedy",
@@ -53,7 +53,7 @@
       "min_engine": "1.4.0",
       "url": "tabor-pipe-d-kennedy.json",
       "bytes": 3222,
-      "sha256": "afc727483ba4763047fbfcb11199cf77b7007e2f4a1685934298b5195efc490e"
+      "sha256": "9ea3ecf06d72b3f8c77c657bb932678289e7d1b73cc5ebb8cf69ea3aea84542f"
     },
     {
       "id": "tabor-pipe-d-kennedy-authentic",
@@ -66,7 +66,7 @@
       "min_engine": "1.4.0",
       "url": "tabor-pipe-d-kennedy-authentic.json",
       "bytes": 3223,
-      "sha256": "2fa9646994159235f5187229f8994916a33e0594c7a04b49df95469c86db03c3"
+      "sha256": "0e7338e44460dabd227d1594375ed739175debe5d36ed9aea01eec2440fd166d"
     },
     {
       "id": "galoubet-a-fabre",
@@ -79,7 +79,7 @@
       "min_engine": "1.4.0",
       "url": "galoubet-a-fabre.json",
       "bytes": 3076,
-      "sha256": "42d456cc79b8c0509c1565a5846797b555227ccca05f771129370f80220ee1b4"
+      "sha256": "c0c94d6ac85102bd9145bdf8986c85275c2ca303f5323f227e7d901158f7ed01"
     },
     {
       "id": "galoubet-a-fabre-authentic",
@@ -92,7 +92,7 @@
       "min_engine": "1.4.0",
       "url": "galoubet-a-fabre-authentic.json",
       "bytes": 3001,
-      "sha256": "ce44bcb641c7f64b86a8c40907b4d24982aacb12df5a4506803a429a1a5fb1e2"
+      "sha256": "eae5c6fb9b7909cb67a52d8521b7c60de813b31a49d62bf6e72ac4d0699d0d17"
     },
     {
       "id": "willow-flute-d",
