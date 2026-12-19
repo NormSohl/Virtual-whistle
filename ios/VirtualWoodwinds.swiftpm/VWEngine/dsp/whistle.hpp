@@ -32,6 +32,7 @@ constexpr double kHoleLeak = 1.0;
 constexpr double kFootSeal = 1e-8;
 constexpr double kFootAbsorb = 0.03;
 constexpr float kFootRampMs = 10.f;   // how long a finger takes to close or open the foot (JS VW_FOOT_RAMP_MS)
+constexpr float kFootHoldMs = 5.f;    // how long it rests half way, where the end soaks up the old note (JS VW_FOOT_HOLD_MS)
 
 // ------------------------------------------------------------- delay line
 
@@ -293,6 +294,7 @@ struct Settings {
     float jetStrouhal = 0.2f;    // >0: jet lowpass cutoff = jetStrouhal * U / window length
     int jetLpOrder = 2;          // 1 or 2 poles
     float maxPressurePa = 1500.f; // breath 1.0 corresponds to this mouth pressure
+    float breathPower = 1.f;      // mouth pressure = maxPressurePa * breath^breathPower; 2: breath sets the jet's speed (willow)
     float jetDelayRise = 0.003f;  // max lengthening of the jet delay, samples per sample (at 96 kHz)
     float wallLoss = 0.f;         // frequency-dependent viscothermal wall losses: 0 off, 1 physical strength
     bool wallReleaseOnly = false; // experiment: wall losses only while breath is ~0 (note tails)
@@ -344,14 +346,14 @@ public:
         footFilt_.reset();
         footStop_.reset();
         footLive_ = false;
-        footCover_ = footTarget_ = 0.f;
+        footCover_ = footTarget_ = 0.f; footHold_ = 0;
         for (auto& f : wallR_) f.reset();
         for (auto& f : wallL_) f.reset();
         dc_ = DcBlock();
         vWinDc_ = DcBlock();
         topLeak_ = Leak();
         lastWin_ = 0.f;
-        breath_ = 0.f;
+        breath_ = 0.f; pBreath_ = 0.f;
         wallMix_ = 0.f;
         if (!ok) return false;
         setWallLoss(s.wallLoss, s.wallReleaseOnly);
@@ -400,14 +402,25 @@ public:
     int numHoles() const { return nh_; }
 
     // Breath 0..1 (fraction of maxPressurePa).
-    void setBreath(float b) { breath_ = b < 0.f ? 0.f : b; }
+    void setBreath(float b) {
+        breath_ = b < 0.f ? 0.f : b;
+        pBreath_ = s_.breathPower == 1.f ? breath_ : std::pow(breath_, s_.breathPower);
+    }
 
     float process() {
         if (!valid_) return 0.f;
         const float fs = s_.sampleRate;
         if (footCover_ != footTarget_) {   // the finger on its way (JS stepFoot)
-            const float step = 1.f / (kFootRampMs * 0.001f * fs), d = footTarget_ - footCover_;
-            footCover_ = std::fabs(d) <= step ? footTarget_ : footCover_ + (d > 0.f ? step : -step);
+            if (footHold_ > 0) --footHold_;   // resting half way (JS stepFoot)
+            else {
+                const float step = 1.f / (kFootRampMs * 0.001f * fs), d = footTarget_ - footCover_;
+                float u = std::fabs(d) <= step ? footTarget_ : footCover_ + (d > 0.f ? step : -step);
+                if ((footCover_ - 0.5f) * (u - 0.5f) < 0.f || (u == 0.5f && footCover_ != 0.5f)) {
+                    u = 0.5f;
+                    footHold_ = (int)std::lround(kFootHoldMs * 0.001f * fs);
+                }
+                footCover_ = u;
+            }
         }
 
         // Read every wave arriving at a boundary this sample.
@@ -436,7 +449,7 @@ public:
         // Window end: wave returning from the bore, reflected through the
         // window inertance, plus the jet's contribution.
         const float aTop = lOut[0];
-        const float pressurePa = breath_ * s_.maxPressurePa;
+        const float pressurePa = pBreath_ * s_.maxPressurePa;
         const float ujet = std::sqrt(2.f * pressurePa / rho_);           // jet speed, m/s
         const float convect = (s_.jetModel == 2 ? 0.4f : 0.5f) * (ujet > 1e-3f ? ujet : 1e-3f);  // disturbance speed
         float jetDelaySamples = s_.jetRatio * (g_.windowLength / convect) * fs;
@@ -454,7 +467,7 @@ public:
             // STK-style flute jet (Cook): breath minus the returning bore wave
             // passes through the jet delay and a cubic nonlinearity. Breath sets
             // the operating point and, through jet speed, the delay.
-            const float pd = breath_ * (1.f + s_.noiseGain * white()) - s_.jetReflection * aTop;
+            const float pd = pBreath_ * (1.f + s_.noiseGain * white()) - s_.jetReflection * aTop;
             jetDelay_.write(pd);
             float jx = jetDelay_.read(jetDelaySamples);
             jx = jx > 1.f ? 1.f : (jx < -1.f ? -1.f : jx);
@@ -490,7 +503,7 @@ public:
             const float deflect = -s_.jetReflection * aTop + s_.noiseGain * white();
             jetDelay_.write(deflect);
             const float jx = jetDelay_.read(jetDelaySamples);
-            jet = s_.jetGain * std::sqrt(breath_) * std::tanh(jx + s_.jetOffset);
+            jet = s_.jetGain * std::sqrt(pBreath_) * std::tanh(jx + s_.jetOffset);
         }
         // Jets only amplify over a limited band; one-pole lowpass on the drive.
         // With jetStrouhal > 0 the band edge follows jet speed (f ~ St U / W):
@@ -546,7 +559,7 @@ public:
     void setFootCover(float cover, bool force = false) {
         cover = cover < 0.f ? 0.f : (cover > 1.f ? 1.f : cover);
         if (cover > 0.f && !footLive_) { designFootFilter(footStop_, 1.0); footStop_.reset(); footLive_ = true; }
-        if (force) { footTarget_ = footCover_ = cover; return; }
+        if (force) { footTarget_ = footCover_ = cover; footHold_ = 0; return; }
         footTarget_ = cover;
     }
     float footCover() const { return footCover_; }
@@ -620,9 +633,10 @@ private:
     Biquad windowFilt_, footFilt_, footStop_;
     bool footLive_ = false;
     float footCover_ = 0.f, footTarget_ = 0.f;
+    int footHold_ = 0;   // samples left resting half way
     DelayLine<kJetN> jetDelay_;
     DcBlock dc_;
-    float breath_ = 0.f, lastWin_ = 0.f;
+    float breath_ = 0.f, pBreath_ = 0.f, lastWin_ = 0.f;
     float jetLp_ = 0.f, jetLpCoef_ = 0.f;
     float lastTopOut_ = 0.f, lastSplit_ = 0.f, lastBreathForLp_ = -1.f, jetLp2_ = 0.f;
     DcBlock vWinDc_;

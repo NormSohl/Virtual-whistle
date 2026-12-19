@@ -493,7 +493,7 @@ void vw_engine_flue_param(vw_engine* e, const char* name, double v) {
         {"lossRefHz", &e->s.lossRefHz}, {"levelComp", &e->s.levelComp}, {"vortexLoss", &e->s.vortexLoss},
         {"jetRatio", &e->s.jetRatio}, {"jetReflection", &e->s.jetReflection}, {"jetGain", &e->s.jetGain},
         {"noiseGain", &e->s.noiseGain}, {"jetOffset", &e->s.jetOffset}, {"jetCutoffHz", &e->s.jetCutoffHz},
-        {"jetStrouhal", &e->s.jetStrouhal}, {"maxPressurePa", &e->s.maxPressurePa}, {"jetDelayRise", &e->s.jetDelayRise},
+        {"jetStrouhal", &e->s.jetStrouhal}, {"maxPressurePa", &e->s.maxPressurePa}, {"breathPower", &e->s.breathPower}, {"jetDelayRise", &e->s.jetDelayRise},
         {"wallLoss", &e->s.wallLoss},
     };
     for (auto& x : floats) if (std::strcmp(name, x.k) == 0) { *x.p = f; return; }
