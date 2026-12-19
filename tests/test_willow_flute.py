@@ -43,7 +43,7 @@ def test_stopped_foot_is_an_octave_down(key):
     # The lowest stable notes: open h2 (D5 or C5) and stopped h3 (A4 or G4) a fifth below it; stopped f0 = open f0 / 2.
     out = run("""
       const T = require('./tune/willow_flute.js');
-      const [o] = T.sweep(0, T.DEF, [0.045]), [s] = T.sweep(1, T.DEF, [0.03]);
+      const [o] = T.sweep(0, T.DEF, [0.237]), [s] = T.sweep(1, T.DEF, [0.194]);
       console.log(JSON.stringify([o.f / 2, s.f / 3]));""", key)
     open_f0, stopped_f0 = out
     ratio_cents = 1200 * __import__("math").log2(open_f0 / stopped_f0)
@@ -68,10 +68,27 @@ def test_loader_checks_the_foot():
       const bad = (edit) => { const g = JSON.parse(JSON.stringify(f)); edit(g); return L.vwCheckInstrument(g).length > 0; };
       console.log(JSON.stringify({ good: L.vwCheckInstrument(f), thumb: bad((g) => { g.controls.foot.sensor = 'T'; }),
         curve: bad((g) => { g.controls.foot.curve = [[0, 0], [0, 1]]; }), range: bad((g) => { g.controls.foot.curve[1][1] = 1.5; }),
-        oldEngine: f.engine.min_engine }));""")
+        power: bad((g) => { g.exciter.breath_power = 0; }), oldEngine: f.engine.min_engine }));""")
     assert out["good"] == []
-    assert out["thumb"] and out["curve"] and out["range"]
-    assert out["oldEngine"] == "1.2.0"
+    assert out["thumb"] and out["curve"] and out["range"] and out["power"]
+    assert out["oldEngine"] == "1.3.0"
+
+
+def test_squared_breath_plays_the_same_pressures():
+    # Norm 2026-12-19, wider breath for the low notes: pressure = 2400 Pa x breath^2. At breath b it is the old linear
+    # 3000 Pa flute at b^2 / 1.25, so the model plays exactly as before; only where each note sits on the breath moved.
+    out = run("""
+      const M = require('./web/whistle-model.js');
+      const a = new M.VwWhistle(M.vwWillowFluteD(), Object.assign({ sampleRate: 96000 }, M.VW_WILLOW_D_SETTINGS));
+      const b = new M.VwWhistle(M.vwWillowFluteD(), { sampleRate: 96000, maxPressurePa: 3000, wallLoss: 1 });
+      let d = 0, pk = 0;
+      for (let i = 0; i < 96000; i++) {
+        const br = 0.2 + 0.6 * i / 96000;
+        if (i % 32 === 0) { a.setBreath(br); b.setBreath(br * br / 1.25); }
+        const x = a.process(), y = b.process(); d = Math.max(d, Math.abs(x - y)); pk = Math.max(pk, Math.abs(y));
+      }
+      console.log(JSON.stringify(d / pk));""")
+    assert out < 1e-6, out
 
 
 def test_c_flute_is_a_whole_tone_below_d():
@@ -80,6 +97,6 @@ def test_c_flute_is_a_whole_tone_below_d():
       const T = require('./tune/willow_flute.js'), M = require('./web/whistle-model.js');
       const d = Object.assign({}, M.VW_WILLOW_D, { settings: M.VW_WILLOW_D_SETTINGS });
       const c = Object.assign({}, M.VW_WILLOW_C, { settings: M.VW_WILLOW_C_SETTINGS });
-      const [a] = T.sweep(0, d, [0.18]), [b] = T.sweep(0, c, [0.18]);
+      const [a] = T.sweep(0, d, [0.474]), [b] = T.sweep(0, c, [0.474]);
       console.log(JSON.stringify(1200 * Math.log2(a.f / b.f)));""")
     assert abs(out - 200) < 15, out
