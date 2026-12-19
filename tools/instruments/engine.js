@@ -8,7 +8,7 @@ module.exports = function loadEngine(repo, filesDir) {
   const src = ['whistle-model.js', 'reed-model.js', 'chanter-model.js', 'pitch-tracker.js']
     .map((f) => fs.readFileSync(path.join(web, f), 'utf8')).join('\n');
   // Top-level const/class bindings are not context properties, so re-export the ones the tools need.
-  const names = ['VW_INSTRUMENTS', 'VW_DEFAULT_SETTINGS', 'VW_PRESETS', 'VwWhistle', 'vwGenerationD', 'vwGenerationDLowC', 'vwMakeVariant',
+  const names = ['VW_GENERATION_D_SETTINGS', 'VW_GENERATION_D_RAW_PEAK', 'VW_INSTRUMENTS', 'VW_DEFAULT_SETTINGS', 'VW_PRESETS', 'VwWhistle', 'vwGenerationD', 'vwGenerationDLowC', 'vwMakeVariant',
     'VW_REED_DEFAULT', 'VW_DUDUK_A', 'VW_DUDUK_X', 'vwDudukGeometry', 'VwDuduk', 'vwDudukBreath', 'VW_DAM_NOTES', 'VW_DAM_BREATH', 'VW_DAM_START', 'VW_DAM_HOLD_S',
     'VW_DOUBLE_REED_DEFAULT', 'VwCornemuse', 'VwChanter', 'VW_CORNEMUSE_C_STAPLE', 'VW_CORNEMUSE_C_STAPLE_EQUAL', 'VW_CORNEMUSE_G_STAPLE', 'VW_CORNEMUSE_G_STAPLE_EQUAL',
     'VW_CORNEMUSE_OCT_BREATH', 'VW_CORNEMUSE_G_OCT_BREATH', 'vwCornemuseOctBreath', 'VW_DRONE_C', 'VW_DRONE_G', 'VW_DRONE_CP', 'VW_DRONE_GP',

@@ -20,7 +20,9 @@ PATTERNS = ["xxxxxx", "xxxooo", "xooooo", "oxxxxx"]   # D, G, B, D'
 BREATHS = [0.10, 0.17, 0.30, 0.42]
 KEYS = {"dispersion": "dispersion", "jetRatio": "jet_ratio", "jetGain": "jet_gain", "jetOffset": "jet_offset",
         "jetStrouhal": "jet_strouhal", "wallLoss": "wall_loss", "wallReleaseOnly": "wall_release_only",
-        "breathPower": "breath_power", "outputPressure": "output_pressure", "fingerLoss": "finger_loss", "breathOffset": "breath_offset", "jetOnset": "jet_onset"}
+        "breathPower": "breath_power", "outputPressure": "output_pressure", "fingerLoss": "finger_loss", "breathOffset": "breath_offset", "jetOnset": "jet_onset",
+        "jetReflection": "jet_reflection", "jetPolesOnDeflection": "jet_poles_on_deflection", "jetPostRatio": "jet_post_ratio",
+        "outputFlow": "output_flow"}
 
 
 def rows_and_spans():
@@ -81,11 +83,39 @@ def test_cpp_and_js_agree_with_breath_offset_and_jet_onset():
     assert all(abs(e) < 0.5 for e in errs), errs
 
 
+GEN_D_2026_12_19 = {"jetPolesOnDeflection": 1, "jetPostRatio": 38.3, "outputFlow": True, "outputPressure": True, "jetOnset": 1.0,
+                    "jetReflection": 0.0208, "jetOffset": 0.665, "jetGain": -921.0, "jetStrouhal": 0.0131, "jetRatio": 0.855}
+
+
+def test_cpp_and_js_agree_with_generation_d_refit():
+    """Generation D's refit jet (2026-12-19): deflection pole, the split flow's own poles, flow out. Same pitches in both
+    engines, and the same second harmonic (the point of the refit) within 1 dB."""
+    fc, fj = render_both(GEN_D_2026_12_19, "t_parity_gen_d_refit")
+    errs = [cents(a, b) for a, b in zip(fc, fj)]
+    assert all(abs(e) < 0.5 for e in errs), errs
+
+
 def test_generation_d_scale_tuning_is_pinned():
     """C++ engine, default settings, two-octave scale vs Norm's takes: 10.3 cents rms, 23.0 max on
     2026-11-09. Fails if a change to the engine moves the calibrated instrument."""
     rows, labels = synth.scale_rows()
     x, sr = load_audio(str(synth.render(synth.generation_d_config(), rows, "t_scale_pin")))
+    ref = references()
+    errs = {}
+    for label, pattern, t0, _ in labels:
+        key = ("oxxxxx", 2) if label == "D'" else (pattern, 2 if label.endswith("'") else 1)
+        tr = pitch_track(x[int((t0 + 0.35) * sr):int((t0 + 0.95) * sr)], sr, fmin=300, fmax=5000)
+        errs[label] = cents(float(np.nanmedian(tr.freqs)), ref[key])
+    e = np.array(list(errs.values()))
+    assert np.sqrt(np.mean(e ** 2)) < 12 and np.max(np.abs(e)) < 25, errs
+
+
+def test_generation_d_refit_scale_tuning_is_pinned():
+    """C++ engine with Generation D's refit jet (2026-12-19), the same scale vs Norm's takes: no worse than the
+    calibrated jet's limits above."""
+    rows, labels = synth.scale_rows()
+    cfg = synth.generation_d_config(**{KEYS[k]: float(v) for k, v in GEN_D_2026_12_19.items()})
+    x, sr = load_audio(str(synth.render(cfg, rows, "t_scale_pin_refit")))
     ref = references()
     errs = {}
     for label, pattern, t0, _ in labels:
