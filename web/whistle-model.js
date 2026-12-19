@@ -117,6 +117,7 @@ const VW_FOOT_SEAL = 1e-8;
 // loud and then softer, fell into a rough multiphonic and noise (0.83 to 0.2 on the way down); with it each harmonic
 // steps down to the next, as the open series does. Scaled by the cover, so an open end is unchanged.
 const VW_FOOT_ABSORB = 0.03;
+const VW_FOOT_RAMP_MS = 2;   // how fast the model's foot follows a change of cover
 
 // Finger glide (2026-12-02, Norm: the model must follow the fingers, not lag them). A hole may move its
 // whole travel in 2 ms (one WARBL sensor frame); the 15 % nearest closed takes 4 ms, opening or
@@ -159,7 +160,7 @@ class VwWhistle {
     this.jetDelay = new VwDelay();
     this.holeFilt = Array.from({ length: this.nh }, () => new VwBiquad());
     this.open = new Float64Array(this.nh);
-    this.windowFilt = new VwBiquad(); this.footFilt = new VwBiquad(); this.footCover = 0;
+    this.windowFilt = new VwBiquad(); this.footFilt = new VwBiquad(); this.footCover = 0; this.footTarget = 0;
     this.dc = new VwDc(); this.vWinDc = new VwDc();
     this.leakDc = 0;
     this.breath = 0; this.lastWin = 0; this.jetLp = 0; this.jetLp2 = 0;
@@ -210,6 +211,7 @@ class VwWhistle {
 
   process() {
     const S = this.s, g = this.g, fs = S.sampleRate;
+    if (this.footCover !== this.footTarget) this.stepFoot();
     for (let k = 0; k < this.nh + 1; k++) {
       this.rOut[k] = this.right[k].read(this.segDelay[k]);
       this.lOut[k] = this.left[k].read(this.segDelay[k]);
@@ -306,10 +308,19 @@ class VwWhistle {
   // end (willow flute; Norm 2026-12-16) leaves an orifice of area (1 - cover) of the bore's: its mass grows as
   // 1 / sqrt(open area), so the reflection turns from -1 (open) to +1 (stopped) with little loss and the pitch slides
   // from the open series to the stopped one an octave lower. Same filter form at every cover; nothing switches.
+  // A change of cover moves there over VW_FOOT_RAMP_MS (Norm 2026-12-18: switching with the bell clanked). Slowly shading
+  // the end sweeps the mode series through a region where the jet jumps up to high partials and can stay there
+  // squealing after the end is shut; a quick 2 ms move gets past it every time (docs/results/2026-12-18-willow-foot-switch.md).
+  // force: there at once (a new instrument).
   setFootCover(cover, force = false) {
     cover = Math.min(1, Math.max(0, cover));
-    if (!force && Math.abs(cover - this.footCover) < 1e-4) return;
-    this.footCover = cover;
+    if (force) { this.footTarget = this.footCover = cover; this.designFoot(); return; }
+    if (Math.abs(cover - this.footTarget) < 1e-4) return;
+    this.footTarget = cover;
+  }
+  stepFoot() {   // once a sample, while the cover is on its way
+    const step = 1 / (VW_FOOT_RAMP_MS * 0.001 * this.s.sampleRate), d = this.footTarget - this.footCover;
+    this.footCover = Math.abs(d) <= step ? this.footTarget : this.footCover + (d > 0 ? step : -step);
     this.designFoot();
   }
 
@@ -539,4 +550,4 @@ function vwNativeSpec(mode, inst = 'generationD') {
   return { params, holes, rawGain: p.rawGain, wall: mode === 'release' && !e.ownVoice ? 1 : 0, wallScale: 1 };
 }
 
-if (typeof module !== 'undefined') module.exports = { VW_WILLOW_C, VW_WILLOW_C_SETTINGS, VW_WILLOW_C_RAW_PEAK, VW_WILLOW_C_CHART, vwWillowFluteC, VW_WILLOW_D, VW_WILLOW_D_SETTINGS, VW_WILLOW_D_RAW_PEAK, VW_WILLOW_FOOT_CURVE, VW_WILLOW_D_CHART, vwWillowFluteD, VW_FOOT_SEAL, VW_FOOT_ABSORB, VW_TABOR_D, VW_TABOR_D_SETTINGS, VW_TABOR_D_RAW_PEAK, VW_TABOR_D_CHART, vwTaborPipeD, VW_TABOR_KENNEDY, VW_TABOR_KENNEDY_SETTINGS, VW_TABOR_KENNEDY_RAW_PEAK, VW_TABOR_KENNEDY_CHART, vwTaborPipeKennedy, vwFingerStep, vwFingerSteps, VW_FINGER_MS, VW_TAIL, VW_TAIL_MS, VwWhistle, vwGenerationD, vwGenerationDLowC, VW_INSTRUMENTS, VW_DEFAULT_SETTINGS, VW_MAX_HOLES, VW_HOLE_LEAK, vwFitWallLoss, VW_PRESETS, vwMakeVariant, vwNativeSpec };
+if (typeof module !== 'undefined') module.exports = { VW_WILLOW_C, VW_WILLOW_C_SETTINGS, VW_WILLOW_C_RAW_PEAK, VW_WILLOW_C_CHART, vwWillowFluteC, VW_WILLOW_D, VW_WILLOW_D_SETTINGS, VW_WILLOW_D_RAW_PEAK, VW_WILLOW_FOOT_CURVE, VW_WILLOW_D_CHART, vwWillowFluteD, VW_FOOT_SEAL, VW_FOOT_ABSORB, VW_FOOT_RAMP_MS, VW_TABOR_D, VW_TABOR_D_SETTINGS, VW_TABOR_D_RAW_PEAK, VW_TABOR_D_CHART, vwTaborPipeD, VW_TABOR_KENNEDY, VW_TABOR_KENNEDY_SETTINGS, VW_TABOR_KENNEDY_RAW_PEAK, VW_TABOR_KENNEDY_CHART, vwTaborPipeKennedy, vwFingerStep, vwFingerSteps, VW_FINGER_MS, VW_TAIL, VW_TAIL_MS, VwWhistle, vwGenerationD, vwGenerationDLowC, VW_INSTRUMENTS, VW_DEFAULT_SETTINGS, VW_MAX_HOLES, VW_HOLE_LEAK, vwFitWallLoss, VW_PRESETS, vwMakeVariant, vwNativeSpec };
