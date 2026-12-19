@@ -296,7 +296,9 @@ struct Settings {
     bool wallReleaseOnly = false; // experiment: wall losses only while breath is ~0 (note tails)
     float breathPower = 1.f;      // mouth pressure = maxPressurePa * breath^breathPower (2: breath sets the jet speed)
     bool outputPressure = false;  // true: sound = window pressure; false: its rate of change
-    float fingerLoss = 0.f;       // loss while a finger is part way over a hole (0 none; the three-hole pipes use 5)
+    float fingerLoss = 0.f;       // loss while a finger is part way over a hole (0 none; unused)
+    float breathOffset = 0.f;     // breath below this gives no pressure (the three-hole pipes use 0.15)
+    float jetOnset = 0.f;         // F dU part of the jet's flow source, a tongued start's kick (0 off; the pipes use 1)
 };
 
 // ------------------------------------------------------------- model
@@ -359,7 +361,7 @@ public:
         for (int i = 0; i < nh_; ++i) setOpenness(i, 0.f, true);
         noise_ = 22222u;
         jetLp_ = 0.f;
-        lastTopOut_ = lastSplit_ = 0.f;
+        lastTopOut_ = lastSplit_ = lastUjet_ = 0.f;
         lastBreathForLp_ = -1.f;
         jetLp2_ = 0.f;
         jdSmooth_ = 2000.f;
@@ -430,7 +432,8 @@ public:
         // Window end: wave returning from the bore, reflected through the
         // window inertance, plus the jet's contribution.
         const float aTop = lOut[0];
-        const float pressurePa = (s_.breathPower == 1.f ? breath_ : std::pow(breath_, s_.breathPower)) * s_.maxPressurePa;
+        const float bo = breath_ - s_.breathOffset;   // breathOffset: breath the pipe needs before it feels pressure
+        const float pressurePa = (bo <= 0.f ? 0.f : s_.breathPower == 1.f ? bo : std::pow(bo, s_.breathPower)) * s_.maxPressurePa;
         const float ujet = std::sqrt(2.f * pressurePa / rho_);           // jet speed, m/s
         const float convect = (s_.jetModel == 2 ? 0.4f : 0.5f) * (ujet > 1e-3f ? ujet : 1e-3f);  // disturbance speed
         float jetDelaySamples = s_.jetRatio * (g_.windowLength / convect) * fs;
@@ -471,6 +474,9 @@ public:
             const float eta = jetDelay_.read(jetDelaySamples);
             const float F = std::tanh(eta + s_.jetOffset);
             jet = s_.jetGain * ujet * (F - lastSplit_);  // no breath, no jet flow
+            // jetOnset: the rest of dQ/dt, F dU, a kick as the jet's speed changes (a tongued start). 0 off.
+            if (s_.jetOnset > 0.f) jet += s_.jetOnset * s_.jetGain * F * (ujet - lastUjet_);
+            lastUjet_ = ujet;
             lastSplit_ = F;
             // Vortex shedding at the window edges: a nonlinear loss ~ v|v| that
             // limits amplitude (Verge; Fabre & Hirschberg).
@@ -592,7 +598,7 @@ private:
     DcBlock dc_;
     float breath_ = 0.f, lastWin_ = 0.f;
     float jetLp_ = 0.f, jetLpCoef_ = 0.f;
-    float lastTopOut_ = 0.f, lastSplit_ = 0.f, lastBreathForLp_ = -1.f, jetLp2_ = 0.f;
+    float lastTopOut_ = 0.f, lastSplit_ = 0.f, lastUjet_ = 0.f, lastBreathForLp_ = -1.f, jetLp2_ = 0.f;
     DcBlock vWinDc_;
     float jdSmooth_ = 2000.f;
     struct Leak {  // passes AC, lets DC decay with a ~50 ms time constant
