@@ -587,7 +587,7 @@ const VW_FOOT_SEAL = 1e-8;
 // loud and then softer, fell into a rough multiphonic and noise (0.83 to 0.2 on the way down); with it each harmonic
 // steps down to the next, as the open series does. Scaled by the cover, so an open end is unchanged.
 const VW_FOOT_ABSORB = 0.03;
-const VW_FOOT_RAMP_MS = 2;   // how fast the model's foot follows a change of cover
+const VW_FOOT_RAMP_MS = 10;   // how long a finger takes to close or open the foot (the reflection's glide)
 
 // Finger glide (2026-12-02, Norm: the model must follow the fingers, not lag them). A hole may move its
 // whole travel in 2 ms (one WARBL sensor frame); the 15 % nearest closed takes 4 ms, opening or
@@ -631,6 +631,7 @@ class VwWhistle {
     this.holeFilt = Array.from({ length: this.nh }, () => new VwBiquad());
     this.open = new Float64Array(this.nh);
     this.windowFilt = new VwBiquad(); this.footFilt = new VwBiquad(); this.footCover = 0; this.footTarget = 0;
+    this.footStop = null;   // the stopped end's reflection, from the first time a finger covers the foot
     this.dc = new VwDc(); this.vWinDc = new VwDc();
     this.leakDc = 0;
     this.breath = 0; this.lastWin = 0; this.jetLp = 0; this.jetLp2 = 0;
@@ -738,7 +739,9 @@ class VwWhistle {
       this.left[i].write(pJ - a);
       this.right[i + 1].write(pJ - b);
     }
-    this.left[this.nh].write(S.footLoss * this.footFilt.process(this.rOut[this.nh]));
+    let rFoot = this.footFilt.process(this.rOut[this.nh]);
+    if (this.footStop) { const u = this.footCover; rFoot += u * (this.footStop.process(this.rOut[this.nh]) - rFoot); }
+    this.left[this.nh].write(S.footLoss * rFoot);
 
     const pWin = aTop + pTopOut;
     const out = this.dc.process(pWin - this.lastWin);
@@ -774,36 +777,38 @@ class VwWhistle {
     this.windowFilt.setAnalog(-1, B * w1 - tauWr, B * w2, 1, B * w1 + tauWr, B * w2, fs);
   }
 
-  // Foot end. Open (cover 0): the open-end reflection (end correction 0.613 a with radiation loss). A finger over the
-  // end (willow flute; Norm 2026-12-16) leaves an orifice of area (1 - cover) of the bore's: its mass grows as
-  // 1 / sqrt(open area), so the reflection turns from -1 (open) to +1 (stopped) with little loss and the pitch slides
-  // from the open series to the stopped one an octave lower. Same filter form at every cover; nothing switches.
-  // A change of cover moves there over VW_FOOT_RAMP_MS (Norm 2026-12-18: switching with the bell clanked). Slowly shading
-  // the end sweeps the mode series through a region where the jet jumps up to high partials and can stay there
-  // squealing after the end is shut; a quick 2 ms move gets past it every time (docs/results/2026-12-18-willow-foot-switch.md).
-  // force: there at once (a new instrument).
+  // Foot end. Open: the open-end reflection (end correction 0.613 a with radiation loss). Stopped (willow flute; Norm
+  // 2026-12-16): a finger over the end, an orifice of area VW_FOOT_SEAL whose mass makes the reflection +1 with the
+  // finger's small absorption. While the finger moves, the end's reflection glides from one to the other over
+  // VW_FOOT_RAMP_MS: R = (1 - u) R_open + u R_stopped. Half way, the two nearly cancel, so the end soaks up what
+  // reaches it, as the flow friction of a part-covered end does. That loss is the point (Norm 2026-12-18: a clank
+  // lower than the note at each switch). Shutting a sounding bore at once splits its tone into the stopped tube's own
+  // tones, and the low one, about 430 Hz on the D flute, rang for 80 ms; passing through the lossy end drains the old
+  // tone first, so the new note starts as from an attack (docs/results/2026-12-18-willow-foot-switch.md). An orifice
+  // that only shrinks (the first model) stays lossless all the way and keeps the ringing.
+  // cover 0 to 1 is u's target; force: there at once (a new instrument).
   setFootCover(cover, force = false) {
     cover = Math.min(1, Math.max(0, cover));
-    if (force) { this.footTarget = this.footCover = cover; this.designFoot(); return; }
-    if (Math.abs(cover - this.footTarget) < 1e-4) return;
+    if (cover > 0 && !this.footStop) { this.footStop = new VwBiquad(); this.designFootFilter(this.footStop, 1); }
+    if (force) { this.footTarget = this.footCover = cover; return; }
     this.footTarget = cover;
   }
-  stepFoot() {   // once a sample, while the cover is on its way
+  stepFoot() {   // once a sample, while the finger moves
     const step = 1 / (VW_FOOT_RAMP_MS * 0.001 * this.s.sampleRate), d = this.footTarget - this.footCover;
     this.footCover = Math.abs(d) <= step ? this.footTarget : this.footCover + (d > 0 ? step : -step);
-    this.designFoot();
   }
 
-  designFoot() {
-    const a = this.g.boreRadius, c = this.c, cov = this.footCover || 0;
+  designFoot() { this.designFootFilter(this.footFilt, 0); }
+  designFootFilter(f, cov) {
+    const a = this.g.boreRadius, c = this.c;
     if (cov <= 0) {   // open end, as every instrument before the willow flute (bit-identical)
       const tl = a / c, tauA = 0.1133 * a / c;
-      this.footFilt.setAnalog(-1, tauA, 0, 1, tauA + tl, tauA * tl, this.s.sampleRate);
+      f.setAnalog(-1, tauA, 0, 1, tauA + tl, tauA * tl, this.s.sampleRate);
       return;
     }
     const sq = Math.sqrt(Math.max(1 - cov, VW_FOOT_SEAL));   // orifice radius / bore radius
     const tl = a * sq / c, tau = 0.5 * (1.2266 * a / (c * sq) - tl), g = 1 - VW_FOOT_ABSORB * cov;   // low-frequency delay 2 tau + tl = 2 x end correction; g the finger's absorption
-    this.footFilt.setAnalog(-g, g * tau, 0, 1, tau + tl, tau * tl, this.s.sampleRate);
+    f.setAnalog(-g, g * tau, 0, 1, tau + tl, tau * tl, this.s.sampleRate);
   }
 }
 
@@ -3690,7 +3695,7 @@ const VW_FOOT_SEAL = 1e-8;
 // loud and then softer, fell into a rough multiphonic and noise (0.83 to 0.2 on the way down); with it each harmonic
 // steps down to the next, as the open series does. Scaled by the cover, so an open end is unchanged.
 const VW_FOOT_ABSORB = 0.03;
-const VW_FOOT_RAMP_MS = 2;   // how fast the model's foot follows a change of cover
+const VW_FOOT_RAMP_MS = 10;   // how long a finger takes to close or open the foot (the reflection's glide)
 
 // Finger glide (2026-12-02, Norm: the model must follow the fingers, not lag them). A hole may move its
 // whole travel in 2 ms (one WARBL sensor frame); the 15 % nearest closed takes 4 ms, opening or
@@ -3734,6 +3739,7 @@ class VwWhistle {
     this.holeFilt = Array.from({ length: this.nh }, () => new VwBiquad());
     this.open = new Float64Array(this.nh);
     this.windowFilt = new VwBiquad(); this.footFilt = new VwBiquad(); this.footCover = 0; this.footTarget = 0;
+    this.footStop = null;   // the stopped end's reflection, from the first time a finger covers the foot
     this.dc = new VwDc(); this.vWinDc = new VwDc();
     this.leakDc = 0;
     this.breath = 0; this.lastWin = 0; this.jetLp = 0; this.jetLp2 = 0;
@@ -3841,7 +3847,9 @@ class VwWhistle {
       this.left[i].write(pJ - a);
       this.right[i + 1].write(pJ - b);
     }
-    this.left[this.nh].write(S.footLoss * this.footFilt.process(this.rOut[this.nh]));
+    let rFoot = this.footFilt.process(this.rOut[this.nh]);
+    if (this.footStop) { const u = this.footCover; rFoot += u * (this.footStop.process(this.rOut[this.nh]) - rFoot); }
+    this.left[this.nh].write(S.footLoss * rFoot);
 
     const pWin = aTop + pTopOut;
     const out = this.dc.process(pWin - this.lastWin);
@@ -3877,36 +3885,38 @@ class VwWhistle {
     this.windowFilt.setAnalog(-1, B * w1 - tauWr, B * w2, 1, B * w1 + tauWr, B * w2, fs);
   }
 
-  // Foot end. Open (cover 0): the open-end reflection (end correction 0.613 a with radiation loss). A finger over the
-  // end (willow flute; Norm 2026-12-16) leaves an orifice of area (1 - cover) of the bore's: its mass grows as
-  // 1 / sqrt(open area), so the reflection turns from -1 (open) to +1 (stopped) with little loss and the pitch slides
-  // from the open series to the stopped one an octave lower. Same filter form at every cover; nothing switches.
-  // A change of cover moves there over VW_FOOT_RAMP_MS (Norm 2026-12-18: switching with the bell clanked). Slowly shading
-  // the end sweeps the mode series through a region where the jet jumps up to high partials and can stay there
-  // squealing after the end is shut; a quick 2 ms move gets past it every time (docs/results/2026-12-18-willow-foot-switch.md).
-  // force: there at once (a new instrument).
+  // Foot end. Open: the open-end reflection (end correction 0.613 a with radiation loss). Stopped (willow flute; Norm
+  // 2026-12-16): a finger over the end, an orifice of area VW_FOOT_SEAL whose mass makes the reflection +1 with the
+  // finger's small absorption. While the finger moves, the end's reflection glides from one to the other over
+  // VW_FOOT_RAMP_MS: R = (1 - u) R_open + u R_stopped. Half way, the two nearly cancel, so the end soaks up what
+  // reaches it, as the flow friction of a part-covered end does. That loss is the point (Norm 2026-12-18: a clank
+  // lower than the note at each switch). Shutting a sounding bore at once splits its tone into the stopped tube's own
+  // tones, and the low one, about 430 Hz on the D flute, rang for 80 ms; passing through the lossy end drains the old
+  // tone first, so the new note starts as from an attack (docs/results/2026-12-18-willow-foot-switch.md). An orifice
+  // that only shrinks (the first model) stays lossless all the way and keeps the ringing.
+  // cover 0 to 1 is u's target; force: there at once (a new instrument).
   setFootCover(cover, force = false) {
     cover = Math.min(1, Math.max(0, cover));
-    if (force) { this.footTarget = this.footCover = cover; this.designFoot(); return; }
-    if (Math.abs(cover - this.footTarget) < 1e-4) return;
+    if (cover > 0 && !this.footStop) { this.footStop = new VwBiquad(); this.designFootFilter(this.footStop, 1); }
+    if (force) { this.footTarget = this.footCover = cover; return; }
     this.footTarget = cover;
   }
-  stepFoot() {   // once a sample, while the cover is on its way
+  stepFoot() {   // once a sample, while the finger moves
     const step = 1 / (VW_FOOT_RAMP_MS * 0.001 * this.s.sampleRate), d = this.footTarget - this.footCover;
     this.footCover = Math.abs(d) <= step ? this.footTarget : this.footCover + (d > 0 ? step : -step);
-    this.designFoot();
   }
 
-  designFoot() {
-    const a = this.g.boreRadius, c = this.c, cov = this.footCover || 0;
+  designFoot() { this.designFootFilter(this.footFilt, 0); }
+  designFootFilter(f, cov) {
+    const a = this.g.boreRadius, c = this.c;
     if (cov <= 0) {   // open end, as every instrument before the willow flute (bit-identical)
       const tl = a / c, tauA = 0.1133 * a / c;
-      this.footFilt.setAnalog(-1, tauA, 0, 1, tauA + tl, tauA * tl, this.s.sampleRate);
+      f.setAnalog(-1, tauA, 0, 1, tauA + tl, tauA * tl, this.s.sampleRate);
       return;
     }
     const sq = Math.sqrt(Math.max(1 - cov, VW_FOOT_SEAL));   // orifice radius / bore radius
     const tl = a * sq / c, tau = 0.5 * (1.2266 * a / (c * sq) - tl), g = 1 - VW_FOOT_ABSORB * cov;   // low-frequency delay 2 tau + tl = 2 x end correction; g the finger's absorption
-    this.footFilt.setAnalog(-g, g * tau, 0, 1, tau + tl, tau * tl, this.s.sampleRate);
+    f.setAnalog(-g, g * tau, 0, 1, tau + tl, tau * tl, this.s.sampleRate);
   }
 }
 

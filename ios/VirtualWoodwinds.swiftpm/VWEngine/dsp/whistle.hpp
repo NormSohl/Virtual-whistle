@@ -31,7 +31,7 @@ constexpr double kHoleLeak = 1.0;
 // absorption (the stopped end reflects 97 %, scaled by the cover, so an open end is unchanged).
 constexpr double kFootSeal = 1e-8;
 constexpr double kFootAbsorb = 0.03;
-constexpr float kFootRampMs = 2.f;   // how fast the foot follows a change of cover (JS VW_FOOT_RAMP_MS)
+constexpr float kFootRampMs = 10.f;   // how long a finger takes to close or open the foot (JS VW_FOOT_RAMP_MS)
 
 // ------------------------------------------------------------- delay line
 
@@ -342,6 +342,8 @@ public:
         for (auto& h : holeFilt_) h.reset();
         windowFilt_.reset();
         footFilt_.reset();
+        footStop_.reset();
+        footLive_ = false;
         footCover_ = footTarget_ = 0.f;
         for (auto& f : wallR_) f.reset();
         for (auto& f : wallL_) f.reset();
@@ -403,10 +405,9 @@ public:
     float process() {
         if (!valid_) return 0.f;
         const float fs = s_.sampleRate;
-        if (footCover_ != footTarget_) {   // the foot on its way (JS stepFoot)
+        if (footCover_ != footTarget_) {   // the finger on its way (JS stepFoot)
             const float step = 1.f / (kFootRampMs * 0.001f * fs), d = footTarget_ - footCover_;
             footCover_ = std::fabs(d) <= step ? footTarget_ : footCover_ + (d > 0.f ? step : -step);
-            designFoot();
         }
 
         // Read every wave arriving at a boundary this sample.
@@ -517,7 +518,9 @@ public:
         }
 
         // Foot: unflanged radiation reflectance with lumped losses.
-        left_[nh_].write(s_.footLoss * footFilt_.process(rOut[nh_]));
+        float rFoot = footFilt_.process(rOut[nh_]);
+        if (footLive_) rFoot += footCover_ * (footStop_.process(rOut[nh_]) - rFoot);   // JS: the finger's glide
+        left_[nh_].write(s_.footLoss * rFoot);
 
         // Radiated sound ~ rate of change of window pressure. The source
         // strength grows with jet speed and frequency; levelComp evens that out
@@ -534,15 +537,16 @@ public:
 
     float speedOfSound() const { return c_; }
 
-    // Foot end with a finger over it (the willow flute; JS VwWhistle.setFootCover). cover 0 is the open end,
-    // bit-identical to every instrument before it; a finger leaves an orifice of area (1 - cover) of the bore's, whose
-    // mass grows as 1 / sqrt(open area), so the reflection turns from -1 (open) to +1 (stopped). No allocation.
-    // A change moves there over kFootRampMs, one step a sample (Norm 2026-12-18: switching clanked; slowly shading the
-    // end lets the jet jump up to high partials and stay there). force: there at once.
+    // Foot end with a finger over it (the willow flute; JS VwWhistle.setFootCover). Open: the open-end reflection,
+    // bit-identical to every instrument before it. Stopped: an orifice of area kFootSeal, reflection +1 with the
+    // finger's small absorption. While the finger moves (kFootRampMs), the end's reflection glides from one to the
+    // other, R = (1 - u) R_open + u R_stopped; half way they nearly cancel, so the end soaks up what reaches it, as a
+    // part-covered end's flow friction does (Norm 2026-12-18: a clank lower than the note when the end shut a sounding
+    // bore at once). force: there at once. No allocation.
     void setFootCover(float cover, bool force = false) {
         cover = cover < 0.f ? 0.f : (cover > 1.f ? 1.f : cover);
-        if (force) { footTarget_ = footCover_ = cover; designFoot(); return; }
-        if (std::fabs(cover - footTarget_) < 1e-4f) return;
+        if (cover > 0.f && !footLive_) { designFootFilter(footStop_, 1.0); footStop_.reset(); footLive_ = true; }
+        if (force) { footTarget_ = footCover_ = cover; return; }
         footTarget_ = cover;
     }
     float footCover() const { return footCover_; }
@@ -573,12 +577,13 @@ private:
         windowFilt_.setAnalog(-1, B * w1 - tauWr, B * w2, 1, B * w1 + tauWr, B * w2, s_.sampleRate);
     }
 
-    void designFoot() {
-        if (footCover_ > 0.f) {
-            const double a = g_.boreRadius, c = c_, cov = footCover_;
+    void designFoot() { designFootFilter(footFilt_, 0.0); }
+    void designFootFilter(Biquad& f, double cov) {
+        if (cov > 0.0) {
+            const double a = g_.boreRadius, c = c_;
             const double sq = std::sqrt(std::max(1.0 - cov, kFootSeal));   // orifice radius / bore radius
             const double tl = a * sq / c, tau = 0.5 * (1.2266 * a / (c * sq) - tl), g = 1.0 - kFootAbsorb * cov;
-            footFilt_.setAnalog(-g, g * tau, 0, 1, tau + tl, tau * tl, s_.sampleRate);
+            f.setAnalog(-g, g * tau, 0, 1, tau + tl, tau * tl, s_.sampleRate);
             return;
         }
         // Unflanged pipe reflectance, low-frequency fit:
@@ -589,7 +594,7 @@ private:
         const double tl = a / c_;
         const double tauA = 0.1133 * a / c_;
         // R = -(1 - s tauA) / ((1 + s tauA)(1 + s tl))
-        footFilt_.setAnalog(-1, tauA, 0, 1, tauA + tl, tauA * tl, s_.sampleRate);
+        f.setAnalog(-1, tauA, 0, 1, tauA + tl, tauA * tl, s_.sampleRate);
     }
 
     float white() {  // xorshift, -1..1
@@ -612,7 +617,8 @@ private:
     bool valid_ = false;
     std::array<Biquad, kMaxHoles> holeFilt_{};
     std::array<float, kMaxHoles> open_{};
-    Biquad windowFilt_, footFilt_;
+    Biquad windowFilt_, footFilt_, footStop_;
+    bool footLive_ = false;
     float footCover_ = 0.f, footTarget_ = 0.f;
     DelayLine<kJetN> jetDelay_;
     DcBlock dc_;
