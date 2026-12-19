@@ -118,6 +118,7 @@ const VW_FOOT_SEAL = 1e-8;
 // steps down to the next, as the open series does. Scaled by the cover, so an open end is unchanged.
 const VW_FOOT_ABSORB = 0.03;
 const VW_FOOT_RAMP_MS = 2;   // how fast the model's foot follows a change of cover
+const VW_FOOT_XFADE_MS = 10;   // VwFootTwin: the crossfade between the open and the stopped pipe
 
 // Finger glide (2026-12-02, Norm: the model must follow the fingers, not lag them). A hole may move its
 // whole travel in 2 ms (one WARBL sensor frame); the 15 % nearest closed takes 4 ms, opening or
@@ -334,6 +335,32 @@ class VwWhistle {
     const sq = Math.sqrt(Math.max(1 - cov, VW_FOOT_SEAL));   // orifice radius / bore radius
     const tl = a * sq / c, tau = 0.5 * (1.2266 * a / (c * sq) - tl), g = 1 - VW_FOOT_ABSORB * cov;   // low-frequency delay 2 tau + tl = 2 x end correction; g the finger's absorption
     this.footFilt.setAnalog(-g, g * tau, 0, 1, tau + tl, tau * tl, this.s.sampleRate);
+  }
+}
+
+// A pipe with a stopped foot as two pipes blown together, one open and one stopped, and a crossfade between them
+// (Norm 2026-12-18: the willow flute still clanked after the 2 ms glide). Shutting the end of a sounding bore flips
+// the wave arriving there, and the whole bore rings at once: a burst above 4 kHz 3 to 5 times the note's level at
+// every switch. Two bores that keep sounding never ring; the cover only moves the crossfade, equal power, rate
+// limited to VW_FOOT_XFADE_MS (docs/results/2026-12-18-willow-foot-switch.md). Same calls as VwWhistle.
+class VwFootTwin {
+  constructor(g, s) {
+    this.open = new VwWhistle(g, s); this.shut = new VwWhistle(g, s); this.shut.setFootCover(1, true);
+    this.s = this.open.s; this.g = this.open.g; this.c = this.open.c; this.nh = this.open.nh;
+    this.mix = 0; this.target = 0; this.step = 1 / (VW_FOOT_XFADE_MS * 0.001 * this.s.sampleRate);
+  }
+  setBreath(b) { this.open.setBreath(b); this.shut.setBreath(b); }
+  setOpenness(i, o, force = false) { this.open.setOpenness(i, o, force); this.shut.setOpenness(i, o, force); }
+  setWallLoss(scale, releaseOnly) { this.open.setWallLoss(scale, releaseOnly); this.shut.setWallLoss(scale, releaseOnly); }
+  setFootCover(cover, force = false) {
+    this.target = Math.min(1, Math.max(0, cover));
+    if (force) this.mix = this.target;
+  }
+  process() {
+    const d = this.target - this.mix;
+    if (d !== 0) this.mix = Math.abs(d) <= this.step ? this.target : this.mix + (d > 0 ? this.step : -this.step);
+    const a = this.open.process(), b = this.shut.process(), q = this.mix * Math.PI / 2;
+    return Math.cos(q) * a + Math.sin(q) * b;
   }
 }
 
@@ -584,7 +611,10 @@ const VW_INSTRUMENTS = {
 function vwMakeVariant(mode, sampleRate, inst = 'generationD') {
   if (VW_INSTRUMENTS[inst].make) return VW_INSTRUMENTS[inst].make(sampleRate);   // other engines (web/reed-model.js)
   const I = VW_INSTRUMENTS[inst];
-  if (I.ownVoice) return { w: new VwWhistle(I.geometry(), Object.assign({ sampleRate }, I.settings)), rawGain: I.rawGain };   // the pipe
+  if (I.ownVoice) {   // the pipe; a stopped foot (the willow flute) plays as two pipes, open and stopped (VwFootTwin)
+    const Model = I.foot ? VwFootTwin : VwWhistle;
+    return { w: new Model(I.geometry(), Object.assign({ sampleRate }, I.settings)), rawGain: I.rawGain };
+  }
   const p = mode === 'retuned' ? VW_PRESETS.generationDWall : VW_PRESETS.generationD;
   // settings: the instrument file's air and jet values (web/instrument-loader.js); the preset's refit overrides them.
   const w = new VwWhistle(VW_INSTRUMENTS[inst].geometry(), Object.assign({ sampleRate }, VW_INSTRUMENTS[inst].settings, p.settings));
@@ -592,4 +622,4 @@ function vwMakeVariant(mode, sampleRate, inst = 'generationD') {
   return { w, rawGain: p.rawGain };
 }
 
-if (typeof module !== 'undefined') module.exports = { VW_WILLOW_C, VW_WILLOW_C_SETTINGS, VW_WILLOW_C_RAW_PEAK, VW_WILLOW_C_CHART, vwWillowFluteC, VW_WILLOW_D, VW_WILLOW_D_SETTINGS, VW_WILLOW_D_RAW_PEAK, VW_WILLOW_FOOT_CURVE, VW_WILLOW_D_CHART, vwWillowFluteD, VW_FOOT_SEAL, VW_FOOT_ABSORB, VW_FOOT_RAMP_MS, VW_TABOR_D, VW_TABOR_D_SETTINGS, VW_TABOR_D_RAW_PEAK, VW_TABOR_D_CHART, vwTaborPipeD, VW_TABOR_KENNEDY, VW_TABOR_KENNEDY_SETTINGS, VW_TABOR_KENNEDY_RAW_PEAK, VW_TABOR_KENNEDY_CHART, vwTaborPipeKennedy, VW_GALOUBET_FABRE, VW_GALOUBET_FABRE_SETTINGS, VW_GALOUBET_FABRE_RAW_PEAK, VW_GALOUBET_FABRE_CHART, vwGaloubetFabre, VW_GALOUBET_FABRE_MEASURED, VW_GALOUBET_FABRE_MEASURED_RAW_PEAK, VW_GALOUBET_FABRE_MEASURED_CHART, vwGaloubetFabreMeasured, VW_TABOR_KENNEDY_MEASURED, VW_TABOR_KENNEDY_MEASURED_RAW_PEAK, VW_TABOR_KENNEDY_MEASURED_CHART, vwTaborPipeKennedyMeasured, vwPipeGeometry, vwFingerStep, vwFingerSteps, VW_FINGER_MS, VW_TAIL, VW_TAIL_MS, VwWhistle, vwGenerationD, vwGenerationDLowC, VW_INSTRUMENTS, VW_DEFAULT_SETTINGS, VW_MAX_HOLES, VW_HOLE_LEAK, vwFitWallLoss, VW_PRESETS, vwMakeVariant };
+if (typeof module !== 'undefined') module.exports = { VW_WILLOW_C, VW_WILLOW_C_SETTINGS, VW_WILLOW_C_RAW_PEAK, VW_WILLOW_C_CHART, vwWillowFluteC, VW_WILLOW_D, VW_WILLOW_D_SETTINGS, VW_WILLOW_D_RAW_PEAK, VW_WILLOW_FOOT_CURVE, VW_WILLOW_D_CHART, vwWillowFluteD, VW_FOOT_SEAL, VW_FOOT_ABSORB, VW_FOOT_RAMP_MS, VW_FOOT_XFADE_MS, VwFootTwin, VW_TABOR_D, VW_TABOR_D_SETTINGS, VW_TABOR_D_RAW_PEAK, VW_TABOR_D_CHART, vwTaborPipeD, VW_TABOR_KENNEDY, VW_TABOR_KENNEDY_SETTINGS, VW_TABOR_KENNEDY_RAW_PEAK, VW_TABOR_KENNEDY_CHART, vwTaborPipeKennedy, VW_GALOUBET_FABRE, VW_GALOUBET_FABRE_SETTINGS, VW_GALOUBET_FABRE_RAW_PEAK, VW_GALOUBET_FABRE_CHART, vwGaloubetFabre, VW_GALOUBET_FABRE_MEASURED, VW_GALOUBET_FABRE_MEASURED_RAW_PEAK, VW_GALOUBET_FABRE_MEASURED_CHART, vwGaloubetFabreMeasured, VW_TABOR_KENNEDY_MEASURED, VW_TABOR_KENNEDY_MEASURED_RAW_PEAK, VW_TABOR_KENNEDY_MEASURED_CHART, vwTaborPipeKennedyMeasured, vwPipeGeometry, vwFingerStep, vwFingerSteps, VW_FINGER_MS, VW_TAIL, VW_TAIL_MS, VwWhistle, vwGenerationD, vwGenerationDLowC, VW_INSTRUMENTS, VW_DEFAULT_SETTINGS, VW_MAX_HOLES, VW_HOLE_LEAK, vwFitWallLoss, VW_PRESETS, vwMakeVariant };

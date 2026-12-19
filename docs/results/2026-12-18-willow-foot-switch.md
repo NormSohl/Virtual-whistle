@@ -37,3 +37,27 @@ Native engine (ipad-native, same switch): a 1 to 3 ms move of the foot gave no s
 sample-to-sample steps 1.2 to 2 times the steady note's; instant switching up to 2.7 times, and at breath 0.25 it stuck
 on a 4 kHz squeal. Every other instrument renders bit-identically; the willow flute's chart check is unchanged
 (tune/willow_flute.js: worst 47 cents, as before).
+
+## Second fix: two pipes (same day)
+
+Norm listened to the clip after the 2 ms glide: "The after still has the clank." What was left: shutting the end of a
+sounding bore flips the wave arriving there, so the whole bore rings at once, a burst above 4 kHz at every switch.
+Fast or slow, any change of the end does it.
+
+Now the willow flute plays as two pipes blown together, one open and one stopped (`VwFootTwin`, made by
+`vwMakeVariant` for an instrument with a foot). The cover only moves an equal-power crossfade between them, rate
+limited to 10 ms (`VW_FOOT_XFADE_MS`). Neither bore's end ever changes, so neither rings. The stopped pipe's notes are
+the ones the chart was tuned on, so the tuning is unchanged.
+
+Peak 4 to 16 kHz energy in the 40 ms after a switch, over the mean of the steady notes on either side (1 = no burst),
+mean of 10 switches, page-like control (bell ramp, 60/40 % switch, 2 ms finger step):
+
+| | breath 0.12 | 0.18 | 0.25 | 0.35 | 0.5 |
+|---|---|---|---|---|---|
+| original, finger 20 ms | 4.2 | 2.3 | 1.1 | 1.5 | 1.2 |
+| 2 ms glide, finger 20 ms | 7.9 | 3.5 | 3.8 | 2.2 | 3.3 |
+| two pipes, finger 10 ms | 1.0 | 1.1 | 1.0 | 1.3 | 1.2 |
+| two pipes, finger 30 ms | 1.0 | 1.1 | 1.0 | 1.3 | 1.2 |
+
+Crossfades of 5, 10 and 20 ms all measured 1.0 to 1.2. A VwWhistle built directly (the chart check, the other
+instruments) renders as before.
