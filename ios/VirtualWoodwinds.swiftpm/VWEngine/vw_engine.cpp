@@ -72,6 +72,7 @@ struct Voice {
     // Flue with a stopped foot (the willow flute, the page's controls.foot): the foot is one more slot after the
     // holes, its openness 1 - cover; the WARBL's bell coverage reaches the cover through the page's curve.
     bool foot = false;
+    bool footShut = false;   // the page's footShut: the bell switch's state (Norm 2026-12-18: switching clanked)
     static constexpr int kFootPts = 16;
     int footN = 0;
     float footX[kFootPts] = {}, footY[kFootPts] = {};
@@ -805,9 +806,10 @@ void vw_engine_render(vw_engine* e, float* left, float* right, int n) {
                 for (int i = 0; i < vw::kWarblWhistleHoles; ++i) tH[2 + i] = wb->open[i].load(std::memory_order_relaxed);
                 tH[9] = v->bellPlayed ? 1.f - wb->bell.load(std::memory_order_relaxed) : 0.f;
             }
-            if (v->foot) {   // the page's footCover: the bell's coverage through the curve; the slot is its openness
+            if (v->foot) {   // the page's footCover: a switch with a dead band (shut at 60 %, open below 40 %), through the curve
                 const float c = wb->bell.load(std::memory_order_relaxed);
-                tH[v->numHoles() - 1] = 1.f - v->footCover(c < 0.f ? 0.f : (c > 1.f ? 1.f : c));
+                if (c >= 0.6f) v->footShut = true; else if (c <= 0.4f) v->footShut = false;
+                tH[v->numHoles() - 1] = 1.f - v->footCover(v->footShut ? 1.f : 0.f);
             }
             tB = wb->breath.load(std::memory_order_relaxed);
         }

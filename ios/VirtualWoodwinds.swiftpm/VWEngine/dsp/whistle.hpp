@@ -31,6 +31,7 @@ constexpr double kHoleLeak = 1.0;
 // absorption (the stopped end reflects 97 %, scaled by the cover, so an open end is unchanged).
 constexpr double kFootSeal = 1e-8;
 constexpr double kFootAbsorb = 0.03;
+constexpr float kFootRampMs = 2.f;   // how fast the foot follows a change of cover (JS VW_FOOT_RAMP_MS)
 
 // ------------------------------------------------------------- delay line
 
@@ -341,7 +342,7 @@ public:
         for (auto& h : holeFilt_) h.reset();
         windowFilt_.reset();
         footFilt_.reset();
-        footCover_ = 0.f;
+        footCover_ = footTarget_ = 0.f;
         for (auto& f : wallR_) f.reset();
         for (auto& f : wallL_) f.reset();
         dc_ = DcBlock();
@@ -402,6 +403,11 @@ public:
     float process() {
         if (!valid_) return 0.f;
         const float fs = s_.sampleRate;
+        if (footCover_ != footTarget_) {   // the foot on its way (JS stepFoot)
+            const float step = 1.f / (kFootRampMs * 0.001f * fs), d = footTarget_ - footCover_;
+            footCover_ = std::fabs(d) <= step ? footTarget_ : footCover_ + (d > 0.f ? step : -step);
+            designFoot();
+        }
 
         // Read every wave arriving at a boundary this sample.
         float rOut[kMaxHoles + 1], lOut[kMaxHoles + 1];
@@ -531,11 +537,13 @@ public:
     // Foot end with a finger over it (the willow flute; JS VwWhistle.setFootCover). cover 0 is the open end,
     // bit-identical to every instrument before it; a finger leaves an orifice of area (1 - cover) of the bore's, whose
     // mass grows as 1 / sqrt(open area), so the reflection turns from -1 (open) to +1 (stopped). No allocation.
+    // A change moves there over kFootRampMs, one step a sample (Norm 2026-12-18: switching clanked; slowly shading the
+    // end lets the jet jump up to high partials and stay there). force: there at once.
     void setFootCover(float cover, bool force = false) {
         cover = cover < 0.f ? 0.f : (cover > 1.f ? 1.f : cover);
-        if (!force && std::fabs(cover - footCover_) < 1e-4f) return;
-        footCover_ = cover;
-        designFoot();
+        if (force) { footTarget_ = footCover_ = cover; designFoot(); return; }
+        if (std::fabs(cover - footTarget_) < 1e-4f) return;
+        footTarget_ = cover;
     }
     float footCover() const { return footCover_; }
 
@@ -605,7 +613,7 @@ private:
     std::array<Biquad, kMaxHoles> holeFilt_{};
     std::array<float, kMaxHoles> open_{};
     Biquad windowFilt_, footFilt_;
-    float footCover_ = 0.f;
+    float footCover_ = 0.f, footTarget_ = 0.f;
     DelayLine<kJetN> jetDelay_;
     DcBlock dc_;
     float breath_ = 0.f, lastWin_ = 0.f;
