@@ -501,6 +501,42 @@ const VW_GALOUBET_FABRE_CHART = [
   ['E7', 'xxo', [0.43, 0.69]], ['F#7', 'xoo', [0.5, 0.6]], ['G#7', 'ooo', [0.65, 1.0]], ['A7', 'xxx', [0.75, 1.0]],
 ];
 
+// Authentic versions (Norm 2026-12-18: an "authentic" version beside the A 440 one): the measured sizes as they are,
+// no refit, so each plays at its own pitch with its own temperament. Same jet settings and pressure scale as its twin.
+function vwPipeGeometry(t) {
+  const mm = (v) => v / 1000;
+  return {
+    boreRadius: mm(t.bore / 2), length: mm(t.length),
+    holePos: t.fromFoot.map((p) => mm(t.length - p)), holeRadius: t.dia.map((d) => mm(d / 2)), chimney: t.dia.map(() => mm(t.wall)),
+    windowLength: mm(t.window[0]), windowWidth: mm(t.window[1]), windowWall: mm(t.window[2]), windowScale: 1.0,
+  };
+}
+// Galoubet as Norm measured it. All closed 1134 Hz (his pipe 1135). Against A = 432 (his pipe's A is about 30 c low)
+// the model plays D6 -19, E6 +34, F#6 +36, G#6 +33, A6 +10, B6 +40, C#7 +41, D7 +10 c; his recording, against the same
+// A, about -15, +14, +49, +32, 0, +28, +32, 0. No G#7: all open above E7 the model jumps straight to a sharp A7.
+const VW_GALOUBET_FABRE_MEASURED = { length: 285.0, fromFoot: [92.0, 70.0, 42.5], dia: [6.0, 6.0, 7.0], bore: 7.0, wall: 3.95,
+  window: [4.3, 6.8, 1.5] };   // mm
+const vwGaloubetFabreMeasured = () => vwPipeGeometry(VW_GALOUBET_FABRE_MEASURED);
+const VW_GALOUBET_FABRE_MEASURED_RAW_PEAK = 21;   // raw model peak near the top of its range (F#7 ~14, A7 ~26)
+const VW_GALOUBET_FABRE_MEASURED_CHART = [
+  ['D6', 'xxx', [0.07, 0.15]], ['E6', 'xxo', [0.08, 0.15]], ['F#6', 'xoo', [0.09, 0.17]], ['G#6', 'ooo', [0.11, 0.24]],
+  ['A6', 'xxx', [0.16, 0.31]], ['B6', 'xxo', [0.21, 0.31]], ['C#7', 'xoo', [0.27, 0.4]], ['D7', 'xxx', [0.33, 0.48]],
+  ['E7', 'xxo', [0.43, 0.46]], ['F#7', 'xoo', [0.53, 0.76]], ['A7', 'xxx', [0.75, 1.0]],
+];
+// Kennedy 'Bampton' pipe at Sermon's measured sizes. Against A = 440 the model plays D6 -24, E6 -31, F#6 -61, G6 +14,
+// A6 -2, B6 -20, C#7 -52, D7 +8, E7 -15, F#7 -54, G7 +1, A7 +25 c: narrow whole tones and a flat F# and C#, as Sermon
+// describes the real pipe (its F# about 40 c flat).
+const VW_TABOR_KENNEDY_MEASURED = { length: 277.0, fromFoot: [81.5, 58.5, 36.0], dia: [5.5, 6.0, 6.0], bore: 8.5, wall: 2.5,
+  window: [3.5, 5.5, 1.5] };   // mm
+const vwTaborPipeKennedyMeasured = () => vwPipeGeometry(VW_TABOR_KENNEDY_MEASURED);
+const VW_TABOR_KENNEDY_MEASURED_RAW_PEAK = 18;   // raw model peak near the top of its range (G7 ~9, A7 ~23)
+const VW_TABOR_KENNEDY_MEASURED_CHART = [
+  ['D6', 'xxx', [0.06, 0.16]], ['E6', 'xxo', [0.07, 0.19]], ['F#6', 'xoo', [0.09, 0.23]], ['G6', 'ooo', [0.1, 0.29]],
+  ['A6', 'xxx', [0.17, 0.32]], ['B6', 'xxo', [0.21, 0.39]], ['C#7', 'xoo', [0.25, 0.47]], ['D7', 'ooo', [0.3, 0.6]],
+  ['D7', 'xxx', [0.33, 0.51]], ['E7', 'xxo', [0.4, 0.65]], ['F#7', 'xoo', [0.48, 0.78]], ['G7', 'ooo', [0.61, 0.78]],
+  ['A7', 'xxx', [0.75, 1.0]],
+];
+
 // Instruments on the play page. holes: how many of the page's seven finger holes (L1 L2 L3 R1 R2 R3 R4) it uses.
 // sensors (pipes): the WARBL sensor that plays each model hole, in bore order ('T' the thumb); pipeChart: its notes.
 // ownVoice: plays its own settings and rawGain in every page wall mode.
@@ -510,12 +546,18 @@ const VW_INSTRUMENTS = {
   taborPipeD: { name: 'Ivory tabor pipe in D, by Potter (English fingering)', geometry: vwTaborPipeD, holes: 2,
     sensors: ['T', 'L1', 'L2'], pipeChart: VW_TABOR_D_CHART, settings: VW_TABOR_D_SETTINGS, ownVoice: true,
     rawGain: 1100 / VW_TABOR_D_RAW_PEAK, midiNote: 93, tracker: { fmin: 900, fmax: 4000 } },
-  taborPipeKennedy: { name: "Kennedy 'Bampton' pipe in D (English fingering)", geometry: vwTaborPipeKennedy, holes: 2,
+  taborPipeKennedy: { name: "Kennedy 'Bampton' pipe in D, A 440 (English fingering)", geometry: vwTaborPipeKennedy, holes: 2,
     sensors: ['T', 'L1', 'L2'], pipeChart: VW_TABOR_KENNEDY_CHART, settings: VW_TABOR_KENNEDY_SETTINGS, ownVoice: true,
     rawGain: 1100 / VW_TABOR_KENNEDY_RAW_PEAK, midiNote: 93, tracker: { fmin: 900, fmax: 4000 } },
-  galoubetFabre: { name: 'Galoubet in A, by M. Fabre (French fingering)', geometry: vwGaloubetFabre, holes: 2,
+  taborPipeKennedyMeasured: { name: "Kennedy 'Bampton' pipe in D, authentic (English fingering)", geometry: vwTaborPipeKennedyMeasured, holes: 2,
+    sensors: ['T', 'L1', 'L2'], pipeChart: VW_TABOR_KENNEDY_MEASURED_CHART, settings: VW_TABOR_KENNEDY_SETTINGS, ownVoice: true,
+    rawGain: 1100 / VW_TABOR_KENNEDY_MEASURED_RAW_PEAK, midiNote: 93, tracker: { fmin: 900, fmax: 4000 } },
+  galoubetFabre: { name: 'Galoubet in A, by M. Fabre, A 440 (French fingering)', geometry: vwGaloubetFabre, holes: 2,
     sensors: ['T', 'L1', 'L2'], pipeChart: VW_GALOUBET_FABRE_CHART, settings: VW_GALOUBET_FABRE_SETTINGS, ownVoice: true,
     rawGain: 1100 / VW_GALOUBET_FABRE_RAW_PEAK, midiNote: 93, tracker: { fmin: 900, fmax: 4000 } },
+  galoubetFabreMeasured: { name: 'Galoubet in A, by M. Fabre, authentic (French fingering)', geometry: vwGaloubetFabreMeasured, holes: 2,
+    sensors: ['T', 'L1', 'L2'], pipeChart: VW_GALOUBET_FABRE_MEASURED_CHART, settings: VW_GALOUBET_FABRE_SETTINGS, ownVoice: true,
+    rawGain: 1100 / VW_GALOUBET_FABRE_MEASURED_RAW_PEAK, midiNote: 93, tracker: { fmin: 900, fmax: 4000 } },
   // foot: the WARBL sensor that covers the foot and its curve; no finger holes (sensors empty).
   willowFluteD: { name: 'Willow flute in D (seljefløyte)', geometry: vwWillowFluteD, holes: 0,
     sensors: [], foot: { sensor: 'B', curve: VW_WILLOW_FOOT_CURVE }, pipeChart: VW_WILLOW_D_CHART, settings: VW_WILLOW_D_SETTINGS,
@@ -539,4 +581,4 @@ function vwMakeVariant(mode, sampleRate, inst = 'generationD') {
   return { w, rawGain: p.rawGain };
 }
 
-if (typeof module !== 'undefined') module.exports = { VW_WILLOW_C, VW_WILLOW_C_SETTINGS, VW_WILLOW_C_RAW_PEAK, VW_WILLOW_C_CHART, vwWillowFluteC, VW_WILLOW_D, VW_WILLOW_D_SETTINGS, VW_WILLOW_D_RAW_PEAK, VW_WILLOW_FOOT_CURVE, VW_WILLOW_D_CHART, vwWillowFluteD, VW_FOOT_SEAL, VW_FOOT_ABSORB, VW_TABOR_D, VW_TABOR_D_SETTINGS, VW_TABOR_D_RAW_PEAK, VW_TABOR_D_CHART, vwTaborPipeD, VW_TABOR_KENNEDY, VW_TABOR_KENNEDY_SETTINGS, VW_TABOR_KENNEDY_RAW_PEAK, VW_TABOR_KENNEDY_CHART, vwTaborPipeKennedy, VW_GALOUBET_FABRE, VW_GALOUBET_FABRE_SETTINGS, VW_GALOUBET_FABRE_RAW_PEAK, VW_GALOUBET_FABRE_CHART, vwGaloubetFabre, vwFingerStep, vwFingerSteps, VW_FINGER_MS, VW_TAIL, VW_TAIL_MS, VwWhistle, vwGenerationD, vwGenerationDLowC, VW_INSTRUMENTS, VW_DEFAULT_SETTINGS, VW_MAX_HOLES, VW_HOLE_LEAK, vwFitWallLoss, VW_PRESETS, vwMakeVariant };
+if (typeof module !== 'undefined') module.exports = { VW_WILLOW_C, VW_WILLOW_C_SETTINGS, VW_WILLOW_C_RAW_PEAK, VW_WILLOW_C_CHART, vwWillowFluteC, VW_WILLOW_D, VW_WILLOW_D_SETTINGS, VW_WILLOW_D_RAW_PEAK, VW_WILLOW_FOOT_CURVE, VW_WILLOW_D_CHART, vwWillowFluteD, VW_FOOT_SEAL, VW_FOOT_ABSORB, VW_TABOR_D, VW_TABOR_D_SETTINGS, VW_TABOR_D_RAW_PEAK, VW_TABOR_D_CHART, vwTaborPipeD, VW_TABOR_KENNEDY, VW_TABOR_KENNEDY_SETTINGS, VW_TABOR_KENNEDY_RAW_PEAK, VW_TABOR_KENNEDY_CHART, vwTaborPipeKennedy, VW_GALOUBET_FABRE, VW_GALOUBET_FABRE_SETTINGS, VW_GALOUBET_FABRE_RAW_PEAK, VW_GALOUBET_FABRE_CHART, vwGaloubetFabre, VW_GALOUBET_FABRE_MEASURED, VW_GALOUBET_FABRE_MEASURED_RAW_PEAK, VW_GALOUBET_FABRE_MEASURED_CHART, vwGaloubetFabreMeasured, VW_TABOR_KENNEDY_MEASURED, VW_TABOR_KENNEDY_MEASURED_RAW_PEAK, VW_TABOR_KENNEDY_MEASURED_CHART, vwTaborPipeKennedyMeasured, vwPipeGeometry, vwFingerStep, vwFingerSteps, VW_FINGER_MS, VW_TAIL, VW_TAIL_MS, VwWhistle, vwGenerationD, vwGenerationDLowC, VW_INSTRUMENTS, VW_DEFAULT_SETTINGS, VW_MAX_HOLES, VW_HOLE_LEAK, vwFitWallLoss, VW_PRESETS, vwMakeVariant };
