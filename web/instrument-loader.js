@@ -5,8 +5,8 @@
 // the hand-written entries in the model files (tools/instruments/null-test.js checks the page's own audio path).
 // A downloaded file goes through the same functions: vwInstallInstruments keeps the bundled file whenever another fails.
 const VW_SENSORS = ['T', 'L1', 'L2', 'L3', 'R1', 'R2', 'R3', 'R4', 'B'];
-const VW_ENGINE_VERSION = '1.4.0';   // 1.1.0: vw.flue/1 pipes (thumb-played holes, own wall losses); 1.2.0: a foot a sensor stops (controls.foot); 1.3.0: exciter.breath_power; 1.4.0: exciter.output_pressure, exciter.finger_loss
-const VW_SCHEMA = [0, 2];   // major.minor of the format this loader reads (any 0.2.x; 0.2.1 added meta.folder; 0.2.3 controls.foot; 0.2.4 meta.page; 0.2.5 exciter.breath_power; 0.2.6 exciter.output_pressure, exciter.finger_loss)
+const VW_ENGINE_VERSION = '1.5.0';   // 1.1.0: vw.flue/1 pipes (thumb-played holes, own wall losses); 1.2.0: a foot a sensor stops (controls.foot); 1.3.0: exciter.breath_power; 1.4.0: exciter.output_pressure, exciter.finger_loss; 1.5.0: exciter.breath_offset, exciter.jet_onset
+const VW_SCHEMA = [0, 2];   // major.minor of the format this loader reads (any 0.2.x; 0.2.1 added meta.folder; 0.2.3 controls.foot; 0.2.4 meta.page; 0.2.5 exciter.breath_power; 0.2.6 exciter.output_pressure, exciter.finger_loss; 0.2.7 exciter.breath_offset, exciter.jet_onset)
 const VW_MODELS = ['vw.flue/1', 'vw.reed/1', 'vw.chanter/1'];   // the engines this build can play
 // Page keys of the bundled instruments, kept so saved choices, the help notes and the tests still find them.
 const VW_PAGE_KEYS = { 'generation-d': 'generationD', 'generation-d-low-c': 'generationDLowC', 'tabor-pipe-d-potter': 'taborPipeD', 'tabor-pipe-d-kennedy': 'taborPipeKennedy', 'tabor-pipe-d-kennedy-authentic': 'taborPipeKennedyMeasured', 'galoubet-a-fabre': 'galoubetFabre', 'galoubet-a-fabre-authentic': 'galoubetFabreMeasured', 'willow-flute-d': 'willowFluteD', 'willow-flute-c': 'willowFluteC', 'duduk-a': 'duduk', 'duduk-a-extended': 'dudukX',
@@ -57,6 +57,8 @@ function vwCheckInstrument(f, files = {}, sampleRate = VW_MIN_MODEL_RATE) {
   if (f.exciter.breath_power !== undefined && !(num(f.exciter.breath_power) && f.exciter.breath_power > 0 && f.exciter.breath_power <= 4)) p.push('bad breath_power');
   if (f.exciter.output_pressure !== undefined && typeof f.exciter.output_pressure !== 'boolean') p.push('bad output_pressure');
   if (f.exciter.finger_loss !== undefined && !(num(f.exciter.finger_loss) && f.exciter.finger_loss >= 0 && f.exciter.finger_loss <= 50)) p.push('bad finger_loss');
+  if (f.exciter.breath_offset !== undefined && !(num(f.exciter.breath_offset) && f.exciter.breath_offset >= 0 && f.exciter.breath_offset < 1)) p.push('bad breath_offset');
+  if (f.exciter.jet_onset !== undefined && !(num(f.exciter.jet_onset) && f.exciter.jet_onset >= 0 && f.exciter.jet_onset <= 10)) p.push('bad jet_onset');
   if (model === 'vw.reed/1' && !(prof.length === 2 && prof[0][0] === 0 && prof[0][1] === 12 && prof[1][1] === 12 && typeof f.bore.reed_section_mm === 'number')) p.push('vw.reed/1 takes a 12 mm cylinder from the body top, below a reed section');
   if (!Array.isArray(f.holes) || !f.holes.every((h) => num(h.pos_mm) && num(h.dia_mm) && h.dia_mm > 0)) p.push('bad holes');
   if (p.length) return p;
@@ -175,6 +177,8 @@ function vwPageEntry(f, files = {}) {
         ...(X.breath_power !== undefined ? { breathPower: X.breath_power } : {}),
         ...(X.output_pressure ? { outputPressure: true } : {}),
         ...(X.finger_loss ? { fingerLoss: X.finger_loss } : {}),
+        ...(X.breath_offset ? { breathOffset: X.breath_offset } : {}),
+        ...(X.jet_onset ? { jetOnset: X.jet_onset } : {}),
         ...(own ? { wallLoss: f.air.wall_loss } : {}) } }, extra);
   }
   const br = ctl.breath, breathFn = vwBreathFn(br);

@@ -37,7 +37,10 @@ so loading copies them and the sound stays bit-identical.
   about the same share of the breath; so do the three-hole pipes.
   0.2.6 added the optional `exciter.output_pressure` on `vw.flue/1` (engine 1.4.0): true makes the sound the window's
   pressure, not its rate of change (false if absent), and `exciter.finger_loss`: a loss while a finger is part way over a
-  hole, a shunt conductance `finger_loss` x 4 o (1 - o) times the bore's (0 if absent). The three-hole pipes use both.
+  hole, a shunt conductance `finger_loss` x 4 o (1 - o) times the bore's (0 if absent). The three-hole pipes use `output_pressure`.
+  0.2.7 added the optional `exciter.breath_offset` and `exciter.jet_onset` on `vw.flue/1` (engine 1.5.0): mouth pressure =
+  `max_pressure_pa` x (breath - `breath_offset`)^`breath_power`, none below the offset (0 if absent); `jet_onset` scales the
+  F dU part of the jet's flow source, a kick as the jet's speed changes (0 if absent). The three-hole pipes use 0.15 and 1.
 - `id`, `version`: the file's name and its own date version.
 - `engine.model`: `vw.flue/1` (whistle, web/whistle-model.js), `vw.reed/1` (duduk, web/reed-model.js), `vw.chanter/1` (cornemuse chanter and drones, web/chanter-model.js). A model whose sound changes gets a new number. `engine.min_engine`: oldest engine build that plays the file.
 - `meta`: name, family, tuning, A4 pitch, description; `role: component` for a part such as a drone.

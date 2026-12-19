@@ -303,7 +303,9 @@ struct Settings {
     float wallLoss = 0.f;         // frequency-dependent viscothermal wall losses: 0 off, 1 physical strength
     bool wallReleaseOnly = false; // experiment: wall losses only while breath is ~0 (note tails)
     bool outputPressure = false;  // true: sound = window pressure; false: its rate of change
-    float fingerLoss = 0.f;       // loss while a finger is part way over a hole (0 none; the three-hole pipes use 5)
+    float fingerLoss = 0.f;       // loss while a finger is part way over a hole (0 none; unused)
+    float breathOffset = 0.f;     // breath below this gives no pressure (the three-hole pipes use 0.15)
+    float jetOnset = 0.f;         // F dU part of the jet's flow source, a tongued start's kick (0 off; the pipes use 1)
 };
 
 // ------------------------------------------------------------- model
@@ -369,7 +371,7 @@ public:
         for (int i = 0; i < nh_; ++i) setOpenness(i, 0.f, true);
         noise_ = 22222u;
         jetLp_ = 0.f;
-        lastTopOut_ = lastSplit_ = 0.f;
+        lastTopOut_ = lastSplit_ = lastUjet_ = 0.f;
         lastBreathForLp_ = -1.f;
         jetLp2_ = 0.f;
         jdSmooth_ = 2000.f;
@@ -410,7 +412,8 @@ public:
     // Breath 0..1 (fraction of maxPressurePa).
     void setBreath(float b) {
         breath_ = b < 0.f ? 0.f : b;
-        pBreath_ = s_.breathPower == 1.f ? breath_ : std::pow(breath_, s_.breathPower);
+        const float bo = breath_ - s_.breathOffset;   // breathOffset: breath the pipe needs before it feels pressure
+        pBreath_ = bo <= 0.f ? 0.f : s_.breathPower == 1.f ? bo : std::pow(bo, s_.breathPower);
     }
 
     float process() {
@@ -496,6 +499,9 @@ public:
             const float eta = jetDelay_.read(jetDelaySamples);
             const float F = std::tanh(eta + s_.jetOffset);
             jet = s_.jetGain * ujet * (F - lastSplit_);  // no breath, no jet flow
+            // jetOnset: the rest of dQ/dt, F dU, a kick as the jet's speed changes (a tongued start). 0 off.
+            if (s_.jetOnset > 0.f) jet += s_.jetOnset * s_.jetGain * F * (ujet - lastUjet_);
+            lastUjet_ = ujet;
             lastSplit_ = F;
             // Vortex shedding at the window edges: a nonlinear loss ~ v|v| that
             // limits amplitude (Verge; Fabre & Hirschberg).
@@ -644,7 +650,7 @@ private:
     DcBlock dc_;
     float breath_ = 0.f, pBreath_ = 0.f, lastWin_ = 0.f;
     float jetLp_ = 0.f, jetLpCoef_ = 0.f;
-    float lastTopOut_ = 0.f, lastSplit_ = 0.f, lastBreathForLp_ = -1.f, jetLp2_ = 0.f;
+    float lastTopOut_ = 0.f, lastSplit_ = 0.f, lastUjet_ = 0.f, lastBreathForLp_ = -1.f, jetLp2_ = 0.f;
     DcBlock vWinDc_;
     float jdSmooth_ = 2000.f;
     struct Leak {  // passes AC, lets DC decay with a ~50 ms time constant
