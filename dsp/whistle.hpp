@@ -205,7 +205,7 @@ inline void fitWallLoss(double len, double radius, double scale, double fs, OneP
 // Tonehole junction filter: pJ / (a + b) for a shunt hole between two bore segments, open = 0 (closed
 // by a finger) .. 1 (fully open). Lengths in metres, c in m/s. Shared by every bore model.
 inline void designToneHole(Biquad& filt, double o, double boreRadius, double holeRadius, double chimney, double c,
-                           bool radiation, double fs) {
+                           bool radiation, double fs, double fingerLoss = 0.0) {
     // Junction transfer pJ/(a+b) = 1 / (1 + Ys/(2 Y0)), Ys from open/closed parts.
     const double a = boreRadius, b = holeRadius, t = chimney;
     const double Sb = kPi * a * a, Sh = kPi * b * b;
@@ -228,7 +228,8 @@ inline void designToneHole(Biquad& filt, double o, double boreRadius, double hol
         const double invTauO = (So / Sb) * c / te;       // open part: Zs/Z0 = s / invTauO
         // H = 2 s / (1/tauO + 2 s + (1-o) s^2 tauC)
         const double leak = 2 * kHoleLeak;
-        filt.setAnalog(std::max(0.0, leak - invTauO), 2, 0, std::max(invTauO, leak), 2, (1.0 - oo) * tauC, fs);
+        const double gl = fingerLoss > 0 ? 0.5 * fingerLoss * 4 * oo * (1 - oo) : 0.0, n0 = std::max(0.0, leak - invTauO);
+        filt.setAnalog(n0, 2, 0, std::max(invTauO, leak) + gl * n0, 2 + gl * 2, (1.0 - oo) * tauC, fs);
         return;
     }
     // Open part with radiation: inner inertance in series with the radiation
@@ -242,7 +243,10 @@ inline void designToneHole(Biquad& filt, double o, double boreRadius, double hol
     // H = 1 / (1 + Ys/(2 Y0) + (1-o) s tauC / 2); the closed part's s^3 term is dropped.
     const double leak = 2 * t1 * kHoleLeak;
     const double a0 = std::max(A, leak), b0 = std::max(0.0, leak - A);
-    filt.setAnalog(b0, 2 * t1, 2 * t2, a0, 2 * t1 + A * tauR, 2 * t2 + (1.0 - oo) * tauC * t1, fs);
+    // fingerLoss: a finger part way over the hole leaves a narrow gap whose flow friction soaks up sound (the three-hole
+    // pipes, 2026-12-19): a shunt conductance fingerLoss * 4 o (1 - o) times the bore's, none open or closed: H -> N / (D + g N).
+    const double gl = fingerLoss > 0 ? 0.5 * fingerLoss * 4 * oo * (1 - oo) : 0.0;
+    filt.setAnalog(b0, 2 * t1, 2 * t2, a0 + gl * b0, 2 * t1 + A * tauR + gl * 2 * t1, 2 * t2 + (1.0 - oo) * tauC * t1 + gl * 2 * t2, fs);
 }
 
 // ------------------------------------------------------------- geometry
@@ -292,6 +296,7 @@ struct Settings {
     bool wallReleaseOnly = false; // experiment: wall losses only while breath is ~0 (note tails)
     float breathPower = 1.f;      // mouth pressure = maxPressurePa * breath^breathPower (2: breath sets the jet speed)
     bool outputPressure = false;  // true: sound = window pressure; false: its rate of change
+    float fingerLoss = 0.f;       // loss while a finger is part way over a hole (0 none; the three-hole pipes use 5)
 };
 
 // ------------------------------------------------------------- model
@@ -527,7 +532,7 @@ public:
 private:
     void designHole(int i) {
         designToneHole(holeFilt_[i], open_[i], g_.boreRadius, g_.holeRadius[i], g_.chimney[i], c_, s_.radiation,
-                       s_.sampleRate);
+                       s_.sampleRate, s_.fingerLoss);
     }
 
     void designWindow() {

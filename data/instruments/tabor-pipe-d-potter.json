@@ -39,7 +39,8 @@
     "foot_loss": 1,
     "radiation": true,
     "breath_power": 2,
-    "output_pressure": true
+    "output_pressure": true,
+    "finger_loss": 5
   },
   "controls": {
     "holes": [

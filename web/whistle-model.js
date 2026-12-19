@@ -107,6 +107,7 @@ const VW_DEFAULT_SETTINGS = {
   wallReleaseOnly: false,   // experiment: apply wall losses only while breath is ~0 (note tails), not while playing
   outputPressure: false,   // false: sound = rate of change of window pressure; true: the window pressure itself (radiated
                            // sound goes as the rate of change of flow, and the window's pressure is already that)
+  fingerLoss: 0,   // loss while a finger is part way over a hole (designHole); 0 none, the three-hole pipes use 5
 };
 
 const VW_MAX_HOLES = 9;
@@ -302,7 +303,11 @@ class VwWhistle {
     const t1 = tauI + tauR, t2 = tauI * tauR;
     const leak = 2 * t1 * VW_HOLE_LEAK;
     const a0 = Math.max(A, leak), b0 = Math.max(0, leak - A);
-    this.holeFilt[i].setAnalog(b0, 2 * t1, 2 * t2, a0, 2 * t1 + A * tauR, 2 * t2 + (1 - oo) * tauC * t1, fs);
+    // fingerLoss (2026-12-19): a finger part way over the hole leaves a narrow gap whose flow friction soaks up sound.
+    // A shunt conductance G = fingerLoss * 4 o (1 - o) times the bore's, nothing when open or closed: H -> N / (D + g N).
+    const gl = this.s.fingerLoss > 0 ? 0.5 * this.s.fingerLoss * 4 * oo * (1 - oo) : 0;
+    const n0 = b0, n1 = 2 * t1, n2 = 2 * t2;
+    this.holeFilt[i].setAnalog(n0, n1, n2, a0 + gl * n0, 2 * t1 + A * tauR + gl * n1, 2 * t2 + (1 - oo) * tauC * t1 + gl * n2, fs);
   }
 
   designWindow() {
@@ -423,7 +428,7 @@ function vwTaborPipeD() {
 // sweetly", and ivory has an extremely smooth, dense bore): the generationDWall jet below, with full physical wall
 // losses all the time, whatever the page's wall mode (ownVoice). rawGain matches its loudest notes to the whistles'.
 const VW_TABOR_D_SETTINGS = { dispersion: 0.996712, jetRatio: 0.838098, jetGain: -12.5645, jetOffset: 0.209474, jetStrouhal: 0.07977, wallLoss: 1,
-  breathPower: 2, outputPressure: true };   // Norm 2026-12-18: wider low-note breath range, louder; see docs/decisions.md
+  breathPower: 2, outputPressure: true, fingerLoss: 5 };   // Norm 2026-12-18: wider low-note breath range, louder; see docs/decisions.md
 const VW_TABOR_D_RAW_PEAK = 47;   // raw model peak near the top of its range (G7 ~84, A7 ~79; window pressure out; 0.7 of the top for a louder dance pipe)
 // Chart: [note, pattern thumb-L1-L2 ('x' closed), breath band (fraction of 1500 Pa)] in scale order. Bands: an upward
 // breath staircase per fingering at 96 kHz, the steps within 35 cents of the note around its scale breath. With

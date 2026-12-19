@@ -39,8 +39,8 @@
       "model": "vw.flue/1",
       "min_engine": "1.4.0",
       "url": "tabor-pipe-d-potter.json",
-      "bytes": 3138,
-      "sha256": "f41409de21ec818e61d70ed123b07b72bc2b631365719a0abae4b874c550ee71"
+      "bytes": 3160,
+      "sha256": "3f3fafc24cbf063e9b410a19b5d91f7dd1279a5db1ea7bd8ec2edcbb8579862e"
     },
     {
       "id": "tabor-pipe-d-kennedy",
@@ -52,8 +52,8 @@
       "model": "vw.flue/1",
       "min_engine": "1.4.0",
       "url": "tabor-pipe-d-kennedy.json",
-      "bytes": 3200,
-      "sha256": "7bc2fa563ab20673e6232d9608bde358d90fad1a3a525c07bd7d418fd06a99bb"
+      "bytes": 3222,
+      "sha256": "afc727483ba4763047fbfcb11199cf77b7007e2f4a1685934298b5195efc490e"
     },
     {
       "id": "tabor-pipe-d-kennedy-authentic",
@@ -65,8 +65,8 @@
       "model": "vw.flue/1",
       "min_engine": "1.4.0",
       "url": "tabor-pipe-d-kennedy-authentic.json",
-      "bytes": 3201,
-      "sha256": "eaffce61f63a1ae97b978cb9ac823fb7d53ec50773acee31d9c1b5cd2fccb6b9"
+      "bytes": 3223,
+      "sha256": "2fa9646994159235f5187229f8994916a33e0594c7a04b49df95469c86db03c3"
     },
     {
       "id": "galoubet-a-fabre",
@@ -78,8 +78,8 @@
       "model": "vw.flue/1",
       "min_engine": "1.4.0",
       "url": "galoubet-a-fabre.json",
-      "bytes": 3054,
-      "sha256": "b0a93b464dd3f3e2713fad91b92c0bd9c910d585cb8c666031ddcddbf7d1292d"
+      "bytes": 3076,
+      "sha256": "42d456cc79b8c0509c1565a5846797b555227ccca05f771129370f80220ee1b4"
     },
     {
       "id": "galoubet-a-fabre-authentic",
@@ -91,8 +91,8 @@
       "model": "vw.flue/1",
       "min_engine": "1.4.0",
       "url": "galoubet-a-fabre-authentic.json",
-      "bytes": 2979,
-      "sha256": "ebfe5ebd05e49d8d91169d1cc24a0e4282053c37b216817321b34a6fbb34e1d3"
+      "bytes": 3001,
+      "sha256": "ce44bcb641c7f64b86a8c40907b4d24982aacb12df5a4506803a429a1a5fb1e2"
     },
     {
       "id": "willow-flute-d",
