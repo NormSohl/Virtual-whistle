@@ -1,7 +1,7 @@
 {
   "format": "vw-index",
-  "schema_version": "0.2.4",
-  "updated": "2026-12-17",
+  "schema_version": "0.2.5",
+  "updated": "2026-12-19",
   "instruments": [
     {
       "id": "generation-d",
@@ -14,7 +14,7 @@
       "min_engine": "1.0.0",
       "url": "generation-d.json",
       "bytes": 3093,
-      "sha256": "8332184db95cdd7cccf49735edeffa264c365afc496ba046531c0770578c1f8a"
+      "sha256": "033ed7a12894fdba915c9658e5a456fec73ccf5fb35fa25604e643d282a53f39"
     },
     {
       "id": "generation-d-low-c",
@@ -27,7 +27,7 @@
       "min_engine": "1.0.0",
       "url": "generation-d-low-c.json",
       "bytes": 3378,
-      "sha256": "f04156d1edb0a43d983fd4d7513f31c7a3c1b079d2de0e1f598b9a55d03042da"
+      "sha256": "27756878f7da0bc085eb0c95e2a0ac3e468223f43add30069722abbea4691acc"
     },
     {
       "id": "tabor-pipe-d-potter",
@@ -40,7 +40,7 @@
       "min_engine": "1.1.0",
       "url": "tabor-pipe-d-potter.json",
       "bytes": 3085,
-      "sha256": "eed2e5dafaf9d4704f1d6c0f00e03be44f584e9b80e7c7e4c1f01179f4b3ece4"
+      "sha256": "65fb7227c4d88ecfdb3043d307563ea49e0c2911edf59586dfdddd5ca751116a"
     },
     {
       "id": "tabor-pipe-d-kennedy",
@@ -53,33 +53,33 @@
       "min_engine": "1.1.0",
       "url": "tabor-pipe-d-kennedy.json",
       "bytes": 3140,
-      "sha256": "de6edc44898a78c83f9e0e3002b6db87f31e489bfda78acc8e4b48198ac48461"
+      "sha256": "caada1c69b56b45d011b12aefbdf629a2b683232c71cc26719daa1a35b462964"
     },
     {
       "id": "willow-flute-d",
-      "version": "2026.12.16",
+      "version": "2026.12.19",
       "name": "Willow flute in D (seljefløyte)",
       "folder": ["Overtone flutes"],
       "page": "https://www.sohl.com/2026/11/30/playing-virtual-woodwind/overtone-flutes/#willow-flute-in-d-seljefl%C3%B8yte",
       "role": "playable",
       "model": "vw.flue/1",
-      "min_engine": "1.2.0",
+      "min_engine": "1.3.0",
       "url": "willow-flute-d.json",
-      "bytes": 3383,
-      "sha256": "43b11bf7834fa1ae2e7f8a6a0d328a2f7dfd86b22ae3bd74f89fea6005114c8d"
+      "bytes": 3442,
+      "sha256": "1d3faf46d46bd4b8f5365cc50c3098a674fbcf74dac2324cc4497eb09545202c"
     },
     {
       "id": "willow-flute-c",
-      "version": "2026.12.17",
+      "version": "2026.12.19",
       "name": "Willow flute in C (seljefløyte)",
       "folder": ["Overtone flutes"],
       "page": "https://www.sohl.com/2026/11/30/playing-virtual-woodwind/overtone-flutes/#willow-flute-in-c-seljefl%C3%B8yte",
       "role": "playable",
       "model": "vw.flue/1",
-      "min_engine": "1.2.0",
+      "min_engine": "1.3.0",
       "url": "willow-flute-c.json",
-      "bytes": 3470,
-      "sha256": "003e0643bf51fe0f5cdb54256329da5b1ff7296b39d02f8f1cb14d413bba4c2e"
+      "bytes": 3529,
+      "sha256": "c8c388db29cc57dfb149069163df7d86352cf1a5b40ddd0aca6736239080af59"
     },
     {
       "id": "duduk-a",
@@ -92,7 +92,7 @@
       "min_engine": "1.0.0",
       "url": "duduk-a.json",
       "bytes": 4822,
-      "sha256": "1f0743195f8e51af052cce0197f72c8f931cad2836f707b544d790c12ee0e63a"
+      "sha256": "b593f47f2f8fe4a513670ccd80e7ef7697e8b3f95ef6d7cfb37b3fcc451c544d"
     },
     {
       "id": "duduk-a-extended",
@@ -105,7 +105,7 @@
       "min_engine": "1.0.0",
       "url": "duduk-a-extended.json",
       "bytes": 5332,
-      "sha256": "19b6afc92caaa34ce597aa81fb91c3cd2161356b9ecfd59b13d80ca503afd9d2"
+      "sha256": "23dcdf07d3579b4ed7862a7f8fac743ce77ac155e12db5c636d63d9b0c4ab8e2"
     },
     {
       "id": "drone-grand-c2",
@@ -116,7 +116,7 @@
       "min_engine": "1.0.0",
       "url": "drone-grand-c2.json",
       "bytes": 845,
-      "sha256": "ff0f0af6c97d86c9210ad70b902edd264a027204c20997d9e071d14257a2ee87"
+      "sha256": "e291c90847aa5618fc6aaa5af11ce1c8f58f28393c94f08ab8502ef726d2c727"
     },
     {
       "id": "drone-grand-g2",
@@ -127,7 +127,7 @@
       "min_engine": "1.0.0",
       "url": "drone-grand-g2.json",
       "bytes": 909,
-      "sha256": "be44a4c67bff729c3315580d76dd856ad30c8ff92eb661549850c777b8b4ddc5"
+      "sha256": "f7b7d68796ce97a57c1ab427d769f0fa4ee7ff640f7e50dfa4eedb694cc75e7d"
     },
     {
       "id": "drone-petit-c3",
@@ -138,7 +138,7 @@
       "min_engine": "1.0.0",
       "url": "drone-petit-c3.json",
       "bytes": 920,
-      "sha256": "d924b413a0b0f669c177a4a4be9fa581ad5ca33209d01283d6aaadec1fe7497c"
+      "sha256": "a3cf2417812152c157ad09cb8c3be6d97f0a27b864d9097f38da342a489b3999"
     },
     {
       "id": "drone-petit-g3",
@@ -149,7 +149,7 @@
       "min_engine": "1.0.0",
       "url": "drone-petit-g3.json",
       "bytes": 906,
-      "sha256": "c07fb7c99d68fcb74d4bd4863e9bc16abd3e6e4bf900517de09aa83cd4e9ba25"
+      "sha256": "3378ead968040636079561f3619a5d4eb34a6306911c907b7925422988441274"
     },
     {
       "id": "cornemuse-23-c",
@@ -162,7 +162,7 @@
       "min_engine": "1.0.0",
       "url": "cornemuse-23-c.json",
       "bytes": 4431,
-      "sha256": "f9abf433405e35fe81aa907dacdc8425d6d9495169cee8a35c7ab20b11cbb5c4"
+      "sha256": "9fb045bace73cf2c2d657c9efad5e7d60335eb79e4d16e387da2f891c06a54df"
     },
     {
       "id": "cornemuse-23-c-equal",
@@ -175,7 +175,7 @@
       "min_engine": "1.0.0",
       "url": "cornemuse-23-c-equal.json",
       "bytes": 4436,
-      "sha256": "dba68f656bbf244fca893972e3ba4df9aed90509392533aee6f9ca0b779a390a"
+      "sha256": "d16bad34856921a8ba6e149c1536adb5bbb2c6930c0a0b6856824b640d3686c0"
     },
     {
       "id": "cornemuse-16-g",
@@ -188,7 +188,7 @@
       "min_engine": "1.0.0",
       "url": "cornemuse-16-g.json",
       "bytes": 4452,
-      "sha256": "2273c168a2e08e201f37eed190b6eb8e572c7a5dfa2403e505172a941d9ad8ce"
+      "sha256": "85f79b4ff0cfe7cd5888a66c3e9d4529b1ad1b4ea7344b62d6801da9c1e05116"
     },
     {
       "id": "cornemuse-16-g-equal",
@@ -201,7 +201,7 @@
       "min_engine": "1.0.0",
       "url": "cornemuse-16-g-equal.json",
       "bytes": 4456,
-      "sha256": "7248d200882e33a41905b2535b7b3d16227aaf8aff2ff753ecaa2613f3a0f434"
+      "sha256": "1136d35c899cf1fc76863e7f5ad293e5c729b4b5e61b3821158c71604e92cff6"
     }
   ]
 }

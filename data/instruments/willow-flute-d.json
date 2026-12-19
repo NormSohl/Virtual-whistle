@@ -1,9 +1,9 @@
 {
   "format": "vw-instrument",
-  "schema_version": "0.2.4",
+  "schema_version": "0.2.5",
   "id": "willow-flute-d",
-  "version": "2026.12.16",
-  "engine": {"model": "vw.flue/1", "min_engine": "1.2.0"},
+  "version": "2026.12.19",
+  "engine": {"model": "vw.flue/1", "min_engine": "1.3.0"},
   "meta": {
     "a4_hz": 440,
     "name": "Willow flute in D (seljefløyte)",
@@ -22,7 +22,7 @@
     "window_width_mm": 10,
     "window_wall_mm": 2,
     "window_scale": 1,
-    "max_pressure_pa": 3000,
+    "max_pressure_pa": 2400,
     "jet_ratio": 1,
     "jet_reflection": 1,
     "jet_gain": -100,
@@ -33,7 +33,8 @@
     "jet_cutoff_hz": 8000,
     "jet_delay_rise": 0.003,
     "foot_loss": 1,
-    "radiation": true
+    "radiation": true,
+    "breath_power": 2
   },
   "controls": {
     "holes": [],
@@ -58,25 +59,25 @@
   "fingerings": {
     "notation": "warbl9",
     "chart": [
-      {"note": "A4", "pattern": "--------x", "breath_band": [0.02, 0.04]},
-      {"note": "D5", "pattern": "--------o", "breath_band": [0.03, 0.06]},
-      {"note": "F#5", "pattern": "--------x", "breath_band": [0.05, 0.09]},
-      {"note": "A5", "pattern": "--------o", "breath_band": [0.07, 0.13]},
-      {"note": "C6", "pattern": "--------x", "breath_band": [0.1, 0.17]},
-      {"note": "D6", "pattern": "--------o", "breath_band": [0.14, 0.22]},
-      {"note": "E6", "pattern": "--------x", "breath_band": [0.18, 0.26]},
-      {"note": "F#6", "pattern": "--------o", "breath_band": [0.23, 0.32]},
-      {"note": "G#6", "pattern": "--------x", "breath_band": [0.28, 0.38]},
-      {"note": "A6", "pattern": "--------o", "breath_band": [0.33, 0.45]},
-      {"note": "B6", "pattern": "--------x", "breath_band": [0.39, 0.52]},
-      {"note": "C7", "pattern": "--------o", "breath_band": [0.46, 0.6]},
-      {"note": "C#7", "pattern": "--------x", "breath_band": [0.53, 0.68]},
-      {"note": "D7", "pattern": "--------o", "breath_band": [0.61, 0.81]},
-      {"note": "D#7", "pattern": "--------x", "breath_band": [0.69, 0.87]},
-      {"note": "E7", "pattern": "--------o", "breath_band": [0.82, 0.98]},
-      {"note": "F7", "pattern": "--------x", "breath_band": [0.88, 1.09]},
-      {"note": "F#7", "pattern": "--------o", "breath_band": [0.99, 1.23]},
-      {"note": "G7", "pattern": "--------x", "breath_band": [1.1, 1.25]}
+      {"note": "A4", "pattern": "--------x", "breath_band": [0.158, 0.224]},
+      {"note": "D5", "pattern": "--------o", "breath_band": [0.194, 0.274]},
+      {"note": "F#5", "pattern": "--------x", "breath_band": [0.25, 0.335]},
+      {"note": "A5", "pattern": "--------o", "breath_band": [0.296, 0.403]},
+      {"note": "C6", "pattern": "--------x", "breath_band": [0.354, 0.461]},
+      {"note": "D6", "pattern": "--------o", "breath_band": [0.418, 0.524]},
+      {"note": "E6", "pattern": "--------x", "breath_band": [0.474, 0.57]},
+      {"note": "F#6", "pattern": "--------o", "breath_band": [0.536, 0.632]},
+      {"note": "G#6", "pattern": "--------x", "breath_band": [0.592, 0.689]},
+      {"note": "A6", "pattern": "--------o", "breath_band": [0.642, 0.75]},
+      {"note": "B6", "pattern": "--------x", "breath_band": [0.698, 0.806]},
+      {"note": "C7", "pattern": "--------o", "breath_band": [0.758, 0.866]},
+      {"note": "C#7", "pattern": "--------x", "breath_band": [0.814, 0.922]},
+      {"note": "D7", "pattern": "--------o", "breath_band": [0.873, 1.006]},
+      {"note": "D#7", "pattern": "--------x", "breath_band": [0.929, 1.043]},
+      {"note": "E7", "pattern": "--------o", "breath_band": [1.012, 1.107]},
+      {"note": "F7", "pattern": "--------x", "breath_band": [1.049, 1.167]},
+      {"note": "F#7", "pattern": "--------o", "breath_band": [1.112, 1.24]},
+      {"note": "G7", "pattern": "--------x", "breath_band": [1.173, 1.25]}
     ]
   },
   "output": {

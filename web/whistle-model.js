@@ -101,6 +101,7 @@ const VW_DEFAULT_SETTINGS = {
   sampleRate: 96000, tempC: 30, dispersion: 0.991, footLoss: 1.0, radiation: true,
   jetRatio: 1.0, jetReflection: 1.0, jetGain: -100, noiseGain: 0.002, jetOffset: 0.1,
   jetStrouhal: 0.2, jetLpOrder: 2, maxPressurePa: 1500, jetDelayRise: 0.003,
+  breathPower: 1,   // mouth pressure = maxPressurePa x breath^breathPower; 2 makes breath set the jet's speed (the willow flutes)
   jetCutoffHz: 8000,   // fixed jet lowpass, used when jetStrouhal is 0 (as in the C++)
   wallLoss: 0,   // viscothermal wall losses along the bore: 0 off (Generation D as calibrated), 1 physical strength
   wallReleaseOnly: false,   // experiment: apply wall losses only while breath is ~0 (note tails), not while playing
@@ -117,7 +118,8 @@ const VW_FOOT_SEAL = 1e-8;
 // loud and then softer, fell into a rough multiphonic and noise (0.83 to 0.2 on the way down); with it each harmonic
 // steps down to the next, as the open series does. Scaled by the cover, so an open end is unchanged.
 const VW_FOOT_ABSORB = 0.03;
-const VW_FOOT_RAMP_MS = 2;   // how fast the model's foot follows a change of cover
+const VW_FOOT_RAMP_MS = 10;   // how long a finger takes to close or open the foot (the reflection's glide)
+const VW_FOOT_HOLD_MS = 5;   // how long it stays half way, where the end soaks up the old note
 
 // Finger glide (2026-12-02, Norm: the model must follow the fingers, not lag them). A hole may move its
 // whole travel in 2 ms (one WARBL sensor frame); the 15 % nearest closed takes 4 ms, opening or
@@ -161,9 +163,11 @@ class VwWhistle {
     this.holeFilt = Array.from({ length: this.nh }, () => new VwBiquad());
     this.open = new Float64Array(this.nh);
     this.windowFilt = new VwBiquad(); this.footFilt = new VwBiquad(); this.footCover = 0; this.footTarget = 0;
+    this.footStop = null;   // the stopped end's reflection, from the first time a finger covers the foot
+    this.footHold = 0;   // samples left at the half-way point
     this.dc = new VwDc(); this.vWinDc = new VwDc();
     this.leakDc = 0;
-    this.breath = 0; this.lastWin = 0; this.jetLp = 0; this.jetLp2 = 0;
+    this.breath = 0; this.pBreath = 0; this.lastWin = 0; this.jetLp = 0; this.jetLp2 = 0;
     this.jetLpCoef = 1 - Math.exp(-2 * Math.PI * S.jetCutoffHz / S.sampleRate);
     this.lastTopOut = 0; this.lastSplit = 0; this.lastBreathForLp = -1; this.jdSmooth = 2000;
     this.noise = 22222 >>> 0;
@@ -184,7 +188,10 @@ class VwWhistle {
     this.designHole(i);
   }
 
-  setBreath(b) { this.breath = b < 0 ? 0 : b; }
+  setBreath(b) {
+    this.breath = b < 0 ? 0 : b;
+    this.pBreath = this.s.breathPower === 1 ? this.breath : Math.pow(this.breath, this.s.breathPower);
+  }
 
   // Wall-loss strength: 0 off, 1 physical (alpha = 3e-5 sqrt(f) / radius). Can change while playing.
   setWallLoss(scale, releaseOnly = this.s.wallReleaseOnly) {
@@ -231,7 +238,7 @@ class VwWhistle {
       }
     }
     const aTop = this.lOut[0];
-    const pressurePa = this.breath * S.maxPressurePa;
+    const pressurePa = this.pBreath * S.maxPressurePa;
     const ujet = Math.sqrt(2 * pressurePa / this.rho);
     const convect = 0.4 * (ujet > 1e-3 ? ujet : 1e-3);
     let jd = S.jetRatio * (g.windowLength / convect) * fs;
@@ -268,7 +275,9 @@ class VwWhistle {
       this.left[i].write(pJ - a);
       this.right[i + 1].write(pJ - b);
     }
-    this.left[this.nh].write(S.footLoss * this.footFilt.process(this.rOut[this.nh]));
+    let rFoot = this.footFilt.process(this.rOut[this.nh]);
+    if (this.footStop) { const u = this.footCover; rFoot += u * (this.footStop.process(this.rOut[this.nh]) - rFoot); }
+    this.left[this.nh].write(S.footLoss * rFoot);
 
     const pWin = aTop + pTopOut;
     const out = this.dc.process(pWin - this.lastWin);
@@ -304,36 +313,47 @@ class VwWhistle {
     this.windowFilt.setAnalog(-1, B * w1 - tauWr, B * w2, 1, B * w1 + tauWr, B * w2, fs);
   }
 
-  // Foot end. Open (cover 0): the open-end reflection (end correction 0.613 a with radiation loss). A finger over the
-  // end (willow flute; Norm 2026-12-16) leaves an orifice of area (1 - cover) of the bore's: its mass grows as
-  // 1 / sqrt(open area), so the reflection turns from -1 (open) to +1 (stopped) with little loss and the pitch slides
-  // from the open series to the stopped one an octave lower. Same filter form at every cover; nothing switches.
-  // A change of cover moves there over VW_FOOT_RAMP_MS (Norm 2026-12-18: switching with the bell clanked). Slowly shading
-  // the end sweeps the mode series through a region where the jet jumps up to high partials and can stay there
-  // squealing after the end is shut; a quick 2 ms move gets past it every time (docs/results/2026-12-18-willow-foot-switch.md).
-  // force: there at once (a new instrument).
+  // Foot end. Open: the open-end reflection (end correction 0.613 a with radiation loss). Stopped (willow flute; Norm
+  // 2026-12-16): a finger over the end, an orifice of area VW_FOOT_SEAL whose mass makes the reflection +1 with the
+  // finger's small absorption. While the finger moves, the end's reflection glides from one to the other over
+  // VW_FOOT_RAMP_MS: R = (1 - u) R_open + u R_stopped. Half way, the two nearly cancel, so the end soaks up what
+  // reaches it, as the flow friction of a part-covered end does. That loss is the point (Norm 2026-12-18: a clank
+  // lower than the note at each switch). Shutting a sounding bore at once splits its tone into the stopped tube's own
+  // tones, and the low one, about 430 Hz on the D flute, rang for 80 ms; passing through the lossy end drains the old
+  // tone first, so the new note starts as from an attack (docs/results/2026-12-18-willow-foot-switch.md). An orifice
+  // that only shrinks (the first model) stays lossless all the way and keeps the ringing.
+  // cover 0 to 1 is u's target; force: there at once (a new instrument).
   setFootCover(cover, force = false) {
     cover = Math.min(1, Math.max(0, cover));
-    if (force) { this.footTarget = this.footCover = cover; this.designFoot(); return; }
-    if (Math.abs(cover - this.footTarget) < 1e-4) return;
+    if (cover > 0 && !this.footStop) { this.footStop = new VwBiquad(); this.designFootFilter(this.footStop, 1); }
+    if (force) { this.footTarget = this.footCover = cover; this.footHold = 0; return; }
     this.footTarget = cover;
   }
-  stepFoot() {   // once a sample, while the cover is on its way
+  // Once a sample, while the finger moves. Half way it rests VW_FOOT_HOLD_MS, a little over one round trip of the
+  // bore, so the old note is gone before the new end forms. Without the rest the old note survived the glide and
+  // slid into the nearest new note, which on opening at a soft breath was a register too high (Norm's C flute: G5
+  // where C5 belongs).
+  stepFoot() {
+    if (this.footHold > 0) { this.footHold--; return; }
     const step = 1 / (VW_FOOT_RAMP_MS * 0.001 * this.s.sampleRate), d = this.footTarget - this.footCover;
-    this.footCover = Math.abs(d) <= step ? this.footTarget : this.footCover + (d > 0 ? step : -step);
-    this.designFoot();
+    let u = Math.abs(d) <= step ? this.footTarget : this.footCover + (d > 0 ? step : -step);
+    if ((this.footCover - 0.5) * (u - 0.5) < 0 || (u === 0.5 && this.footCover !== 0.5)) {
+      u = 0.5; this.footHold = Math.round(VW_FOOT_HOLD_MS * 0.001 * this.s.sampleRate);
+    }
+    this.footCover = u;
   }
 
-  designFoot() {
-    const a = this.g.boreRadius, c = this.c, cov = this.footCover || 0;
+  designFoot() { this.designFootFilter(this.footFilt, 0); }
+  designFootFilter(f, cov) {
+    const a = this.g.boreRadius, c = this.c;
     if (cov <= 0) {   // open end, as every instrument before the willow flute (bit-identical)
       const tl = a / c, tauA = 0.1133 * a / c;
-      this.footFilt.setAnalog(-1, tauA, 0, 1, tauA + tl, tauA * tl, this.s.sampleRate);
+      f.setAnalog(-1, tauA, 0, 1, tauA + tl, tauA * tl, this.s.sampleRate);
       return;
     }
     const sq = Math.sqrt(Math.max(1 - cov, VW_FOOT_SEAL));   // orifice radius / bore radius
     const tl = a * sq / c, tau = 0.5 * (1.2266 * a / (c * sq) - tl), g = 1 - VW_FOOT_ABSORB * cov;   // low-frequency delay 2 tau + tl = 2 x end correction; g the finger's absorption
-    this.footFilt.setAnalog(-g, g * tau, 0, 1, tau + tl, tau * tl, this.s.sampleRate);
+    f.setAnalog(-g, g * tau, 0, 1, tau + tl, tau * tl, this.s.sampleRate);
   }
 }
 
@@ -442,27 +462,32 @@ const VW_TABOR_KENNEDY_CHART = [
 // G7 stopped (natural tuning: the 7th, 11th and 13th harmonics sit well off equal temperament). Typical sizes until
 // Bergelt's own figures arrive: 565 mm window to foot, a straight 14 mm bore (about 1:40), window 5 x 10 mm.
 // Bark is rough inside, so full wall losses; they also keep the stopped series clean up the top harmonics. Its window
-// needs about twice the whistles' pressure, so 1.0 here is 3000 Pa. See docs/results/2026-12-16-willow-flute.md.
+// needs about twice the whistles' pressure, so its breath reaches 3750 Pa at the pad's top (1.25). See docs/results/2026-12-16-willow-flute.md.
 const VW_WILLOW_D = { length: 565, bore: 14, window: [5.0, 10.0, 2.0] };   // mm; window length, width, labium wall
 function vwWillowFluteD() {
   const t = VW_WILLOW_D, mm = (v) => v / 1000;
   return { boreRadius: mm(t.bore / 2), length: mm(t.length), holePos: [], holeRadius: [], chimney: [],
     windowLength: mm(t.window[0]), windowWidth: mm(t.window[1]), windowWall: mm(t.window[2]), windowScale: 1.0 };
 }
-const VW_WILLOW_D_SETTINGS = { maxPressurePa: 3000, wallLoss: 1 };
+// Breath sets the jet's speed (Norm 2026-12-19: wider breath for the low notes): pressure goes with breath squared, so each
+// harmonic, which needs a jet speed in step with its pitch, gets about the same share of the WARBL's breath. Linear, the
+// low notes sat in the bottom 30 to 90 Pa of mouth pressure. 2400 Pa at breath 1 keeps the pad's top (1.25) at the
+// same 3750 Pa as before, so the model plays exactly as it did; only where on the breath each note sits has changed.
+const VW_WILLOW_D_SETTINGS = { maxPressurePa: 2400, breathPower: 2, wallLoss: 1 };
 const VW_WILLOW_D_RAW_PEAK = 400;   // raw peaks: A4 7, D5 9, A6 141, E7 342, F7 718, G7 930; the loudest notes meet the soft limit, as the pipes do
 // The bell sensor's coverage c -> the finger's cover of the foot, 1 - (1 - c)^4: an end only changes pitch when nearly
 // covered (the open area left sets the slide), so this spreads the slide from open to stopped over the sensor.
 const VW_WILLOW_FOOT_CURVE = [[0, 0], [0.2, 0.5904], [0.4, 0.8704], [0.5, 0.9375], [0.6, 0.9744], [0.7, 0.9919], [0.8, 0.9984],
   [0.85, 0.99949375], [0.9, 0.9999], [0.95, 0.99999375], [1, 1]];
-// Chart: [note, foot ('o' open, 'x' stopped), breath band (fraction of 3000 Pa)] in breath order; the harmonic in the
-// comments. Bands: an upward breath staircase (0.01 steps, 0.25 s each) at 96 kHz, the steps where that harmonic sounds.
+// Chart: [note, foot ('o' open, 'x' stopped), breath band] in breath order; the harmonic in the comments. Bands: an upward
+// breath staircase at 96 kHz, the steps where that harmonic sounds (measured as fractions of 3000 Pa, b, on 0.01 steps
+// of 0.25 s; now on the squared breath, sqrt(1.25 b), the same pressures).
 const VW_WILLOW_D_CHART = [
-  ['A4', 'x', [0.02, 0.04]], ['D5', 'o', [0.03, 0.06]], ['F#5', 'x', [0.05, 0.09]], ['A5', 'o', [0.07, 0.13]],   // s3 o2 s5 o3
-  ['C6', 'x', [0.1, 0.17]], ['D6', 'o', [0.14, 0.22]], ['E6', 'x', [0.18, 0.26]], ['F#6', 'o', [0.23, 0.32]],    // s7 o4 s9 o5
-  ['G#6', 'x', [0.28, 0.38]], ['A6', 'o', [0.33, 0.45]], ['B6', 'x', [0.39, 0.52]], ['C7', 'o', [0.46, 0.6]],    // s11 o6 s13 o7
-  ['C#7', 'x', [0.53, 0.68]], ['D7', 'o', [0.61, 0.81]], ['D#7', 'x', [0.69, 0.87]], ['E7', 'o', [0.82, 0.98]],  // s15 o8 s17 o9
-  ['F7', 'x', [0.88, 1.09]], ['F#7', 'o', [0.99, 1.23]], ['G7', 'x', [1.1, 1.25]],                                // s19 o10 s21
+  ['A4', 'x', [0.158, 0.224]], ['D5', 'o', [0.194, 0.274]], ['F#5', 'x', [0.25, 0.335]], ['A5', 'o', [0.296, 0.403]],   // s3 o2 s5 o3
+  ['C6', 'x', [0.354, 0.461]], ['D6', 'o', [0.418, 0.524]], ['E6', 'x', [0.474, 0.57]], ['F#6', 'o', [0.536, 0.632]],    // s7 o4 s9 o5
+  ['G#6', 'x', [0.592, 0.689]], ['A6', 'o', [0.642, 0.75]], ['B6', 'x', [0.698, 0.806]], ['C7', 'o', [0.758, 0.866]],    // s11 o6 s13 o7
+  ['C#7', 'x', [0.814, 0.922]], ['D7', 'o', [0.873, 1.006]], ['D#7', 'x', [0.929, 1.043]], ['E7', 'o', [1.012, 1.107]],  // s15 o8 s17 o9
+  ['F7', 'x', [1.049, 1.167]], ['F#7', 'o', [1.112, 1.24]], ['G7', 'x', [1.173, 1.25]],                                // s19 o10 s21
 ];
 
 // Willow flute in C (Norm 2026-12-17: "one in C based on the study"): the example flute of Bobinska & Buikis, "A
@@ -476,14 +501,14 @@ function vwWillowFluteC() {
   return { boreRadius: mm(t.bore / 2), length: mm(t.length), holePos: [], holeRadius: [], chimney: [],
     windowLength: mm(t.window[0]), windowWidth: mm(t.window[1]), windowWall: mm(t.window[2]), windowScale: 1.0 };
 }
-const VW_WILLOW_C_SETTINGS = { maxPressurePa: 3000, wallLoss: 1 };
+const VW_WILLOW_C_SETTINGS = VW_WILLOW_D_SETTINGS;
 const VW_WILLOW_C_RAW_PEAK = 400;
 const VW_WILLOW_C_CHART = [
-  ['G4', 'x', [0.02, 0.04]], ['C5', 'o', [0.03, 0.06]], ['E5', 'x', [0.05, 0.09]], ['G5', 'o', [0.07, 0.13]],    // s3 o2 s5 o3
-  ['Bb5', 'x', [0.1, 0.17]], ['C6', 'o', [0.14, 0.22]], ['D6', 'x', [0.18, 0.26]], ['E6', 'o', [0.23, 0.32]],    // s7 o4 s9 o5
-  ['F#6', 'x', [0.28, 0.38]], ['G6', 'o', [0.33, 0.45]], ['A6', 'x', [0.39, 0.52]], ['Bb6', 'o', [0.46, 0.6]],   // s11 o6 s13 o7
-  ['B6', 'x', [0.53, 0.68]], ['C7', 'o', [0.61, 0.81]], ['C#7', 'x', [0.69, 0.87]], ['D7', 'o', [0.82, 0.98]],   // s15 o8 s17 o9
-  ['Eb7', 'x', [0.88, 1.09]], ['E7', 'o', [0.99, 1.23]], ['F7', 'x', [1.1, 1.25]],                                // s19 o10 s21
+  ['G4', 'x', [0.158, 0.224]], ['C5', 'o', [0.194, 0.274]], ['E5', 'x', [0.25, 0.335]], ['G5', 'o', [0.296, 0.403]],    // s3 o2 s5 o3
+  ['Bb5', 'x', [0.354, 0.461]], ['C6', 'o', [0.418, 0.524]], ['D6', 'x', [0.474, 0.57]], ['E6', 'o', [0.536, 0.632]],    // s7 o4 s9 o5
+  ['F#6', 'x', [0.592, 0.689]], ['G6', 'o', [0.642, 0.75]], ['A6', 'x', [0.698, 0.806]], ['Bb6', 'o', [0.758, 0.866]],   // s11 o6 s13 o7
+  ['B6', 'x', [0.814, 0.922]], ['C7', 'o', [0.873, 1.006]], ['C#7', 'x', [0.929, 1.043]], ['D7', 'o', [1.012, 1.107]],   // s15 o8 s17 o9
+  ['Eb7', 'x', [1.049, 1.167]], ['E7', 'o', [1.112, 1.24]], ['F7', 'x', [1.173, 1.25]],                                // s19 o10 s21
 ];
 
 // Instruments on the play page. holes: how many of the page's seven finger holes (L1 L2 L3 R1 R2 R3 R4) it uses.
@@ -550,4 +575,4 @@ function vwNativeSpec(mode, inst = 'generationD') {
   return { params, holes, rawGain: p.rawGain, wall: mode === 'release' && !e.ownVoice ? 1 : 0, wallScale: 1 };
 }
 
-if (typeof module !== 'undefined') module.exports = { VW_WILLOW_C, VW_WILLOW_C_SETTINGS, VW_WILLOW_C_RAW_PEAK, VW_WILLOW_C_CHART, vwWillowFluteC, VW_WILLOW_D, VW_WILLOW_D_SETTINGS, VW_WILLOW_D_RAW_PEAK, VW_WILLOW_FOOT_CURVE, VW_WILLOW_D_CHART, vwWillowFluteD, VW_FOOT_SEAL, VW_FOOT_ABSORB, VW_FOOT_RAMP_MS, VW_TABOR_D, VW_TABOR_D_SETTINGS, VW_TABOR_D_RAW_PEAK, VW_TABOR_D_CHART, vwTaborPipeD, VW_TABOR_KENNEDY, VW_TABOR_KENNEDY_SETTINGS, VW_TABOR_KENNEDY_RAW_PEAK, VW_TABOR_KENNEDY_CHART, vwTaborPipeKennedy, vwFingerStep, vwFingerSteps, VW_FINGER_MS, VW_TAIL, VW_TAIL_MS, VwWhistle, vwGenerationD, vwGenerationDLowC, VW_INSTRUMENTS, VW_DEFAULT_SETTINGS, VW_MAX_HOLES, VW_HOLE_LEAK, vwFitWallLoss, VW_PRESETS, vwMakeVariant, vwNativeSpec };
+if (typeof module !== 'undefined') module.exports = { VW_WILLOW_C, VW_WILLOW_C_SETTINGS, VW_WILLOW_C_RAW_PEAK, VW_WILLOW_C_CHART, vwWillowFluteC, VW_WILLOW_D, VW_WILLOW_D_SETTINGS, VW_WILLOW_D_RAW_PEAK, VW_WILLOW_FOOT_CURVE, VW_WILLOW_D_CHART, vwWillowFluteD, VW_FOOT_SEAL, VW_FOOT_ABSORB, VW_FOOT_RAMP_MS, VW_FOOT_HOLD_MS, VW_TABOR_D, VW_TABOR_D_SETTINGS, VW_TABOR_D_RAW_PEAK, VW_TABOR_D_CHART, vwTaborPipeD, VW_TABOR_KENNEDY, VW_TABOR_KENNEDY_SETTINGS, VW_TABOR_KENNEDY_RAW_PEAK, VW_TABOR_KENNEDY_CHART, vwTaborPipeKennedy, vwFingerStep, vwFingerSteps, VW_FINGER_MS, VW_TAIL, VW_TAIL_MS, VwWhistle, vwGenerationD, vwGenerationDLowC, VW_INSTRUMENTS, VW_DEFAULT_SETTINGS, VW_MAX_HOLES, VW_HOLE_LEAK, vwFitWallLoss, VW_PRESETS, vwMakeVariant, vwNativeSpec };
