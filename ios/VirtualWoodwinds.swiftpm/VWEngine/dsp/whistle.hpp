@@ -306,6 +306,9 @@ struct Settings {
     float fingerLoss = 0.f;       // loss while a finger is part way over a hole (0 none; unused)
     float breathOffset = 0.f;     // breath below this gives no pressure (the three-hole pipes use 0.15)
     float jetOnset = 0.f;         // F dU part of the jet's flow source, a tongued start's kick (0 off; the pipes use 1)
+    int jetPolesOnDeflection = 0; // jetStrouhal poles on the jet's deflection, before the labium (model 2; 0: all on the flow)
+    float jetPostRatio = 0.f;     // >0: the split flow's own two poles at this many times the jetStrouhal edge (model 2)
+    bool outputFlow = false;      // true: sound = rate of change of the flow out of the window (Generation D, 2026-12-19)
 };
 
 // ------------------------------------------------------------- model
@@ -374,6 +377,9 @@ public:
         lastTopOut_ = lastSplit_ = lastUjet_ = 0.f;
         lastBreathForLp_ = -1.f;
         jetLp2_ = 0.f;
+        etaLp_ = etaLp2_ = lastQ_ = 0.f;
+        postCoef_ = 1.f;
+        lastBreathForPost_ = -1.f;
         jdSmooth_ = 2000.f;
         jetLpCoef_ = 1.f - std::exp(-2.f * kPi * s.jetCutoffHz / s.sampleRate);
         valid_ = true;
@@ -471,6 +477,14 @@ public:
         if (jetDelaySamples > jdSmooth_ + s_.jetDelayRise) jetDelaySamples = jdSmooth_ + s_.jetDelayRise;
         jdSmooth_ = jetDelaySamples;
 
+        // Jets only amplify over a limited band (see below); with jetStrouhal > 0 the band edge follows jet speed.
+        if (s_.jetStrouhal > 0.f && breath_ != lastBreathForLp_) {
+            const float fc = s_.jetStrouhal * (ujet > 0.5f ? ujet : 0.5f) / g_.windowLength;
+            jetLpCoef_ = 1.f - std::exp(-2.f * kPi * (fc < 0.45f * fs ? fc : 0.45f * fs) / fs);
+            lastBreathForLp_ = breath_;
+        }
+        const int maxPoles = s_.jetLpOrder >= 2 ? 2 : 1;
+        int nPre = 0;
         float jet;
         if (s_.jetModel == 0) {
             // STK-style flute jet (Cook): breath minus the returning bore wave
@@ -496,7 +510,14 @@ public:
             const float vWin = vWinDc_.process(lastTopOut_ - aTop);
             const float deflect = s_.jetReflection * vWin / u + s_.noiseGain * white();
             jetDelay_.write(deflect);
-            const float eta = jetDelay_.read(jetDelaySamples);
+            float eta = jetDelay_.read(jetDelaySamples);
+            // jetPolesOnDeflection: the band limit on the jet's deflection, before the labium splits the flow. One pole far
+            // below the note (Generation D) makes the jet follow the window flow's integral, its displacement (Fletcher).
+            nPre = s_.jetPolesOnDeflection < maxPoles ? s_.jetPolesOnDeflection : maxPoles;
+            if (nPre > 0) {
+                etaLp_ += jetLpCoef_ * (eta - etaLp_);
+                if (nPre > 1) { etaLp2_ += jetLpCoef_ * (etaLp_ - etaLp2_); eta = etaLp2_; } else eta = etaLp_;
+            }
             const float F = std::tanh(eta + s_.jetOffset);
             jet = s_.jetGain * ujet * (F - lastSplit_);  // no breath, no jet flow
             // jetOnset: the rest of dQ/dt, F dU, a kick as the jet's speed changes (a tongued start). 0 off.
@@ -520,14 +541,22 @@ public:
         // Jets only amplify over a limited band; one-pole lowpass on the drive.
         // With jetStrouhal > 0 the band edge follows jet speed (f ~ St U / W):
         // slow jets can't drive high modes, so soft blowing stays in the low register.
-        if (s_.jetStrouhal > 0.f && breath_ != lastBreathForLp_) {
-            const float fc = s_.jetStrouhal * (ujet > 0.5f ? ujet : 0.5f) / g_.windowLength;
-            jetLpCoef_ = 1.f - std::exp(-2.f * kPi * (fc < 0.45f * fs ? fc : 0.45f * fs) / fs);
-            lastBreathForLp_ = breath_;
+        // (Its coefficient is set above, before the jet.) The poles not on the deflection act on the split flow;
+        // jetPostRatio > 0 gives the split flow two poles of its own instead, well above the note.
+        if (s_.jetPostRatio > 0.f) {
+            if (breath_ != lastBreathForPost_) {
+                float fc2 = s_.jetPostRatio * s_.jetStrouhal * (ujet > 0.5f ? ujet : 0.5f) / g_.windowLength;
+                fc2 = fc2 < 0.45f * fs ? fc2 : 0.45f * fs;
+                postCoef_ = 1.f - std::exp(-2.f * kPi * fc2 / fs);
+                lastBreathForPost_ = breath_;
+            }
+            jetLp_ += postCoef_ * (jet - jetLp_);
+            jetLp2_ += postCoef_ * (jetLp_ - jetLp2_);
+            jet = jetLp2_;
+        } else if (maxPoles - nPre > 0) {
+            jetLp_ += jetLpCoef_ * (jet - jetLp_);
+            if (maxPoles - nPre > 1) { jetLp2_ += jetLpCoef_ * (jetLp_ - jetLp2_); jet = jetLp2_; } else jet = jetLp_;
         }
-        jetLp_ += jetLpCoef_ * (jet - jetLp_);
-        jetLp2_ += jetLpCoef_ * (jetLp_ - jetLp2_);   // second pole: 12 dB/oct
-        jet = s_.jetLpOrder >= 2 ? jetLp2_ : jetLp_;
         // Tiny leak at the window so a static bore pressure decays (mean flow escapes).
         const float pTopOut = topLeak_.process(windowFilt_.process(aTop)) + jet;
         right_[0].write(pTopOut);
@@ -550,7 +579,15 @@ public:
         // Radiated sound ~ rate of change of window pressure. The source
         // strength grows with jet speed and frequency; levelComp evens that out
         // (a mixing choice, not physics) so low notes aren't buried.
-        const float pWin = aTop + pTopOut;
+        float pWin = aTop + pTopOut;
+        if (s_.outputFlow) {
+            // Radiated sound ~ rate of change of the flow out of the window, scaled by the window plug's inertance (tauRad)
+            // so it reads in window-pressure units. The bore pressure behind the window is smallest just where the
+            // harmonics sit on the bore's resonances, and hid them.
+            const float q = aTop - pTopOut;
+            pWin = tauRad_ * fs * (q - lastQ_);
+            lastQ_ = q;
+        }
         float out = dc_.process(s_.outputPressure ? pWin : pWin - lastWin_);
         lastWin_ = pWin;
         if (s_.levelComp > 0.f) {
@@ -589,6 +626,7 @@ private:
         const double rw = std::sqrt(Sw / kPi);
         const double le = g_.windowScale * (g_.windowWall + 1.7 * rw);
         const double tauW = (Sb / Sw) * le / c_;
+        tauRad_ = float(tauW);
         if (!s_.radiation) {
             windowFilt_.setAnalog(-1, tauW, 0, 1, tauW, 0, s_.sampleRate);
             return;
@@ -651,6 +689,7 @@ private:
     float breath_ = 0.f, pBreath_ = 0.f, lastWin_ = 0.f;
     float jetLp_ = 0.f, jetLpCoef_ = 0.f;
     float lastTopOut_ = 0.f, lastSplit_ = 0.f, lastUjet_ = 0.f, lastBreathForLp_ = -1.f, jetLp2_ = 0.f;
+    float etaLp_ = 0.f, etaLp2_ = 0.f, postCoef_ = 1.f, lastBreathForPost_ = -1.f, lastQ_ = 0.f, tauRad_ = 0.f;
     DcBlock vWinDc_;
     float jdSmooth_ = 2000.f;
     struct Leak {  // passes AC, lets DC decay with a ~50 ms time constant
