@@ -105,9 +105,11 @@ const VW_DEFAULT_SETTINGS = {
   jetCutoffHz: 8000,   // fixed jet lowpass, used when jetStrouhal is 0 (as in the C++)
   wallLoss: 0,   // viscothermal wall losses along the bore: 0 off (Generation D as calibrated), 1 physical strength
   wallReleaseOnly: false,   // experiment: apply wall losses only while breath is ~0 (note tails), not while playing
+  breathOffset: 0,   // breath below this gives no pressure; the curve above starts here (the three-hole pipes use 0.15)
+  jetOnset: 0,   // the split flow's change with jet speed (a tongued start's kick); 0 off, the three-hole pipes use it
   outputPressure: false,   // false: sound = rate of change of window pressure; true: the window pressure itself (radiated
                            // sound goes as the rate of change of flow, and the window's pressure is already that)
-  fingerLoss: 0,   // loss while a finger is part way over a hole (designHole); 0 none, the three-hole pipes use 5
+  fingerLoss: 0,   // loss while a finger is part way over a hole (designHole); 0 none (unused: as a steady loss it silenced half-covered holes)
 };
 
 const VW_MAX_HOLES = 9;
@@ -172,7 +174,7 @@ class VwWhistle {
     this.leakDc = 0;
     this.breath = 0; this.pBreath = 0; this.lastWin = 0; this.jetLp = 0; this.jetLp2 = 0;
     this.jetLpCoef = 1 - Math.exp(-2 * Math.PI * S.jetCutoffHz / S.sampleRate);
-    this.lastTopOut = 0; this.lastSplit = 0; this.lastBreathForLp = -1; this.jdSmooth = 2000;
+    this.lastTopOut = 0; this.lastSplit = 0; this.lastUjet = 0; this.lastBreathForLp = -1; this.jdSmooth = 2000;
     this.noise = 22222 >>> 0;
     this.rOut = new Float64Array(this.nh + 1); this.lOut = new Float64Array(this.nh + 1);
     this.segLen = []; for (let k = 0; k < this.nh + 1; k++) this.segLen.push(x[k + 1] - x[k]);
@@ -193,7 +195,9 @@ class VwWhistle {
 
   setBreath(b) {
     this.breath = b < 0 ? 0 : b;
-    this.pBreath = this.s.breathPower === 1 ? this.breath : Math.pow(this.breath, this.s.breathPower);
+    // breathOffset (Norm 2026-12-19: "Offset, really, not scale"): the breath the pipe needs before it feels any pressure.
+    const bo = this.breath - (this.s.breathOffset || 0);
+    this.pBreath = bo <= 0 ? 0 : this.s.breathPower === 1 ? bo : Math.pow(bo, this.s.breathPower);
   }
 
   // Wall-loss strength: 0 off, 1 physical (alpha = 3e-5 sqrt(f) / radius). Can change while playing.
@@ -254,6 +258,10 @@ class VwWhistle {
     this.jetDelay.write(S.jetReflection * vWin / u + S.noiseGain * this.white());
     const F = Math.tanh(this.jetDelay.read(jd) + S.jetOffset);
     let jet = S.jetGain * ujet * (F - this.lastSplit);
+    // jetOnset (2026-12-19): the flow the labium splits off into the pipe is ujet * F, so its change is ujet dF + F dujet;
+    // the second term, a kick as the jet's speed changes (a tongued start), seeds the oscillation. 0 off.
+    if (S.jetOnset > 0) jet += S.jetOnset * S.jetGain * F * (ujet - this.lastUjet);
+    this.lastUjet = ujet;
     this.lastSplit = F;
 
     if (S.jetStrouhal > 0 && this.breath !== this.lastBreathForLp) {
@@ -427,17 +435,20 @@ function vwTaborPipeD() {
 // Its sound (2026-12-14, Norm: the first clip was shrill and a little unstable; the real pipe "played pretty
 // sweetly", and ivory has an extremely smooth, dense bore): the generationDWall jet below, with full physical wall
 // losses all the time, whatever the page's wall mode (ownVoice). rawGain matches its loudest notes to the whistles'.
-const VW_TABOR_D_SETTINGS = { dispersion: 0.996712, jetRatio: 0.838098, jetGain: -12.5645, jetOffset: 0.209474, jetStrouhal: 0.07977, wallLoss: 1,
-  breathPower: 2, outputPressure: true };   // Norm 2026-12-18: wider low-note breath range, louder; see docs/decisions.md
-const VW_TABOR_D_RAW_PEAK = 47;   // raw model peak near the top of its range (G7 ~84, A7 ~79; window pressure out; 0.7 of the top for a louder dance pipe)
+// jetGain -20 (2026-12-19, was -12.5645, Norm: the pipes took a while to speak): a stronger jet drive makes the note build
+// about three times faster (galoubet low D 260 -> 70 ms); tuning, breath bands and the balance between notes are unchanged.
+const VW_TABOR_D_SETTINGS = { dispersion: 0.996712, jetRatio: 0.838098, jetGain: -20, jetOffset: 0.209474, jetStrouhal: 0.07977, wallLoss: 1,
+  breathPower: 2, outputPressure: true, breathOffset: 0.15, jetOnset: 1 };   // Norm 2026-12-18: wider low-note breath range, louder; see docs/decisions.md
+const VW_TABOR_D_RAW_PEAK = 84;   // raw model peak near the top of its range (G7 ~84, A7 ~79; window pressure out; 0.7 of the top for a louder dance pipe; x1.8 for jetGain -20)
 // Chart: [note, pattern thumb-L1-L2 ('x' closed), breath band (fraction of 1500 Pa)] in scale order. Bands: an upward
 // breath staircase per fingering at 96 kHz, the steps within 35 cents of the note around its scale breath. With
-// breathPower 2 (2026-12-18) every pipe's bands are page breath: the square root of the model's pressure fraction.
+// breathPower 2 (2026-12-18) every pipe's bands are page breath: the square root of the model's pressure fraction,
+// plus breathOffset 0.15 (2026-12-19).
 const VW_TABOR_D_CHART = [
-  ['D6', 'xxx', [0.3, 0.39]], ['E6', 'xxo', [0.26, 0.44]], ['F#6', 'xoo', [0.3, 0.49]], ['G6', 'ooo', [0.32, 0.52]],
-  ['A6', 'xxx', [0.4, 0.55]], ['B6', 'xxo', [0.46, 0.62]], ['C#7', 'xoo', [0.5, 0.69]], ['D7', 'ooo', [0.53, 0.73]],
-  ['D7', 'xxx', [0.57, 0.71]], ['E7', 'xxo', [0.63, 0.81]], ['F#7', 'xoo', [0.71, 0.86]], ['G7', 'ooo', [0.75, 0.88]],
-  ['A7', 'xxx', [0.84, 0.98]],
+  ['D6', 'xxx', [0.45, 0.54]], ['E6', 'xxo', [0.41, 0.59]], ['F#6', 'xoo', [0.45, 0.64]], ['G6', 'ooo', [0.47, 0.67]],
+  ['A6', 'xxx', [0.55, 0.7]], ['B6', 'xxo', [0.61, 0.77]], ['C#7', 'xoo', [0.65, 0.84]], ['D7', 'ooo', [0.68, 0.88]],
+  ['D7', 'xxx', [0.72, 0.86]], ['E7', 'xxo', [0.78, 0.96]], ['F#7', 'xoo', [0.86, 1.01]], ['G7', 'ooo', [0.9, 1.03]],
+  ['A7', 'xxx', [0.99, 1.13]],
 ];
 
 // Kennedy 'Bampton' pipe (Sermon, Folk Music Journal 2021, Table 2: VWML, ex Kennedy family; the original the Louis
@@ -456,13 +467,13 @@ function vwTaborPipeKennedy() {
   };
 }
 const VW_TABOR_KENNEDY_SETTINGS = Object.assign({}, VW_TABOR_D_SETTINGS, { maxPressurePa: 3000 });
-const VW_TABOR_KENNEDY_RAW_PEAK = 65;   // raw model peak near the top of its range (G7 ~74, A7 ~116; window pressure out; 0.7 of the top for a louder dance pipe)
+const VW_TABOR_KENNEDY_RAW_PEAK = 122;   // raw model peak near the top of its range (G7 ~74, A7 ~116; window pressure out; 0.7 of the top for a louder dance pipe; x1.8 for jetGain -20)
 // Chart: as the Potter's; bands by the same staircase (fraction of this pipe's 3000 Pa).
 const VW_TABOR_KENNEDY_CHART = [
-  ['D6', 'xxx', [0.28, 0.4]], ['E6', 'xxo', [0.28, 0.45]], ['F#6', 'xoo', [0.33, 0.5]], ['G6', 'ooo', [0.32, 0.53]],
-  ['A6', 'xxx', [0.41, 0.57]], ['B6', 'xxo', [0.46, 0.62]], ['C#7', 'xoo', [0.51, 0.7]], ['D7', 'ooo', [0.54, 0.75]],
-  ['D7', 'xxx', [0.57, 0.72]], ['E7', 'xxo', [0.63, 0.81]], ['F#7', 'xoo', [0.71, 0.92]], ['G7', 'ooo', [0.75, 0.94]],
-  ['A7', 'xxx', [0.87, 1.0]],
+  ['D6', 'xxx', [0.43, 0.55]], ['E6', 'xxo', [0.43, 0.6]], ['F#6', 'xoo', [0.48, 0.65]], ['G6', 'ooo', [0.47, 0.68]],
+  ['A6', 'xxx', [0.56, 0.72]], ['B6', 'xxo', [0.61, 0.77]], ['C#7', 'xoo', [0.66, 0.85]], ['D7', 'ooo', [0.69, 0.9]],
+  ['D7', 'xxx', [0.72, 0.87]], ['E7', 'xxo', [0.78, 0.96]], ['F#7', 'xoo', [0.86, 1.07]], ['G7', 'ooo', [0.9, 1.09]],
+  ['A7', 'xxx', [1.02, 1.15]],
 ];
 
 // Willow flute in D (Norwegian seljefløyte, Swedish sälgflöjt / videflöjt; Norm 2026-12-16): no finger holes. Breath
@@ -537,13 +548,13 @@ function vwGaloubetFabre() {
   };
 }
 const VW_GALOUBET_FABRE_SETTINGS = Object.assign({}, VW_TABOR_D_SETTINGS, { maxPressurePa: 5000 });
-const VW_GALOUBET_FABRE_RAW_PEAK = 73;   // raw model peak near the top of its range (F#7 ~100, A7 ~130; window pressure out; 0.7 of the top for a louder dance pipe)
-// Chart: French fingering; bands by the same staircase (page breath; pressure fraction of 5000 Pa = its square), except
-// F#7, where a tongued start above about 0.57 (page 0.75) jumps to A#7, so its band is the tongued one.
+const VW_GALOUBET_FABRE_RAW_PEAK = 131;   // raw model peak near the top of its range (F#7 ~100, A7 ~130; window pressure out; 0.7 of the top for a louder dance pipe; x1.8 for jetGain -20)
+// Chart: French fingering; bands by the same staircase (page breath; pressure fraction of 5000 Pa = (breath - 0.15) squared),
+// except F#7, where a tongued start above about 0.57 (page 0.9) jumps to A#7, so its band is the tongued one.
 const VW_GALOUBET_FABRE_CHART = [
-  ['D6', 'xxx', [0.33, 0.39]], ['E6', 'xxo', [0.28, 0.45]], ['F#6', 'xoo', [0.3, 0.5]], ['G#6', 'ooo', [0.33, 0.56]],
-  ['A6', 'xxx', [0.4, 0.57]], ['B6', 'xxo', [0.46, 0.65]], ['C#7', 'xoo', [0.51, 0.73]], ['D7', 'xxx', [0.57, 0.7]],
-  ['E7', 'xxo', [0.66, 0.83]], ['F#7', 'xoo', [0.71, 0.77]], ['G#7', 'ooo', [0.81, 1.0]], ['A7', 'xxx', [0.87, 1.0]],
+  ['D6', 'xxx', [0.48, 0.54]], ['E6', 'xxo', [0.43, 0.6]], ['F#6', 'xoo', [0.45, 0.65]], ['G#6', 'ooo', [0.48, 0.71]],
+  ['A6', 'xxx', [0.55, 0.72]], ['B6', 'xxo', [0.61, 0.8]], ['C#7', 'xoo', [0.66, 0.88]], ['D7', 'xxx', [0.72, 0.85]],
+  ['E7', 'xxo', [0.81, 0.98]], ['F#7', 'xoo', [0.86, 0.92]], ['G#7', 'ooo', [0.96, 1.15]], ['A7', 'xxx', [1.02, 1.15]],
 ];
 
 // Authentic versions (Norm 2026-12-18: an "authentic" version beside the A 440 one): the measured sizes as they are,
@@ -562,11 +573,11 @@ function vwPipeGeometry(t) {
 const VW_GALOUBET_FABRE_MEASURED = { length: 285.0, fromFoot: [92.0, 70.0, 42.5], dia: [6.0, 6.0, 7.0], bore: 7.0, wall: 3.95,
   window: [4.3, 6.8, 1.5] };   // mm
 const vwGaloubetFabreMeasured = () => vwPipeGeometry(VW_GALOUBET_FABRE_MEASURED);
-const VW_GALOUBET_FABRE_MEASURED_RAW_PEAK = 58;   // raw model peak near the top of its range (F#7 ~104, A7 ~100; window pressure out; 0.7 of the top for a louder dance pipe)
+const VW_GALOUBET_FABRE_MEASURED_RAW_PEAK = 100;   // raw model peak near the top of its range (F#7 ~104, A7 ~100; window pressure out; 0.7 of the top for a louder dance pipe; x1.8 for jetGain -20)
 const VW_GALOUBET_FABRE_MEASURED_CHART = [
-  ['D6', 'xxx', [0.26, 0.39]], ['E6', 'xxo', [0.28, 0.39]], ['F#6', 'xoo', [0.3, 0.41]], ['G#6', 'ooo', [0.33, 0.49]],
-  ['A6', 'xxx', [0.4, 0.56]], ['B6', 'xxo', [0.46, 0.56]], ['C#7', 'xoo', [0.52, 0.63]], ['D7', 'xxx', [0.57, 0.69]],
-  ['E7', 'xxo', [0.66, 0.68]], ['F#7', 'xoo', [0.73, 0.87]], ['A7', 'xxx', [0.87, 1.0]],
+  ['D6', 'xxx', [0.41, 0.54]], ['E6', 'xxo', [0.43, 0.54]], ['F#6', 'xoo', [0.45, 0.56]], ['G#6', 'ooo', [0.48, 0.64]],
+  ['A6', 'xxx', [0.55, 0.71]], ['B6', 'xxo', [0.61, 0.71]], ['C#7', 'xoo', [0.67, 0.78]], ['D7', 'xxx', [0.72, 0.84]],
+  ['E7', 'xxo', [0.81, 0.83]], ['F#7', 'xoo', [0.88, 1.02]], ['A7', 'xxx', [1.02, 1.15]],
 ];
 // Kennedy 'Bampton' pipe at Sermon's measured sizes. Against A = 440 the model plays D6 -24, E6 -31, F#6 -61, G6 +14,
 // A6 -2, B6 -20, C#7 -52, D7 +8, E7 -15, F#7 -54, G7 +1, A7 +25 c: narrow whole tones and a flat F# and C#, as Sermon
@@ -574,12 +585,12 @@ const VW_GALOUBET_FABRE_MEASURED_CHART = [
 const VW_TABOR_KENNEDY_MEASURED = { length: 277.0, fromFoot: [81.5, 58.5, 36.0], dia: [5.5, 6.0, 6.0], bore: 8.5, wall: 2.5,
   window: [3.5, 5.5, 1.5] };   // mm
 const vwTaborPipeKennedyMeasured = () => vwPipeGeometry(VW_TABOR_KENNEDY_MEASURED);
-const VW_TABOR_KENNEDY_MEASURED_RAW_PEAK = 60;   // raw model peak near the top of its range (G7 ~53, A7 ~108; window pressure out; 0.7 of the top for a louder dance pipe)
+const VW_TABOR_KENNEDY_MEASURED_RAW_PEAK = 111;   // raw model peak near the top of its range (G7 ~53, A7 ~108; window pressure out; 0.7 of the top for a louder dance pipe; x1.8 for jetGain -20)
 const VW_TABOR_KENNEDY_MEASURED_CHART = [
-  ['D6', 'xxx', [0.24, 0.4]], ['E6', 'xxo', [0.26, 0.44]], ['F#6', 'xoo', [0.3, 0.48]], ['G6', 'ooo', [0.32, 0.54]],
-  ['A6', 'xxx', [0.41, 0.57]], ['B6', 'xxo', [0.46, 0.62]], ['C#7', 'xoo', [0.5, 0.69]], ['D7', 'ooo', [0.55, 0.77]],
-  ['D7', 'xxx', [0.57, 0.71]], ['E7', 'xxo', [0.63, 0.81]], ['F#7', 'xoo', [0.69, 0.88]], ['G7', 'ooo', [0.78, 0.88]],
-  ['A7', 'xxx', [0.87, 1.0]],
+  ['D6', 'xxx', [0.39, 0.55]], ['E6', 'xxo', [0.41, 0.59]], ['F#6', 'xoo', [0.45, 0.63]], ['G6', 'ooo', [0.47, 0.69]],
+  ['A6', 'xxx', [0.56, 0.72]], ['B6', 'xxo', [0.61, 0.77]], ['C#7', 'xoo', [0.65, 0.84]], ['D7', 'ooo', [0.7, 0.92]],
+  ['D7', 'xxx', [0.72, 0.86]], ['E7', 'xxo', [0.78, 0.96]], ['F#7', 'xoo', [0.84, 1.03]], ['G7', 'ooo', [0.93, 1.03]],
+  ['A7', 'xxx', [1.02, 1.15]],
 ];
 
 // Instruments on the play page. holes: how many of the page's seven finger holes (L1 L2 L3 R1 R2 R3 R4) it uses.
