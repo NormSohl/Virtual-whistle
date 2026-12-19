@@ -20,7 +20,7 @@ PATTERNS = ["xxxxxx", "xxxooo", "xooooo", "oxxxxx"]   # D, G, B, D'
 BREATHS = [0.10, 0.17, 0.30, 0.42]
 KEYS = {"dispersion": "dispersion", "jetRatio": "jet_ratio", "jetGain": "jet_gain", "jetOffset": "jet_offset",
         "jetStrouhal": "jet_strouhal", "wallLoss": "wall_loss", "wallReleaseOnly": "wall_release_only",
-        "breathPower": "breath_power", "outputPressure": "output_pressure", "fingerLoss": "finger_loss"}
+        "breathPower": "breath_power", "outputPressure": "output_pressure", "fingerLoss": "finger_loss", "breathOffset": "breath_offset", "jetOnset": "jet_onset"}
 
 
 def rows_and_spans():
@@ -70,6 +70,13 @@ def test_cpp_and_js_agree_with_release_only_losses():
 def test_cpp_and_js_agree_with_breath_power_and_pressure_out():
     """The three-hole pipes' breath curve (breath_power 2), window-pressure output and finger loss (2026-12-18), in both engines."""
     fc, fj = render_both({"breathPower": 2.0, "outputPressure": True, "fingerLoss": 5.0}, "t_parity_breath_power")
+    errs = [cents(a, b) for a, b in zip(fc, fj)]
+    assert all(abs(e) < 0.5 for e in errs), errs
+
+
+def test_cpp_and_js_agree_with_breath_offset_and_jet_onset():
+    """The three-hole pipes' breath offset and the jet's onset kick (2026-12-19), in both engines."""
+    fc, fj = render_both({"breathOffset": 0.04, "jetOnset": 1.0, "jetGain": -120.0}, "t_parity_breath_offset")
     errs = [cents(a, b) for a, b in zip(fc, fj)]
     assert all(abs(e) < 0.5 for e in errs), errs
 
