@@ -110,6 +110,13 @@ const VW_DEFAULT_SETTINGS = {
   outputPressure: false,   // false: sound = rate of change of window pressure; true: the window pressure itself (radiated
                            // sound goes as the rate of change of flow, and the window's pressure is already that)
   fingerLoss: 0,   // loss while a finger is part way over a hole (designHole); 0 none (unused: as a steady loss it silenced half-covered holes)
+  jetPolesOnDeflection: 0,   // how many of the jetStrouhal poles act on the jet's deflection, before the labium splits the
+                             // flow; the rest act on the split flow. 0: all on the flow (every instrument before 2026-12-19).
+  jetPostRatio: 0,   // >0: the split flow gets two poles of its own, at this many times the jetStrouhal edge, in place of
+                     // the rest; 0: as before. With jetPolesOnDeflection 1 (Generation D, 2026-12-19) the deflection pole sits
+                     // far below the note, so the jet follows the integral of the window flow, its displacement (Fletcher),
+                     // and the split flow keeps its harmonics up to the post poles.
+  outputFlow: false,   // true: the sound is the rate of change of the flow out of the window (Generation D, 2026-12-19)
 };
 
 const VW_MAX_HOLES = 9;
@@ -172,7 +179,7 @@ class VwWhistle {
     this.footHold = 0;   // samples left at the half-way point
     this.dc = new VwDc(); this.vWinDc = new VwDc();
     this.leakDc = 0;
-    this.breath = 0; this.pBreath = 0; this.lastWin = 0; this.jetLp = 0; this.jetLp2 = 0;
+    this.breath = 0; this.pBreath = 0; this.lastWin = 0; this.jetLp = 0; this.jetLp2 = 0; this.etaLp = 0; this.etaLp2 = 0; this.lastQOut = 0; this.postCoef = 1; this.lastBreathForPost = -1;
     this.jetLpCoef = 1 - Math.exp(-2 * Math.PI * S.jetCutoffHz / S.sampleRate);
     this.lastTopOut = 0; this.lastSplit = 0; this.lastUjet = 0; this.lastBreathForLp = -1; this.jdSmooth = 2000;
     this.noise = 22222 >>> 0;
@@ -256,22 +263,39 @@ class VwWhistle {
     const u = ujet > 0.5 ? ujet : 0.5;
     const vWin = this.vWinDc.process(this.lastTopOut - aTop);
     this.jetDelay.write(S.jetReflection * vWin / u + S.noiseGain * this.white());
-    const F = Math.tanh(this.jetDelay.read(jd) + S.jetOffset);
+    if (S.jetStrouhal > 0 && this.breath !== this.lastBreathForLp) {
+      const fc = S.jetStrouhal * u / g.windowLength;
+      this.jetLpCoef = 1 - Math.exp(-2 * Math.PI * Math.min(fc, 0.45 * fs) / fs);
+      this.lastBreathForLp = this.breath;
+    }
+    let eta = this.jetDelay.read(jd);
+    const nPre = Math.min(S.jetPolesOnDeflection, S.jetLpOrder >= 2 ? 2 : 1);
+    if (nPre > 0) {   // the jet's band limit on its deflection, before the labium splits the flow (see VW_DEFAULT_SETTINGS)
+      this.etaLp += this.jetLpCoef * (eta - this.etaLp);
+      if (nPre > 1) { this.etaLp2 += this.jetLpCoef * (this.etaLp - this.etaLp2); eta = this.etaLp2; } else eta = this.etaLp;
+    }
+    const F = Math.tanh(eta + S.jetOffset);
     let jet = S.jetGain * ujet * (F - this.lastSplit);
     // jetOnset (2026-12-19): the flow the labium splits off into the pipe is ujet * F, so its change is ujet dF + F dujet;
     // the second term, a kick as the jet's speed changes (a tongued start), seeds the oscillation. 0 off.
     if (S.jetOnset > 0) jet += S.jetOnset * S.jetGain * F * (ujet - this.lastUjet);
     this.lastUjet = ujet;
     this.lastSplit = F;
-
-    if (S.jetStrouhal > 0 && this.breath !== this.lastBreathForLp) {
-      const fc = S.jetStrouhal * u / g.windowLength;
-      this.jetLpCoef = 1 - Math.exp(-2 * Math.PI * Math.min(fc, 0.45 * fs) / fs);
-      this.lastBreathForLp = this.breath;
+    if (S.jetPostRatio > 0) {
+      // The labium's own smoothing of the split flow (the jet's thickness): two poles at jetPostRatio times the band edge.
+      if (this.breath !== this.lastBreathForPost) {
+        const fc2 = Math.min(S.jetPostRatio * S.jetStrouhal * u / g.windowLength, 0.45 * fs);
+        this.postCoef = 1 - Math.exp(-2 * Math.PI * fc2 / fs); this.lastBreathForPost = this.breath;
+      }
+      this.jetLp += this.postCoef * (jet - this.jetLp);
+      this.jetLp2 += this.postCoef * (this.jetLp - this.jetLp2);
+      jet = this.jetLp2;
     }
-    this.jetLp += this.jetLpCoef * (jet - this.jetLp);
-    this.jetLp2 += this.jetLpCoef * (this.jetLp - this.jetLp2);
-    jet = S.jetLpOrder >= 2 ? this.jetLp2 : this.jetLp;
+    const nPost = S.jetPostRatio > 0 ? 0 : (S.jetLpOrder >= 2 ? 2 : 1) - nPre;
+    if (nPost > 0) {
+      this.jetLp += this.jetLpCoef * (jet - this.jetLp);
+      if (nPost > 1) { this.jetLp2 += this.jetLpCoef * (this.jetLp - this.jetLp2); jet = this.jetLp2; } else jet = this.jetLp;
+    }
 
     let w = this.windowFilt.process(aTop);
     this.leakDc += 0.0002 * (w - this.leakDc);
@@ -290,7 +314,15 @@ class VwWhistle {
     if (this.footStop) { const u = this.footCover; rFoot += u * (this.footStop.process(this.rOut[this.nh]) - rFoot); }
     this.left[this.nh].write(S.footLoss * rFoot);
 
-    const pWin = aTop + pTopOut;
+    let pWin = aTop + pTopOut;
+    if (S.outputFlow) {
+      // Sound radiates as the rate of change of the flow out of the window (a monopole), not as the bore's pressure
+      // behind it: at the bore's resonances the window pressure is at its smallest and the flow at its largest, so the
+      // pressure hid every harmonic that falls on a resonance (Generation D's even harmonics, 2026-12-19). Scaled by the
+      // window plug's inertance (tauRad) so it reads in the units of the window pressure.
+      const q = aTop - pTopOut;
+      pWin = this.tauRad * fs * (q - this.lastQOut); this.lastQOut = q;
+    }
     const out = this.dc.process(S.outputPressure ? pWin : pWin - this.lastWin);
     this.lastWin = pWin;
     return out;
@@ -326,6 +358,7 @@ class VwWhistle {
     const B = Sb / Sw, tauWr = 0.61 * rw / c, tauWi = le / c - tauWr;
     const w1 = tauWi + tauWr, w2 = tauWi * tauWr;
     this.windowFilt.setAnalog(-1, B * w1 - tauWr, B * w2, 1, B * w1 + tauWr, B * w2, fs);
+    this.tauRad = B * le / c;   // the window plug's inertance over the bore impedance (s): its pressure per rate of change of flow
   }
 
   // Foot end. Open: the open-end reflection (end correction 0.613 a with radiation loss). Stopped (willow flute; Norm
@@ -399,6 +432,21 @@ const VW_PRESETS = {
     wallLoss: 0.833295
   }, rawGain: 83 },
 };
+
+// Generation D's jet, refit 2026-12-19 to Norm's own recordings of the whistle (Chiff and Fipple's whistlesim notes; Norm: "Refit
+// the jet"). The model had almost none of the whistle's even harmonics (2nd 50 to 100 dB down, the real one 6 to 15) and was
+// 10 to 25 dB duller overall, quieter the harder it was blown. Three changes, all physical: the window's sound is the rate of
+// change of the flow out of it (outputFlow), not the bore pressure behind it, which is smallest just where the harmonics sit
+// on the bore's resonances; the jet follows the window flow's integral, its displacement (one jetStrouhal pole on the
+// deflection, far below the note), so the labium offset sets the even harmonics as on a real whistle; the split flow keeps its
+// harmonics up to two poles well above the note (jetPostRatio). The rest refit by a search over the chart's breath bands
+// against the recordings' harmonics, keeping every register within its band and the pitches within a few cents (fit and
+// results: docs/results/2026-12-19-whistle-jet-refit.md).
+// The jet's onset kick (jetOnset 1, the F dU part of the split flow's change, as the three-hole pipes) starts each note: the
+// refit jet runs much closer to its threshold, and without it a low D from silence took seconds to grow out of the noise.
+const VW_GENERATION_D_SETTINGS = { jetPolesOnDeflection: 1, jetPostRatio: 38.3, outputFlow: true, outputPressure: true, jetOnset: 1,
+  jetReflection: 0.0208, jetOffset: 0.665, jetGain: -921, jetStrouhal: 0.0131, jetRatio: 0.855 };
+const VW_GENERATION_D_RAW_PEAK = 133000;   // raw peak over the chart (was 1100 as the window pressure's rate of change)
 
 // Generation D extended with a low C hole for the R4 little finger (hole 7, open by default; closing it plays a
 // whole tone below the six-finger D). Generation D's bore and six holes unchanged; the body lengthened from 263.4
@@ -597,8 +645,8 @@ const VW_TABOR_KENNEDY_MEASURED_CHART = [
 // sensors (pipes): the WARBL sensor that plays each model hole, in bore order ('T' the thumb); pipeChart: its notes.
 // ownVoice: plays its own settings and rawGain in every page wall mode.
 const VW_INSTRUMENTS = {
-  generationD: { name: 'Generation D', geometry: vwGenerationD, holes: 6 },
-  generationDLowC: { name: 'Generation D + low C (R4)', geometry: vwGenerationDLowC, holes: 7 },
+  generationD: { name: 'Generation D', geometry: vwGenerationD, holes: 6, settings: VW_GENERATION_D_SETTINGS, rawGain: 1100 / VW_GENERATION_D_RAW_PEAK },
+  generationDLowC: { name: 'Generation D + low C (R4)', geometry: vwGenerationDLowC, holes: 7, settings: VW_GENERATION_D_SETTINGS, rawGain: 1100 / VW_GENERATION_D_RAW_PEAK },
   taborPipeD: { name: 'Ivory tabor pipe in D, by Potter (English fingering)', geometry: vwTaborPipeD, holes: 2,
     sensors: ['T', 'L1', 'L2'], pipeChart: VW_TABOR_D_CHART, settings: VW_TABOR_D_SETTINGS, ownVoice: true,
     rawGain: 1100 / VW_TABOR_D_RAW_PEAK, midiNote: 93, tracker: { fmin: 900, fmax: 4000 } },
@@ -634,7 +682,8 @@ function vwMakeVariant(mode, sampleRate, inst = 'generationD') {
   // settings: the instrument file's air and jet values (web/instrument-loader.js); the preset's refit overrides them.
   const w = new VwWhistle(VW_INSTRUMENTS[inst].geometry(), Object.assign({ sampleRate }, VW_INSTRUMENTS[inst].settings, p.settings));
   if (mode === 'release') w.setWallLoss(1, true);
-  return { w, rawGain: p.rawGain };
+  // An instrument's own output scale (its file's target_peak / raw_peak; 1 for files written before 2026-12-19) on the preset's.
+  return { w, rawGain: p.rawGain * (mode !== 'retuned' && I.rawGain ? I.rawGain : 1) };
 }
 
 // The same instrument as vwMakeVariant, as plain numbers for the iPad app's native engine (vw_engine.h):
@@ -663,7 +712,9 @@ function vwNativeSpec(mode, inst = 'generationD') {
     params.footSensor = ['T', 'L1', 'L2', 'L3', 'R1', 'R2', 'R3', 'R4', 'B'].indexOf(e.foot.sensor);
     e.foot.curve.forEach(([x, y], i) => { params['footX' + i] = x; params['footY' + i] = y; });
   }
-  return { params, holes, rawGain: p.rawGain, wall: mode === 'release' && !e.ownVoice ? 1 : 0, wallScale: 1 };
+  // A whistle's own output scale on the preset's, as vwMakeVariant (engine 1.6.0, Generation D's refit jet).
+  const rawGain = e.ownVoice ? p.rawGain : p.rawGain * (mode !== 'retuned' && e.rawGain ? e.rawGain : 1);
+  return { params, holes, rawGain, wall: mode === 'release' && !e.ownVoice ? 1 : 0, wallScale: 1 };
 }
 
-if (typeof module !== 'undefined') module.exports = { VW_WILLOW_C, VW_WILLOW_C_SETTINGS, VW_WILLOW_C_RAW_PEAK, VW_WILLOW_C_CHART, vwWillowFluteC, VW_WILLOW_D, VW_WILLOW_D_SETTINGS, VW_WILLOW_D_RAW_PEAK, VW_WILLOW_FOOT_CURVE, VW_WILLOW_D_CHART, vwWillowFluteD, VW_FOOT_SEAL, VW_FOOT_ABSORB, VW_FOOT_RAMP_MS, VW_FOOT_HOLD_MS, VW_TABOR_D, VW_TABOR_D_SETTINGS, VW_TABOR_D_RAW_PEAK, VW_TABOR_D_CHART, vwTaborPipeD, VW_TABOR_KENNEDY, VW_TABOR_KENNEDY_SETTINGS, VW_TABOR_KENNEDY_RAW_PEAK, VW_TABOR_KENNEDY_CHART, vwTaborPipeKennedy, VW_GALOUBET_FABRE, VW_GALOUBET_FABRE_SETTINGS, VW_GALOUBET_FABRE_RAW_PEAK, VW_GALOUBET_FABRE_CHART, vwGaloubetFabre, VW_GALOUBET_FABRE_MEASURED, VW_GALOUBET_FABRE_MEASURED_RAW_PEAK, VW_GALOUBET_FABRE_MEASURED_CHART, vwGaloubetFabreMeasured, VW_TABOR_KENNEDY_MEASURED, VW_TABOR_KENNEDY_MEASURED_RAW_PEAK, VW_TABOR_KENNEDY_MEASURED_CHART, vwTaborPipeKennedyMeasured, vwPipeGeometry, vwFingerStep, vwFingerSteps, VW_FINGER_MS, VW_TAIL, VW_TAIL_MS, VwWhistle, vwGenerationD, vwGenerationDLowC, VW_INSTRUMENTS, VW_DEFAULT_SETTINGS, VW_MAX_HOLES, VW_HOLE_LEAK, vwFitWallLoss, VW_PRESETS, vwMakeVariant, vwNativeSpec };
+if (typeof module !== 'undefined') module.exports = { VW_GENERATION_D_SETTINGS, VW_GENERATION_D_RAW_PEAK, VW_WILLOW_C, VW_WILLOW_C_SETTINGS, VW_WILLOW_C_RAW_PEAK, VW_WILLOW_C_CHART, vwWillowFluteC, VW_WILLOW_D, VW_WILLOW_D_SETTINGS, VW_WILLOW_D_RAW_PEAK, VW_WILLOW_FOOT_CURVE, VW_WILLOW_D_CHART, vwWillowFluteD, VW_FOOT_SEAL, VW_FOOT_ABSORB, VW_FOOT_RAMP_MS, VW_FOOT_HOLD_MS, VW_TABOR_D, VW_TABOR_D_SETTINGS, VW_TABOR_D_RAW_PEAK, VW_TABOR_D_CHART, vwTaborPipeD, VW_TABOR_KENNEDY, VW_TABOR_KENNEDY_SETTINGS, VW_TABOR_KENNEDY_RAW_PEAK, VW_TABOR_KENNEDY_CHART, vwTaborPipeKennedy, VW_GALOUBET_FABRE, VW_GALOUBET_FABRE_SETTINGS, VW_GALOUBET_FABRE_RAW_PEAK, VW_GALOUBET_FABRE_CHART, vwGaloubetFabre, VW_GALOUBET_FABRE_MEASURED, VW_GALOUBET_FABRE_MEASURED_RAW_PEAK, VW_GALOUBET_FABRE_MEASURED_CHART, vwGaloubetFabreMeasured, VW_TABOR_KENNEDY_MEASURED, VW_TABOR_KENNEDY_MEASURED_RAW_PEAK, VW_TABOR_KENNEDY_MEASURED_CHART, vwTaborPipeKennedyMeasured, vwPipeGeometry, vwFingerStep, vwFingerSteps, VW_FINGER_MS, VW_TAIL, VW_TAIL_MS, VwWhistle, vwGenerationD, vwGenerationDLowC, VW_INSTRUMENTS, VW_DEFAULT_SETTINGS, VW_MAX_HOLES, VW_HOLE_LEAK, vwFitWallLoss, VW_PRESETS, vwMakeVariant, vwNativeSpec };

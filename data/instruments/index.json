@@ -1,33 +1,33 @@
 {
   "format": "vw-index",
-  "schema_version": "0.2.7",
+  "schema_version": "0.2.8",
   "updated": "2026-12-19",
   "instruments": [
     {
       "id": "generation-d",
-      "version": "2026.11.30",
+      "version": "2026.12.19",
       "name": "Generation D",
       "folder": ["Whistles"],
       "page": "https://www.sohl.com/2026/11/30/playing-virtual-woodwind/whistles/#generation-d",
       "role": "playable",
       "model": "vw.flue/1",
-      "min_engine": "1.0.0",
+      "min_engine": "1.6.0",
       "url": "generation-d.json",
-      "bytes": 3093,
-      "sha256": "e29196d1ad3d7891250a1ba5bef8f9d66a5c198a940b732e8c7e869ace9d53ca"
+      "bytes": 3245,
+      "sha256": "0b6229d0bd8c186caba6e1e681aba3d147ebe4bb5f3790750ebb39118fb206d7"
     },
     {
       "id": "generation-d-low-c",
-      "version": "2026.11.30",
+      "version": "2026.12.19",
       "name": "Generation D + low C (R4)",
       "folder": ["Whistles"],
       "page": "https://www.sohl.com/2026/11/30/playing-virtual-woodwind/whistles/#generation-d--low-c-r4",
       "role": "playable",
       "model": "vw.flue/1",
-      "min_engine": "1.0.0",
+      "min_engine": "1.6.0",
       "url": "generation-d-low-c.json",
-      "bytes": 3378,
-      "sha256": "c678e1f20c6394efe0d643e86a285efda467b413753b0f5d6799f51432b79a69"
+      "bytes": 3530,
+      "sha256": "64386c6b986cc2167fa8279d001ec1e7a441b42a13dedbfd734977ef69c55f5f"
     },
     {
       "id": "tabor-pipe-d-potter",
@@ -40,7 +40,7 @@
       "min_engine": "1.5.0",
       "url": "tabor-pipe-d-potter.json",
       "bytes": 3204,
-      "sha256": "bbd598b8c556c9f97760304a4ace0abc5863aac4d8605e873f4f3ed73765c574"
+      "sha256": "013874d7b72e9106c53f610e936ab58716502147fa90682882833e9399230bb1"
     },
     {
       "id": "tabor-pipe-d-kennedy",
@@ -53,7 +53,7 @@
       "min_engine": "1.5.0",
       "url": "tabor-pipe-d-kennedy.json",
       "bytes": 3268,
-      "sha256": "38c2df1ce095012c509cca69d869af83b45c00c006ceb4fe7c4ee8c29688d144"
+      "sha256": "07af629a4dc1d3b225c9af76e289a070585e26ac9909db688bf973b4ea54ea4e"
     },
     {
       "id": "tabor-pipe-d-kennedy-authentic",
@@ -66,7 +66,7 @@
       "min_engine": "1.5.0",
       "url": "tabor-pipe-d-kennedy-authentic.json",
       "bytes": 3271,
-      "sha256": "e1be65ffc9160c743bed326ef6c64124f9c07b3878840d2ab3a20eae2b2ff5a9"
+      "sha256": "df27fff684179e6d1e9dc62d98943bcf1e0a27ea403cfaa17c340a0555625295"
     },
     {
       "id": "galoubet-a-fabre",
@@ -79,7 +79,7 @@
       "min_engine": "1.5.0",
       "url": "galoubet-a-fabre.json",
       "bytes": 3127,
-      "sha256": "5eb297d0f939504a43a552856ea06ffe1903b403581452943ea05171cda02401"
+      "sha256": "63994d1f6ccb2ad6b6dcc13d4acca5d4793169f185a1107c6f45b9afbaf8d7a6"
     },
     {
       "id": "galoubet-a-fabre-authentic",
@@ -92,7 +92,7 @@
       "min_engine": "1.5.0",
       "url": "galoubet-a-fabre-authentic.json",
       "bytes": 3049,
-      "sha256": "eebac7c8fb41ff34af484bada6094ab8fba50375daf871d0de517099a45e3e68"
+      "sha256": "9d6a5360f6eaa59f5d613ce9e0a49d6c1eab34a87e269583825ea08f09ebd6e9"
     },
     {
       "id": "willow-flute-d",
@@ -105,7 +105,7 @@
       "min_engine": "1.3.0",
       "url": "willow-flute-d.json",
       "bytes": 3442,
-      "sha256": "ca2dd0e0fb6d94794543c3befa2af756bf6bc9e6b88aa86b974afc9f5ed13d30"
+      "sha256": "79f3f887bf61a7d72a4b32a400d83bf83ecfbfdf46d27e634703d50a7e7a3f56"
     },
     {
       "id": "willow-flute-c",
@@ -118,7 +118,7 @@
       "min_engine": "1.3.0",
       "url": "willow-flute-c.json",
       "bytes": 3529,
-      "sha256": "eac18cfa265069142a0fad5781d146218a1851f165717d5244fdc195c1eb045f"
+      "sha256": "2bf06581d98fa8afec2dcba7880a02e90aefacd0197e16a2eb96001fd1305c52"
     },
     {
       "id": "duduk-a",
@@ -131,7 +131,7 @@
       "min_engine": "1.0.0",
       "url": "duduk-a.json",
       "bytes": 4822,
-      "sha256": "f51470964851233ff9269e3b9e043064b98c3d8651e8f42b1bac56ae02e7850f"
+      "sha256": "09e9024dac4310068412eb777b09d7b3ea3eb1c5db07197e876d6a4f7acaae26"
     },
     {
       "id": "duduk-a-extended",
@@ -144,7 +144,7 @@
       "min_engine": "1.0.0",
       "url": "duduk-a-extended.json",
       "bytes": 5332,
-      "sha256": "141247e58bf7fe6f701a9c43535b14202f0a69e1055de85775f38b932aa52556"
+      "sha256": "bb75cd38c3b7278ed19bde5071e63a8e8fb29778e165f9a74ac56e428e7fec74"
     },
     {
       "id": "drone-grand-c2",
@@ -155,7 +155,7 @@
       "min_engine": "1.0.0",
       "url": "drone-grand-c2.json",
       "bytes": 845,
-      "sha256": "e0f2b2ea8aa05a410f4fa56573a926fcc4f4fc7511c766b871479c46c7277964"
+      "sha256": "583a1d9d9f9b7d33275902697eb001f5075e14b978222e0874280e79107480e3"
     },
     {
       "id": "drone-grand-g2",
@@ -166,7 +166,7 @@
       "min_engine": "1.0.0",
       "url": "drone-grand-g2.json",
       "bytes": 909,
-      "sha256": "fe88838d5e72c3d832b0700c6b495532b3dc892d58cf404c240d3e5f50df7100"
+      "sha256": "f4001f332303c8d4bea5b389338ba0273ebabd84d05016f84949def716138c79"
     },
     {
       "id": "drone-petit-c3",
@@ -177,7 +177,7 @@
       "min_engine": "1.0.0",
       "url": "drone-petit-c3.json",
       "bytes": 920,
-      "sha256": "8d52e2eff3d1899ea1062cc8d79c23ab57119c1d3abb1ced45f1edc5e80b52bb"
+      "sha256": "e242c0b578bbfe795b5ff3ec46ebddf609885e6b085669242f7a59e32379de83"
     },
     {
       "id": "drone-petit-g3",
@@ -188,7 +188,7 @@
       "min_engine": "1.0.0",
       "url": "drone-petit-g3.json",
       "bytes": 906,
-      "sha256": "82707edff245e75f3e559f90cc83cd68a7007bbe921a75b2d3568741edad41c3"
+      "sha256": "1033b020a6723ad2ca4c1cb011751d16ab1de78cc2b3e228da2850c0563480d8"
     },
     {
       "id": "cornemuse-23-c",
@@ -201,7 +201,7 @@
       "min_engine": "1.0.0",
       "url": "cornemuse-23-c.json",
       "bytes": 4431,
-      "sha256": "f438e95db3846741058cf2b0c301a1592d9c44883ab6f0e3864e646626c9a640"
+      "sha256": "32fec1c95aa29b070fdb0216f7a5e3335a9d11064fba252686c39e641d51dca7"
     },
     {
       "id": "cornemuse-23-c-equal",
@@ -214,7 +214,7 @@
       "min_engine": "1.0.0",
       "url": "cornemuse-23-c-equal.json",
       "bytes": 4436,
-      "sha256": "f923baa6cb1bc249cb994d2560601939646a0e299dd5beb2a0cc1c0726d35383"
+      "sha256": "f2048f825e7e2b23e825ed97e3d56166c3ca2cca508d72dd97b0497eda72f176"
     },
     {
       "id": "cornemuse-16-g",
@@ -227,7 +227,7 @@
       "min_engine": "1.0.0",
       "url": "cornemuse-16-g.json",
       "bytes": 4452,
-      "sha256": "592de47dedc02e1a3be44888a58456483fb2c956afb16c4bf67def2e95fcbe6e"
+      "sha256": "c74d94d18baf08923b95a959152aa8b7625e794e60a9492b1fd6fb3c50e804bf"
     },
     {
       "id": "cornemuse-16-g-equal",
@@ -240,7 +240,7 @@
       "min_engine": "1.0.0",
       "url": "cornemuse-16-g-equal.json",
       "bytes": 4456,
-      "sha256": "0be4b6ccbb336e92a8e98070a63998d49e6cd8741b98debbf6ede6fa387aff04"
+      "sha256": "a1c53f7ab8301c77f7e9ddae3950ff69df0da33af91125413a811a10db3380c8"
     }
   ]
 }

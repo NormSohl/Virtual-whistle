@@ -7,7 +7,7 @@ const E = require('./engine.js')(repo);
 const tpl = fs.readFileSync(path.join(repo, 'web/play.template.html'), 'utf8');
 const grab = (name) => { const m = tpl.match(new RegExp('const ' + name + ' = ([\\s\\S]*?\\n[\\]}]);')); return vm.runInNewContext('(' + m[1] + ')'); };
 const REG = grab('REG'), NOTES = grab('NOTES');
-const SCHEMA = '0.2.7', ENGINE = '1.0.0';   // 0.2.1: optional meta.folder; 0.2.2: pipes (thumb-played flue holes, breath_band, wall_loss_mode 'always'); 0.2.3: controls.foot (a foot a sensor stops); 0.2.4: optional meta.page; 0.2.5: optional exciter.breath_power; 0.2.6: optional exciter.output_pressure, exciter.finger_loss; 0.2.7: optional exciter.breath_offset, exciter.jet_onset
+const SCHEMA = '0.2.8', ENGINE = '1.0.0';   // 0.2.1: optional meta.folder; 0.2.2: pipes (thumb-played flue holes, breath_band, wall_loss_mode 'always'); 0.2.3: controls.foot (a foot a sensor stops); 0.2.4: optional meta.page; 0.2.5: optional exciter.breath_power; 0.2.6: optional exciter.output_pressure, exciter.finger_loss; 0.2.7: optional exciter.breath_offset, exciter.jet_onset; 0.2.8: optional exciter.jet_poles_on_deflection, exciter.jet_post_ratio, exciter.output_flow
 const SENS = ['T', 'L1', 'L2', 'L3', 'R1', 'R2', 'R3', 'R4', 'B'];
 const files = [];
 // Numbers are written at full precision (JSON keeps every double exactly), in the units each engine takes, so the page
@@ -78,20 +78,25 @@ function whistle(id, name, g6, lowC, desc) {
     const r = REG[p];
     return { note: n, pattern: pat(p), breath_bands: r };   // [first register, second register], page breath
   });
-  return Object.assign(head(id, '2026.11.30', 'vw.flue/1', { name, family: 'whistle', tuning: 'as measured', description: desc }), {
-    air: { temp_c: S.tempC, dispersion: S.dispersion, wall_loss: 1, wall_loss_mode: 'release_only' },
+  const s = Object.assign({}, S, E.VW_GENERATION_D_SETTINGS);   // the jet refit to Norm's recordings (2026-12-19)
+  return Object.assign(head(id, '2026.12.19', 'vw.flue/1', { name, family: 'whistle', tuning: 'as measured', description: desc }), {
+    engine: { model: 'vw.flue/1', min_engine: '1.6.0' },
+    air: { temp_c: s.tempC, dispersion: s.dispersion, wall_loss: 1, wall_loss_mode: 'release_only' },
     bore: { origin: 'window', profile_mm: [[0, 11.8], [length, 11.8]] },
     holes,
     exciter: { type: 'jet', window_length_mm: 5.0, window_width_mm: 7.7, window_wall_mm: 2.0, window_scale: 0.92,
-      max_pressure_pa: S.maxPressurePa, jet_ratio: S.jetRatio, jet_reflection: S.jetReflection, jet_gain: S.jetGain,
-      noise_gain: S.noiseGain, jet_offset: S.jetOffset, jet_strouhal: S.jetStrouhal, jet_lowpass_order: S.jetLpOrder,
-      jet_cutoff_hz: S.jetCutoffHz, jet_delay_rise: S.jetDelayRise, foot_loss: S.footLoss, radiation: S.radiation },
+      max_pressure_pa: s.maxPressurePa, jet_ratio: s.jetRatio, jet_reflection: s.jetReflection, jet_gain: s.jetGain,
+      noise_gain: s.noiseGain, jet_offset: s.jetOffset, jet_strouhal: s.jetStrouhal, jet_lowpass_order: s.jetLpOrder,
+      jet_cutoff_hz: s.jetCutoffHz, jet_delay_rise: s.jetDelayRise, foot_loss: s.footLoss, radiation: s.radiation,
+      // engine 1.6.0: jet_poles_on_deflection (jet_strouhal poles before the labium), jet_post_ratio (the split flow's own
+      // poles, at that many times the jet_strouhal edge), output_flow (sound = rate of change of the window's flow)
+      output_pressure: s.outputPressure, jet_onset: s.jetOnset, jet_poles_on_deflection: s.jetPolesOnDeflection, jet_post_ratio: s.jetPostRatio, output_flow: s.outputFlow },
     controls: {
       holes: holes.map((h, i) => ({ hole: h.id, sensor: SENS[1 + i], curve: [[0, 0], [1, 1]] })),
       breath: { unit: 'max_pressure', gate_pa: 8, pad_max: 1.25 },   // no curve: the pad value goes to the jet as is
     },
     fingerings: { notation: 'warbl9', chart },
-    output: { raw_peak: 1100, target_peak: 1100, pitch_tracker: {}, midi_center_note: 86 },
+    output: { raw_peak: E.VW_GENERATION_D_RAW_PEAK, target_peak: 1100, pitch_tracker: {}, midi_center_note: 86 },
   });
 }
 write(whistle('generation-d', 'Generation D', null, false, "Norm's Generation D penny whistle, from the calibrated impedance model."));
