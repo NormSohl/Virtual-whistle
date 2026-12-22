@@ -6,7 +6,7 @@
 // A downloaded file goes through the same functions: vwInstallInstruments keeps the bundled file whenever another fails.
 const VW_SENSORS = ['T', 'L1', 'L2', 'L3', 'R1', 'R2', 'R3', 'R4', 'B'];
 const VW_ENGINE_VERSION = '1.6.0';   // 1.1.0: vw.flue/1 pipes (thumb-played holes, own wall losses); 1.2.0: a foot a sensor stops (controls.foot); 1.3.0: exciter.breath_power; 1.4.0: exciter.output_pressure, exciter.finger_loss; 1.5.0: exciter.breath_offset, exciter.jet_onset; 1.6.0: exciter.jet_poles_on_deflection, exciter.jet_post_ratio, exciter.output_flow, and a whistle's own output scale
-const VW_SCHEMA = [0, 2];   // major.minor of the format this loader reads (any 0.2.x; 0.2.1 added meta.folder; 0.2.3 controls.foot; 0.2.4 meta.page; 0.2.5 exciter.breath_power; 0.2.6 exciter.output_pressure, exciter.finger_loss; 0.2.7 exciter.breath_offset, exciter.jet_onset; 0.2.8 exciter.jet_poles_on_deflection, exciter.jet_post_ratio, exciter.output_flow)
+const VW_SCHEMA = [0, 2];   // major.minor of the format this loader reads (any 0.2.x; 0.2.1 added meta.folder; 0.2.3 controls.foot; 0.2.4 meta.page; 0.2.5 exciter.breath_power; 0.2.6 exciter.output_pressure, exciter.finger_loss; 0.2.7 exciter.breath_offset, exciter.jet_onset; 0.2.8 exciter.jet_poles_on_deflection, exciter.jet_post_ratio, exciter.output_flow; 0.2.9 meta.news)
 const VW_MODELS = ['vw.flue/1', 'vw.reed/1', 'vw.chanter/1'];   // the engines this build can play
 // Page keys of the bundled instruments, kept so saved choices, the help notes and the tests still find them.
 const VW_PAGE_KEYS = { 'generation-d': 'generationD', 'generation-d-low-c': 'generationDLowC', 'tabor-pipe-d-potter': 'taborPipeD', 'tabor-pipe-d-kennedy': 'taborPipeKennedy', 'tabor-pipe-d-kennedy-authentic': 'taborPipeKennedyMeasured', 'galoubet-a-fabre': 'galoubetFabre', 'galoubet-a-fabre-authentic': 'galoubetFabreMeasured', 'willow-flute-d': 'willowFluteD', 'willow-flute-c': 'willowFluteC', 'duduk-a': 'duduk', 'duduk-a-extended': 'dudukX',
@@ -130,6 +130,13 @@ function vwPage(f) {
   if (typeof v !== 'string' || v.length > 300) return '';
   let u; try { u = new URL(v); } catch (e) { return ''; }
   return u.protocol === 'https:' && !u.username && !u.password && !u.port && VW_PAGE_HOSTS.includes(u.hostname) ? u.href : '';
+}
+
+// One line that announces the instrument when it is new (meta.news, optional since schema 0.2.9). Shown as plain text.
+const VW_NEWS_MAX = 160;
+function vwNews(f) {
+  const v = f && f.meta && f.meta.news;
+  return typeof v === 'string' && v.trim().length <= VW_NEWS_MAX ? v.trim() : '';
 }
 
 // Chart pattern in sensor form (thumb x/h/o, L1..R4 x/o, then the bell) -> the page's chart form (thumb, then 1 = closed).
@@ -303,6 +310,7 @@ function vwInstallInstruments(target, builtin, extra = []) {
       const e = vwPageEntry(f, pool);
       const fromElsewhere = (id) => pool[id] !== byId[id];
       if (fromElsewhere(f.id) || (f.drones && (f.drones.parts || []).some((q) => fromElsewhere(q.instrument)))) vwTryBuild(e);   // bundled-only entries are tested in the repo
+      if (vwNews(f)) e.news = vwNews(f);
       entries[key] = e; report.used[key] = pool[f.id] === byId[f.id] ? 'builtin' : 'extra';
     } catch (err) {
       report.problems.push({ id: f.id, problems: ['does not build: ' + err.message] });
@@ -322,4 +330,4 @@ const vwExtraFiles = () => (typeof VW_EXTRA_FILES !== 'undefined' && Array.isArr
 const VW_INSTALL_REPORT = (typeof VW_BUILTIN_FILES !== 'undefined' && typeof VW_INSTRUMENTS !== 'undefined')
   ? vwInstallInstruments(VW_INSTRUMENTS, VW_BUILTIN_FILES, vwExtraFiles()) : { used: {}, problems: [], older: [] };
 
-if (typeof module !== 'undefined') module.exports = { VW_SENSORS, VW_ENGINE_VERSION, VW_SCHEMA, VW_MODELS, VW_PAGE_KEYS, VW_MIN_MODEL_RATE, vwCurve, vwBreathFn, vwBreathInverse, vwCheckInstrument, vwOlderFile, vwFolder, vwPage, vwPageEntry, vwInstallInstruments, vwExtraFiles, VW_INSTALL_REPORT, vwChartPattern, vwDudukHolePattern, vwNativeDuduk, vwNativeCornemuse };
+if (typeof module !== 'undefined') module.exports = { VW_SENSORS, VW_ENGINE_VERSION, VW_SCHEMA, VW_MODELS, VW_PAGE_KEYS, VW_MIN_MODEL_RATE, vwCurve, vwBreathFn, vwBreathInverse, vwCheckInstrument, vwOlderFile, vwFolder, vwPage, vwNews, vwPageEntry, vwInstallInstruments, vwExtraFiles, VW_INSTALL_REPORT, vwChartPattern, vwDudukHolePattern, vwNativeDuduk, vwNativeCornemuse };

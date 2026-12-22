@@ -13,11 +13,12 @@ const base = JSON.parse(fs.readFileSync(path.join(dir, 'generation-d.json'), 'ut
 const K = 273.15, semitone = Math.pow(2, 1 / 12);
 function add(id, name, sha) {
   const f = JSON.parse(JSON.stringify(base));
-  f.id = id; f.version = day.join('.'); f.meta.name = name;
+  f.id = id; f.version = day.join('.'); f.meta.name = name; f.schema_version = '0.2.9';
+  f.meta.news = 'Generation D a semitone higher, to test downloads. It will go away again.';
   f.air.temp_c = +((base.air.temp_c + K) * semitone * semitone - K).toFixed(2);   // the speed of sound goes as the root of the temperature
   const buf = Buffer.from(JSON.stringify(f, null, 1) + '\n');
   fs.writeFileSync(path.join(out, id + '.json'), buf);
-  index.instruments.push(Object.assign({}, listed, { id, name, version: f.version, url: id + '.json', bytes: buf.length,
+  index.instruments.push(Object.assign({}, listed, { id, schema_version: f.schema_version, name, version: f.version, url: id + '.json', bytes: buf.length,
     sha256: sha || crypto.createHash('sha256').update(buf).digest('hex') }));
 }
 add('download-test', 'Download test: whistle in E flat');

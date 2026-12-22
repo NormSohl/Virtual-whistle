@@ -111,6 +111,14 @@ body.reed .whistle-only { display: none; }
 .lip input[type=range] { flex: 1; min-width: 0; }
 .hole span { position: absolute; bottom: -18px; font-family: var(--mono); font-size: 0.7rem; color: var(--muted); }
 
+.panel.newbar { border-color: var(--reg2); padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; }
+.newbar[hidden] { display: none; }
+.newbar .new-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.newbar .new-text { flex: 1 1 260px; min-width: 0; }
+.newbar .new-tag { color: var(--reg2); font-weight: 700; }
+.newbar .new-line { color: var(--muted); font-size: 0.95rem; }
+.newbar a { color: var(--covered); }
+
 /* Controls */
 .setup-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 /* Norm 2026-12-04: Connect WARBL, Sound and Record at the top, under the status chips */
@@ -209,6 +217,9 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
       </div>
     </div>
   </header>
+
+  <!-- Norm 2026-12-21: new instruments are announced at the top, since nobody looks in Settings for them -->
+  <section class="panel newbar" id="newBar" aria-label="New instruments" hidden></section>
 
   <div class="whistle" aria-label="Instrument body, drawn as a WARBL. Tap a hole to cover or uncover it.">
     <div class="head" aria-hidden="true"><svg viewBox="0 0 100 56" preserveAspectRatio="none"><path d="M1,6 L56,3 L60,1 H99 V55 H60 L56,53 L1,50 Z"/></svg></div>
@@ -792,11 +803,17 @@ function showInstruments() {
   el.textContent = t;
 }
 showInstruments();
-window.__vwInstrumentsChanged = (info) => {   // the app downloaded new files; they take effect when the page reloads
+let touched = false;   // has the player done anything yet?
+for (const t of ['pointerdown', 'keydown']) window.addEventListener(t, () => { touched = true; }, { capture: true, once: true });
+const useNewFiles = () => { try { window.webkit.messageHandlers.vwmidi.postMessage({ op: 'reloadPage' }); } catch (e) {} };
+// The app downloaded new files; they take effect when the page loads. Nobody has touched the page yet: load it again
+// now. Otherwise leave the player alone: the app uses them the next time it starts (or from the button in Settings).
+window.__vwInstrumentsChanged = (info) => {
+  if (!touched && !ctx && !warblOn) { useNewFiles(); return; }
   const el = document.getElementById('instOut'); if (!el) return;
-  el.textContent = 'New instrument data from the server (list of ' + info.updated + '). ';
+  el.textContent = 'New instrument data from the server (list of ' + info.updated + '), used the next time the app starts. ';
   const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Use it now';
-  b.addEventListener('click', () => { try { window.webkit.messageHandlers.vwmidi.postMessage({ op: 'reloadPage' }); } catch (e) {} });
+  b.addEventListener('click', useNewFiles);
   el.appendChild(b);
 };
 
@@ -1085,16 +1102,65 @@ const VW_FOLDER_SEP = ' › ';
 function buildInstrumentMenu() {
   instSel.textContent = '';
   const groups = new Map();
-  for (const [k, v] of Object.entries(VW_INSTRUMENTS)) {
+  const all = Object.entries(VW_INSTRUMENTS), isNew = ([k]) => news.fresh.includes(k);
+  for (const [k, v] of all.filter(isNew).concat(all.filter((x) => !isNew(x)))) {   // new ones first, in a folder of their own
     const o = document.createElement('option'); o.value = k; o.textContent = v.name;
-    const path = (v.folder || []).join(VW_FOLDER_SEP);
+    const path = news.fresh.includes(k) ? 'New' : (v.folder || []).join(VW_FOLDER_SEP);
     if (!path) { instSel.appendChild(o); continue; }
     let g = groups.get(path);
     if (!g) { g = document.createElement('optgroup'); g.label = path; groups.set(path, g); instSel.appendChild(g); }
     g.appendChild(o);
   }
 }
-buildInstrumentMenu();
+// New instruments (Norm 2026-12-21): one this player hasn't had before is announced at the top of the page and sits
+// first in the menu, under New, until it is picked once. Kept in this browser or app: known = every instrument seen so
+// far, fresh = new and not picked yet, closed = its announcement was closed (it stays under New). The first time, the
+// page's own instruments count as known. A changed version of a known instrument is not announced.
+const NEWS_KEY = 'vw.news';
+const news = (() => {
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(NEWS_KEY)); } catch (e) {}
+  const list = (v) => (Array.isArray(v) ? v.filter((k) => typeof k === 'string') : []);
+  const first = !s || !Array.isArray(s.known);
+  const known = first ? VW_BUILTIN_FILES.map((f) => VW_PAGE_KEYS[f.id] || f.id) : list(s.known);
+  const here = Object.keys(VW_INSTRUMENTS), added = here.filter((k) => !known.includes(k));
+  const fresh = (first ? [] : list(s.fresh)).filter((k) => here.includes(k) && !added.includes(k)).concat(added).filter((k) => k !== inst);
+  return { known: known.concat(added), fresh, closed: first ? [] : list(s.closed).filter((k) => fresh.includes(k)) };
+})();
+function saveNews() { try { localStorage.setItem(NEWS_KEY, JSON.stringify(news)); } catch (e) {} }
+function pickInstrument(k) { instSel.value = k; instSel.dispatchEvent(new Event('change')); }
+function newsPicked(k) {   // picked once: it moves to its own folder and is no longer announced
+  if (!news.fresh.includes(k)) return;
+  news.fresh = news.fresh.filter((x) => x !== k); news.closed = news.closed.filter((x) => x !== k);
+  saveNews(); buildInstrumentMenu(); instSel.value = k; showNews();
+}
+const NEWS_ROWS = 3;   // more than this and the rest are only named as a number: they are all in the menu
+function showNews() {
+  const bar = document.getElementById('newBar'), ks = news.fresh.filter((k) => !news.closed.includes(k));
+  bar.textContent = ''; bar.hidden = !ks.length;
+  if (!ks.length) return;
+  const el = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text) x.textContent = text; return x; };
+  ks.slice(0, NEWS_ROWS).forEach((k, i) => {
+    const v = VW_INSTRUMENTS[k], row = el('div', 'new-row'), text = el('div', 'new-text');
+    text.append(el('span', 'new-tag', 'New instrument: '), el('b', '', v.name));
+    if (v.news || v.page) {
+      const line = el('div', 'new-line', v.news ? v.news + ' ' : '');
+      if (v.page) { const a = el('a', '', 'About it, on sohl.com'); a.href = v.page; a.target = '_blank'; a.rel = 'noopener'; line.append(a); }
+      text.append(line);
+    }
+    const go = el('button', 'btn small', 'Try it'); go.type = 'button'; go.setAttribute('aria-label', 'Try ' + v.name);
+    go.addEventListener('click', () => pickInstrument(k));
+    row.append(text, go);
+    if (i === 0) {
+      const x = el('button', 'btn ghost small', 'Close'); x.type = 'button'; x.setAttribute('aria-label', 'Close this announcement');
+      x.addEventListener('click', () => { news.closed = news.fresh.slice(); saveNews(); showNews(); });
+      row.append(x);
+    }
+    bar.append(row);
+  });
+  if (ks.length > NEWS_ROWS) bar.append(el('div', 'new-line', 'And ' + (ks.length - NEWS_ROWS) + ' more, under New in the instrument menu.'));
+}
+saveNews(); buildInstrumentMenu(); showNews();
 // The chosen instrument's page on sohl.com (its file's meta.page), under the menu; hidden for one without a page.
 const instPage = document.getElementById('instPage'), instPageLink = document.getElementById('instPageLink');
 function showInstrumentPage() {
@@ -1216,6 +1282,7 @@ instSel.addEventListener('change', () => {
   inst = instSel.value;
   try { localStorage.setItem(INST_KEY, inst); } catch (e) {}
   stat('instrument', { instrument: inst });
+  newsPicked(inst);
   applyInstrument();
   const r = roomFor(inst);   // each instrument keeps its own room
   if (r !== room) { room = r; document.getElementById('roomSel').value = r; setRoom(); }

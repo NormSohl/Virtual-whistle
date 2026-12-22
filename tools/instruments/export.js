@@ -60,6 +60,9 @@ const FOLDERS = {
 // section where it has one (Norm 2026-12-17: a link from each instrument to its page). The anchors are the ids Hugo
 // gives those pages' headings; a renamed heading still opens the page, at the top.
 const VW_SITE = 'https://www.sohl.com/2026/11/30/playing-virtual-woodwind/';
+// The line that announces a new instrument at the top of the page (meta.news, at most 160 characters). Give one to each
+// new instrument; the ones without came before announcements.
+const NEWS = {};
 const PAGES = {
   'generation-d': 'whistles/#generation-d', 'generation-d-low-c': 'whistles/#generation-d--low-c-r4',
   'tabor-pipe-d-potter': 'three-hole-pipes/#ivory-tabor-pipe-in-d-by-potter',
@@ -75,6 +78,7 @@ const PAGES = {
 const write = (o) => {
   if (FOLDERS[o.id]) o.meta = Object.fromEntries(Object.entries(o.meta).flatMap(([k, v]) => (k === 'name' ? [[k, v], ['folder', FOLDERS[o.id]]] : [[k, v]])));
   if (PAGES[o.id]) o.meta = Object.fromEntries(Object.entries(o.meta).flatMap(([k, v]) => (k === 'folder' ? [[k, v], ['page', VW_SITE + PAGES[o.id]]] : [[k, v]])));
+  if (NEWS[o.id]) { o.meta.news = NEWS[o.id]; o.schema_version = '0.2.9'; }
   stamp(o);
   fs.writeFileSync(path.join(out, o.id + '.json'), fmt(o) + '\n'); files.push(o);
 };
