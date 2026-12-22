@@ -234,7 +234,7 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
     <div class="setup-grid">
       <label class="field inst"><select id="instSel" aria-labelledby="instTitle"></select></label>
       <!-- Norm 2026-12-17: each instrument links to its page on sohl.com, here with its settings, not in the menu -->
-      <p class="note inst-page" id="instPage" hidden>About this instrument, with a great album and how to learn it: <a id="instPageLink" href="https://www.sohl.com/2026/11/30/playing-virtual-woodwind/" target="_blank" rel="noopener">read its page on sohl.com</a> (opens in a new tab)</p>
+      <p class="note inst-page" id="instPage" hidden>About this instrument, with a great album and how to learn it: <a id="instPageLink" href="https://www.sohl.com/2026/11/30/playing-virtual-woodwind/" target="_blank" rel="noopener">read its page on sohl.com</a> <span id="pageWhere">(opens in a new tab)</span></p>
       <!-- Norm 2026-12-04: the WARBL's lip setting under the instrument; the lip slider is with the notes and breath -->
       <div class="field lip-only">
         <label class="field">Lip from the WARBL<select id="lipSrc">
@@ -2869,6 +2869,7 @@ if (NATIVE) {
   document.getElementById('midiNote').innerHTML = '<b>WARBL:</b> plug it into the iPad\'s USB-C port, then tap Connect WARBL. Without one, tap a note (or the holes) and hold the breath pad.';
   document.getElementById('guideWhere').textContent = '(opens in Safari)';
   document.getElementById('howWhere').textContent = '(opens in Safari)';
+  document.getElementById('pageWhere').textContent = '(opens in Safari)';
 }
 function nativePost(m) { if (NATIVE) try { window.webkit.messageHandlers.vwaudio.postMessage(m); } catch (e) {} }
 function nativeOn() { return NATIVE && nativeWanted && !!ctx && !!vwNativeSpec(wallMode, inst); }
