@@ -38,6 +38,8 @@ function vwBreathInverse(br) {   // for drawing the pad's bands
 }
 
 const vwSemver = (v) => String(v).split('.').map(Number);
+// Instrument file versions are dates, with an optional fourth number for a second change the same day (2026.12.22.1).
+function vwOlderFile(a, b) { const x = vwSemver(a), y = vwSemver(b); for (let i = 0; i < 4; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); return false; }
 function vwOlder(a, b) { const x = vwSemver(a), y = vwSemver(b); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); return false; }
 
 // Can this engine play the file? A list of problems (empty = fine). files: the others by id, for drone parts.
@@ -276,13 +278,14 @@ const vwTryBuild = (e) => (e.make ? e.make(VW_MIN_MODEL_RATE) : new VwWhistle(e.
 // a cache). An extra file replaces the bundled one with its id only when it, and every drone it names, passes
 // vwCheckInstrument and builds; otherwise the bundled file stays. Returns { used: { key: 'builtin' | 'extra' }, problems }.
 function vwInstallInstruments(target, builtin, extra = []) {
-  const report = { used: {}, problems: [] };
+  const report = { used: {}, problems: [], older: [] };   // older: files left out because the bundled one is newer
   const byId = {};
   for (const f of builtin) byId[f.id] = f;
   const pool = Object.assign({}, byId);
   for (const f of extra) {
     const id = f && typeof f.id === 'string' ? f.id : '?';
     if (byId[id] && JSON.stringify(f) === JSON.stringify(byId[id])) continue;   // the same as the bundled file
+    if (byId[id] && vwOlderFile(f.version, byId[id].version)) { report.older.push(id); continue; }   // an app update brought a newer one
     const trial = Object.assign({}, pool, { [id]: f });
     let probs;
     try { probs = vwCheckInstrument(f, trial); } catch (err) { probs = ['unreadable: ' + err.message]; }
@@ -317,6 +320,6 @@ function vwInstallInstruments(target, builtin, extra = []) {
 // list on to its AudioWorklet, so both install the same instruments. Without it the page plays its bundled files.
 const vwExtraFiles = () => (typeof VW_EXTRA_FILES !== 'undefined' && Array.isArray(VW_EXTRA_FILES) ? VW_EXTRA_FILES : []);
 const VW_INSTALL_REPORT = (typeof VW_BUILTIN_FILES !== 'undefined' && typeof VW_INSTRUMENTS !== 'undefined')
-  ? vwInstallInstruments(VW_INSTRUMENTS, VW_BUILTIN_FILES, vwExtraFiles()) : { used: {}, problems: [] };
+  ? vwInstallInstruments(VW_INSTRUMENTS, VW_BUILTIN_FILES, vwExtraFiles()) : { used: {}, problems: [], older: [] };
 
-if (typeof module !== 'undefined') module.exports = { VW_SENSORS, VW_ENGINE_VERSION, VW_SCHEMA, VW_MODELS, VW_PAGE_KEYS, VW_MIN_MODEL_RATE, vwCurve, vwBreathFn, vwBreathInverse, vwCheckInstrument, vwFolder, vwPage, vwPageEntry, vwInstallInstruments, vwExtraFiles, VW_INSTALL_REPORT, vwChartPattern, vwDudukHolePattern, vwNativeDuduk, vwNativeCornemuse };
+if (typeof module !== 'undefined') module.exports = { VW_SENSORS, VW_ENGINE_VERSION, VW_SCHEMA, VW_MODELS, VW_PAGE_KEYS, VW_MIN_MODEL_RATE, vwCurve, vwBreathFn, vwBreathInverse, vwCheckInstrument, vwOlderFile, vwFolder, vwPage, vwPageEntry, vwInstallInstruments, vwExtraFiles, VW_INSTALL_REPORT, vwChartPattern, vwDudukHolePattern, vwNativeDuduk, vwNativeCornemuse };

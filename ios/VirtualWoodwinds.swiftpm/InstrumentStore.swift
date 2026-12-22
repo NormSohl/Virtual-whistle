@@ -9,7 +9,8 @@ import Foundation
 /// network, with the site gone, or with a bad file on it.
 ///
 /// Only data is downloaded, never code (App Store guideline 2.5.2): the files go to the page as JSON text,
-/// parsed with JSON.parse, and a file that needs a newer engine than the app has is left out by the page.
+/// parsed with JSON.parse. A file this build can't play (EngineInfo) isn't downloaded: the app keeps the last copy
+/// it could play, so an instrument never disappears because its new version needs an app update.
 enum InstrumentStore {
     static let server = URL(string: "https://woodwind.sohl.com/instruments/")!
     static let maxIndexBytes = 256 * 1024
@@ -78,6 +79,24 @@ enum InstrumentStore {
             + "window.VW_EXTRA_INFO = \(infoText);\n"
     }
 
+    /// "1.6.0" < "1.10.0", number by number.
+    static func older(_ a: String, than b: String) -> Bool {
+        let x = a.split(separator: ".").map { Int($0) ?? 0 }, y = b.split(separator: ".").map { Int($0) ?? 0 }
+        for i in 0..<max(x.count, y.count) {
+            let p = i < x.count ? x[i] : 0, q = i < y.count ? y[i] : 0
+            if p != q { return p < q }
+        }
+        return false
+    }
+
+    /// Can this build play the listed file? The list gives each file's engine model, oldest engine and format.
+    static func playable(_ item: [String: Any]) -> Bool {
+        guard let model = item["model"] as? String, EngineInfo.models.contains(model),
+              let engine = item["min_engine"] as? String, !older(EngineInfo.version, than: engine),
+              let schema = item["schema_version"] as? String else { return false }
+        return Array(schema.split(separator: ".").map { Int($0) ?? -1 }.prefix(2)) == EngineInfo.schema
+    }
+
     enum Failure: Error, CustomStringConvertible {
         case http(Int), tooBig(String), badList(String), badFile(String)
         var description: String {
@@ -99,11 +118,13 @@ enum InstrumentStore {
         return data
     }
 
-    static func parseList(_ data: Data) throws -> (String?, [Entry]) {
+    /// The list's date, the files this build can play, and the ids of those that need a newer app.
+    static func parseList(_ data: Data) throws -> (String?, [Entry], [String]) {
         guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw Failure.badList("not JSON") }
         guard obj["format"] as? String == "vw-index", let list = obj["instruments"] as? [[String: Any]] else { throw Failure.badList("not a vw-index") }
         if list.count > maxFiles { throw Failure.badList("\(list.count) files") }
         var out: [Entry] = []
+        var tooNew: [String] = []
         for item in list {
             guard let id = item["id"] as? String, let url = item["url"] as? String,
                   let bytes = item["bytes"] as? Int, let sha = item["sha256"] as? String else { throw Failure.badList("an entry lacks id, url, bytes or sha256") }
@@ -111,9 +132,10 @@ enum InstrumentStore {
             guard url.range(of: #"^[A-Za-z0-9][A-Za-z0-9._-]*\.json$"#, options: .regularExpression) != nil,
                   sha.range(of: #"^[0-9a-f]{64}$"#, options: .regularExpression) != nil,
                   bytes > 0, bytes <= maxFileBytes else { throw Failure.badList("entry \(id)") }
+            guard playable(item) else { tooNew.append(id); continue }
             out.append(Entry(id: id, url: url, bytes: bytes, sha256: sha))
         }
-        return (obj["updated"] as? String, out)
+        return (obj["updated"] as? String, out, tooNew)
     }
 
     /// Ask the server for its list and download the files that changed. Returns the list's date when the kept
@@ -123,7 +145,7 @@ enum InstrumentStore {
         try? fm.createDirectory(at: folder, withIntermediateDirectories: true)
         var state = loadState() ?? State(updated: nil, entries: [], checked: nil, error: nil)
         do {
-            let (updated, entries) = try parseList(try await fetch(server.appendingPathComponent("index.json"), max: maxIndexBytes))
+            let (updated, entries, tooNew) = try parseList(try await fetch(server.appendingPathComponent("index.json"), max: maxIndexBytes))
             var kept: [Entry] = []
             var problems: [String] = []
             for e in entries {
@@ -144,6 +166,9 @@ enum InstrumentStore {
                     }
                     problems.append("\(e.id): \(error)")
                 }
+            }
+            for id in tooNew {   // keep the version this build can play
+                if let old = state.entries.first(where: { $0.id == id }), cachedFiles(State(entries: [old])).count == 1 { kept.append(old) }
             }
             let changed = kept != state.entries
             state.entries = kept

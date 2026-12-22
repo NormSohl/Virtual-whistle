@@ -10,6 +10,21 @@ const REG = grab('REG'), NOTES = grab('NOTES');
 const SCHEMA = '0.2.8', ENGINE = '1.0.0';   // 0.2.1: optional meta.folder; 0.2.2: pipes (thumb-played flue holes, breath_band, wall_loss_mode 'always'); 0.2.3: controls.foot (a foot a sensor stops); 0.2.4: optional meta.page; 0.2.5: optional exciter.breath_power; 0.2.6: optional exciter.output_pressure, exciter.finger_loss; 0.2.7: optional exciter.breath_offset, exciter.jet_onset; 0.2.8: optional exciter.jet_poles_on_deflection, exciter.jet_post_ratio, exciter.output_flow
 const SENS = ['T', 'L1', 'L2', 'L3', 'R1', 'R2', 'R3', 'R4', 'B'];
 const files = [];
+// A file's version changes whenever anything else in it does: the app compares versions, so a changed file under an old
+// version could be taken for an old one. Unchanged files keep the version they have in data/instruments; a changed one
+// gets today's date, with a number after it for a second change the same day. The versions below are for new files.
+const known = (id) => { try { return JSON.parse(fs.readFileSync(path.join(repo, 'data/instruments', id + '.json'), 'utf8')); } catch (e) { return null; } };
+function stamp(o) {
+  const old = known(o.id);
+  if (!old) return o;
+  const same = JSON.stringify(Object.assign({}, old, { version: 0 })) === JSON.stringify(Object.assign({}, o, { version: 0 }));
+  if (same) { o.version = old.version; return o; }
+  const now = new Date(), day = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('.');
+  const [y, m, d, n] = old.version.split('.');
+  const oldDay = [y, m, d].join('.');
+  o.version = oldDay < day ? day : oldDay + '.' + ((+n || 0) + 1);
+  return o;
+}
 // Numbers are written at full precision (JSON keeps every double exactly), in the units each engine takes, so the page
 // loads exactly the values it played before. Short arrays on one line.
 const DUDUK_BREATH = vm.runInNewContext('(' + tpl.match(/const DUDUK_BREATH = (\{[\s\S]*?\});/)[1] + ')', { vwDudukBreath: null, vwDudukPageBreath: null });
@@ -60,6 +75,7 @@ const PAGES = {
 const write = (o) => {
   if (FOLDERS[o.id]) o.meta = Object.fromEntries(Object.entries(o.meta).flatMap(([k, v]) => (k === 'name' ? [[k, v], ['folder', FOLDERS[o.id]]] : [[k, v]])));
   if (PAGES[o.id]) o.meta = Object.fromEntries(Object.entries(o.meta).flatMap(([k, v]) => (k === 'folder' ? [[k, v], ['page', VW_SITE + PAGES[o.id]]] : [[k, v]])));
+  stamp(o);
   fs.writeFileSync(path.join(out, o.id + '.json'), fmt(o) + '\n'); files.push(o);
 };
 const head = (id, version, model, meta) => ({ format: 'vw-instrument', schema_version: SCHEMA, id, version,
@@ -278,9 +294,9 @@ write(cornemuse('cornemuse-16-g-equal', 'Cornemuse bourbonnaise, 16 pouces (G), 
 
 // ------------------------------------------------------------------ index
 const crypto = require('crypto');
-const index = { format: 'vw-index', schema_version: SCHEMA, updated: '2026-12-19', instruments: files.map((o) => {
+const index = { format: 'vw-index', schema_version: SCHEMA, updated: files.map((o) => o.version.split('.').slice(0, 3).join('-')).sort().pop(), instruments: files.map((o) => {
   const buf = fs.readFileSync(path.join(out, o.id + '.json'));
-  return { id: o.id, version: o.version, name: o.meta.name, ...(o.meta.folder ? { folder: o.meta.folder } : {}), ...(o.meta.page ? { page: o.meta.page } : {}), role: o.meta.role || 'playable', model: o.engine.model, min_engine: o.engine.min_engine,
+  return { id: o.id, version: o.version, name: o.meta.name, ...(o.meta.folder ? { folder: o.meta.folder } : {}), ...(o.meta.page ? { page: o.meta.page } : {}), role: o.meta.role || 'playable', schema_version: o.schema_version, model: o.engine.model, min_engine: o.engine.min_engine,
     url: o.id + '.json', bytes: buf.length, sha256: crypto.createHash('sha256').update(buf).digest('hex') };
 }) };
 fs.writeFileSync(path.join(out, 'index.json'), fmt(index) + '\n');

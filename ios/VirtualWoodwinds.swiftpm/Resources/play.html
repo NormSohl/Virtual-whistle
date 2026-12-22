@@ -166,8 +166,6 @@ button.key:focus-visible, .btn:focus-visible { outline: 3px solid var(--covered)
 .note b { color: var(--ink); font-weight: 600; }
 .note a, .sub a { color: var(--covered); text-underline-offset: 2px; }
 .note a:hover, .sub a:hover { color: var(--ink); }
-.note.how { display: none; }   /* Norm 2026-12-04: only the blocks for the chosen instrument */
-.note.how.show { display: block; }
 .btn.on { background: var(--covered); border-color: var(--covered); color: var(--panel); }
 .field.drone-part { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; color: var(--muted); min-width: 0; }
 label.field { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; color: var(--muted); min-width: 0; }
@@ -297,24 +295,10 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
     </section>
     <section class="panel">
       <h2 class="panel-title">How to play</h2>
+      <!-- Norm 2026-12-21: the playing notes live on sohl.com; each instrument links to its own section there -->
+      <p class="note how" id="howPage" hidden><b id="howName"></b>: <a id="howLink" href="https://www.sohl.com/2026/11/30/playing-virtual-woodwind/" target="_blank" rel="noopener">how to play it, on sohl.com</a> <span id="howWhere">(opens in a new tab)</span></p>
+      <p class="note how" id="howBands"></p>
       <p class="note article-link">The full guide, with pictures: <a href="https://www.sohl.com/2026/11/30/playing-virtual-woodwind/" target="_blank" rel="noopener">Playing Virtual Woodwinds</a> <span id="guideWhere">(opens in a new tab)</span></p>   <!-- Norm 2026-12-04 -->
-      <p class="note how" data-for="generationD generationDLowC">Green band: this fingering's first register. Gold band: its second register. Bands come from the model's own register map, so blowing into the gold band overblows the octave, as on the real whistle. Further overblowing reaches higher harmonics, like a real whistle does.</p>
-      <p class="note how" data-for="duduk dudukX cornemuseCOctave cornemuseCOctaveEqual cornemuseGStaple cornemuseGStapleEqual">Green band: where the reed sounds (it starts at about a third of its closing pressure). Gold band: where the pitch is steadiest.</p>
-      <p class="note how" data-for="duduk dudukX"><b>Duduk</b>: in the gold band, softer goes sharp on the low notes, harder goes sharp on the high ones, as on a real duduk without lip correction; bend with the lip. Thumb: half off opens the back hole, all the way off also opens the top front hole.</p>
-      <p class="note how" data-for="duduk">Bell: covered closes the lower back hole.</p>
-      <p class="note how" data-for="taborPipeD"><b>Ivory tabor pipe in D, by Potter</b>: a three-hole pipe with English fingering. Thumb (back), L1 and L2 only. All closed D, lift L2 for E, L1 too for F#, all open for G; blow harder for the next register: A B C# D, then E F# G, and A at the top. Each band is one note of this fingering, gentlest at the bottom. Like every three-hole pipe it doesn't use its lowest register.</p>
-      <p class="note how" data-for="taborPipeKennedy"><b>Kennedy 'Bampton' pipe in D</b>: the morris pipe from the Kennedy family, measured by Richard Sermon, which the Louis copies Joan Sharp played were made from. Same fingering as the Potter: thumb (back), L1 and L2; D E F# G, then blow harder for A B C# D, E F# G and A.</p>
-      <p class="note how" data-for="galoubetFabre"><b>Galoubet in A, by M. Fabre</b>: a Provençal three-hole pipe with French fingering. Thumb (back), L1 and L2 only. All closed D, lift L2 for E, L1 too for F#, all open for G#; blow harder for the next register: A B C#, then all closed again for D, E F# G#, and A at the top. The bottom D is weak and a little flat, as on the real pipe.</p>
-      <p class="note how" data-for="galoubetFabreMeasured"><b>Galoubet in A, by M. Fabre, authentic</b>: the same pipe at its measured sizes, not refit, so it plays at its own pitch (its A about 30 cents below 440) with its own uneven steps. Same French fingering as the A 440 version, but no top G#: all open, it jumps from E straight to a sharp A.</p>
-      <p class="note how" data-for="taborPipeKennedyMeasured"><b>Kennedy 'Bampton' pipe in D, authentic</b>: the same pipe at Sermon's measured sizes, not refit. Its whole tones are narrow and its F# and C# are well flat, as Sermon found on the real pipe. Same fingering as the A 440 version.</p>
-      <p class="note how" data-for="willowFluteD"><b>Willow flute in D</b> (seljefløyte, sälgflöjt, videflöjt): no finger holes. Your finger over the foot, the bell sensor, stops the end, and breath picks the harmonic. Open, harder and harder: D5 A5 D6 F#6 A6 C7 D7 E7 F#7. Stopped, the pipe sounds an octave lower on odd harmonics only, so its notes fall between the open ones: A4 F#5 C6 E6 G#6 B6 C#7 D#7 F7. The tuning is natural, not equal: the C is low, the G# sits between G and G#, and the B is low. The foot is open or stopped, nothing in between, so the note changes cleanly. Each band is one note, gentlest at the bottom. Sizes are typical ones for now (565 mm, 14 mm bore).</p>
-      <p class="note how" data-for="willowFluteC"><b>Willow flute in C</b>, after the 656 mm flute in Bobinska and Buikis's study of the willow flute: played like the one in D, a whole tone lower. Open, harder and harder: C5 G5 C6 E6 G6 Bb6 C7 D7 E7. Stopped: G4 E5 Bb5 D6 F#6 A6 B6 C#7 Eb7. The tuning is natural: the Bb is low, the F# sits between F and F#, and the A is low. The study gives no bore, so its bore and window are the D flute's scaled up (15.7 mm bore).</p>
-      <p class="note how" data-for="dudukX"><b>Duduk (A), extended</b> has no bell hole: 7 fingers and the thumb, with forked fingerings for A#3, C4, D#4, F4 and G4 (see the note keys); below G#3, half-hole R4 (F3 a crack, F#3 a little, G3 about a third) or bend down with the lip.</p>
-      <p class="note how" data-for="duduk dudukX"><b>Dam</b>: a second duduk held on one note by its own player, steady; it starts when you start and plays on for a second after you stop, then dies away. The tonic (A3) is the tradition. Its slider sets the loudness (0 turns it off), with a <b>Mute</b> button at its start; it sets the mix only, and MIDI out follows the melody only.</p>
-      <p class="note how" data-for="cornemuseCOctave cornemuseCOctaveEqual cornemuseGStaple cornemuseGStapleEqual">A bagpipe chanter, designed to overblow as the old pipes did. The pad is bag pressure, steadiest in the gold band; the overblown notes are squeezed into the top band of the pad, and they slur into each other.</p>
-      <p class="note how" data-for="cornemuseCOctave cornemuseCOctaveEqual"><b>Grande cornemuse bourbonnaise, 23 pouces (C)</b>: all 7 fingers down = B♭3, lift R4 for the tonic C4, then one finger at a time up to B4; C5 = thumb off with L2 down for balance; D5 = the D4 fingering with the thumb pinched (lifted a little); E5 and F5 = the E4 and F4 fingerings. B♭4 is the fork thumb + L2 + L3.</p>
-      <p class="note how" data-for="cornemuseGStaple cornemuseGStapleEqual"><b>Cornemuse bourbonnaise, 16 pouces (G)</b>: a G chanter. F4, tonic G4 … F#5 one finger at a time, F5 the fork thumb + L2 + L3, G5 = thumb off with L2 down for balance; A5 and B5 = the A4 and B4 fingerings with the thumb pinched, C6 = the C5 fingering. It comes in its traditional tuning (just intervals against the drones) and <b>equal tempered</b>, to play with fixed-pitch instruments (there B5 needs no pinch).</p>
-      <p class="note how" data-for="cornemuseCOctave cornemuseCOctaveEqual cornemuseGStaple cornemuseGStapleEqual"><b>Drones</b>: the grand bourdon (C2, or G2 on the 16 pouces) is a single reed on the measured bass drone, and the petit bourdon sounds an octave up; both sound by default. They sound steadily while you play, whatever the squeeze, and carry on for a second after the chanter stops, to fill a breath, then die away. Loudness 0.5 is the balance of a recorded Blanc cornemuse. Each drone has its own slider (0 turns it off) with a <b>Mute</b> button at its start; they set the mix only, and MIDI out follows the chanter only.</p>
     </section>
   </div>
 
@@ -2106,6 +2090,8 @@ function vwBreathInverse(br) {   // for drawing the pad's bands
 }
 
 const vwSemver = (v) => String(v).split('.').map(Number);
+// Instrument file versions are dates, with an optional fourth number for a second change the same day (2026.12.22.1).
+function vwOlderFile(a, b) { const x = vwSemver(a), y = vwSemver(b); for (let i = 0; i < 4; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); return false; }
 function vwOlder(a, b) { const x = vwSemver(a), y = vwSemver(b); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); return false; }
 
 // Can this engine play the file? A list of problems (empty = fine). files: the others by id, for drone parts.
@@ -2344,13 +2330,14 @@ const vwTryBuild = (e) => (e.make ? e.make(VW_MIN_MODEL_RATE) : new VwWhistle(e.
 // a cache). An extra file replaces the bundled one with its id only when it, and every drone it names, passes
 // vwCheckInstrument and builds; otherwise the bundled file stays. Returns { used: { key: 'builtin' | 'extra' }, problems }.
 function vwInstallInstruments(target, builtin, extra = []) {
-  const report = { used: {}, problems: [] };
+  const report = { used: {}, problems: [], older: [] };   // older: files left out because the bundled one is newer
   const byId = {};
   for (const f of builtin) byId[f.id] = f;
   const pool = Object.assign({}, byId);
   for (const f of extra) {
     const id = f && typeof f.id === 'string' ? f.id : '?';
     if (byId[id] && JSON.stringify(f) === JSON.stringify(byId[id])) continue;   // the same as the bundled file
+    if (byId[id] && vwOlderFile(f.version, byId[id].version)) { report.older.push(id); continue; }   // an app update brought a newer one
     const trial = Object.assign({}, pool, { [id]: f });
     let probs;
     try { probs = vwCheckInstrument(f, trial); } catch (err) { probs = ['unreadable: ' + err.message]; }
@@ -2385,9 +2372,9 @@ function vwInstallInstruments(target, builtin, extra = []) {
 // list on to its AudioWorklet, so both install the same instruments. Without it the page plays its bundled files.
 const vwExtraFiles = () => (typeof VW_EXTRA_FILES !== 'undefined' && Array.isArray(VW_EXTRA_FILES) ? VW_EXTRA_FILES : []);
 const VW_INSTALL_REPORT = (typeof VW_BUILTIN_FILES !== 'undefined' && typeof VW_INSTRUMENTS !== 'undefined')
-  ? vwInstallInstruments(VW_INSTRUMENTS, VW_BUILTIN_FILES, vwExtraFiles()) : { used: {}, problems: [] };
+  ? vwInstallInstruments(VW_INSTRUMENTS, VW_BUILTIN_FILES, vwExtraFiles()) : { used: {}, problems: [], older: [] };
 
-if (typeof module !== 'undefined') module.exports = { VW_SENSORS, VW_ENGINE_VERSION, VW_SCHEMA, VW_MODELS, VW_PAGE_KEYS, VW_MIN_MODEL_RATE, vwCurve, vwBreathFn, vwBreathInverse, vwCheckInstrument, vwFolder, vwPage, vwPageEntry, vwInstallInstruments, vwExtraFiles, VW_INSTALL_REPORT, vwChartPattern, vwDudukHolePattern, vwNativeDuduk, vwNativeCornemuse };
+if (typeof module !== 'undefined') module.exports = { VW_SENSORS, VW_ENGINE_VERSION, VW_SCHEMA, VW_MODELS, VW_PAGE_KEYS, VW_MIN_MODEL_RATE, vwCurve, vwBreathFn, vwBreathInverse, vwCheckInstrument, vwOlderFile, vwFolder, vwPage, vwPageEntry, vwInstallInstruments, vwExtraFiles, VW_INSTALL_REPORT, vwChartPattern, vwDudukHolePattern, vwNativeDuduk, vwNativeCornemuse };
 
 
 // ---------------------------------------------------------------- data
@@ -2856,6 +2843,7 @@ try {
 if (NATIVE) {
   document.getElementById('midiNote').innerHTML = '<b>WARBL:</b> plug it into the iPad\'s USB-C port, then tap Connect WARBL. Without one, tap a note (or the holes) and hold the breath pad.';
   document.getElementById('guideWhere').textContent = '(opens in Safari)';
+  document.getElementById('howWhere').textContent = '(opens in Safari)';
 }
 function nativePost(m) { if (NATIVE) try { window.webkit.messageHandlers.vwaudio.postMessage(m); } catch (e) {} }
 function nativeOn() { return NATIVE && nativeWanted && !!ctx && !!vwNativeSpec(wallMode, inst); }
@@ -3139,14 +3127,21 @@ function showInstrumentPage() {
   const url = VW_INSTRUMENTS[inst].page || '';
   instPage.hidden = !url;
   if (url) instPageLink.href = url;
+  document.getElementById('howPage').hidden = !url;
+  document.getElementById('howName').textContent = VW_INSTRUMENTS[inst].name;
+  if (url) document.getElementById('howLink').href = url;
+  // What the breath pad's bands mean, by the kind of instrument, so a downloaded one has it too.
+  document.getElementById('howBands').textContent = isReed() ? 'Breath: the reed sounds in the green band, and the pitch is steadiest in the gold band.'
+    : isPipe() ? 'Breath: each band is one note of this fingering, gentlest at the bottom.'
+      : "Breath: the green band is this fingering's first register, the gold band its second.";
 }
 instPageLink.addEventListener('click', () => stat('instrument-page', { instrument: inst }));
+document.getElementById('howLink').addEventListener('click', () => stat('instrument-page', { instrument: inst }));
 let builtFor = null;
 function applyInstrument() {
   instSel.value = inst;
   showInstrumentPage();
   document.body.classList.toggle('reed', isReed());
-  document.querySelectorAll('.note.how').forEach((n) => n.classList.toggle('show', n.dataset.for.split(' ').includes(inst)));
   document.body.classList.toggle('has-lip', !!VW_INSTRUMENTS[inst].lip);   // not 'lip': .lip is the slider-row class
   tube.classList.toggle('pipe', isPipe());
   tube.classList.toggle('noholes', nHoles() === 0);
@@ -5426,6 +5421,8 @@ function vwBreathInverse(br) {   // for drawing the pad's bands
 }
 
 const vwSemver = (v) => String(v).split('.').map(Number);
+// Instrument file versions are dates, with an optional fourth number for a second change the same day (2026.12.22.1).
+function vwOlderFile(a, b) { const x = vwSemver(a), y = vwSemver(b); for (let i = 0; i < 4; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); return false; }
 function vwOlder(a, b) { const x = vwSemver(a), y = vwSemver(b); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); return false; }
 
 // Can this engine play the file? A list of problems (empty = fine). files: the others by id, for drone parts.
@@ -5664,13 +5661,14 @@ const vwTryBuild = (e) => (e.make ? e.make(VW_MIN_MODEL_RATE) : new VwWhistle(e.
 // a cache). An extra file replaces the bundled one with its id only when it, and every drone it names, passes
 // vwCheckInstrument and builds; otherwise the bundled file stays. Returns { used: { key: 'builtin' | 'extra' }, problems }.
 function vwInstallInstruments(target, builtin, extra = []) {
-  const report = { used: {}, problems: [] };
+  const report = { used: {}, problems: [], older: [] };   // older: files left out because the bundled one is newer
   const byId = {};
   for (const f of builtin) byId[f.id] = f;
   const pool = Object.assign({}, byId);
   for (const f of extra) {
     const id = f && typeof f.id === 'string' ? f.id : '?';
     if (byId[id] && JSON.stringify(f) === JSON.stringify(byId[id])) continue;   // the same as the bundled file
+    if (byId[id] && vwOlderFile(f.version, byId[id].version)) { report.older.push(id); continue; }   // an app update brought a newer one
     const trial = Object.assign({}, pool, { [id]: f });
     let probs;
     try { probs = vwCheckInstrument(f, trial); } catch (err) { probs = ['unreadable: ' + err.message]; }
@@ -5705,7 +5703,7 @@ function vwInstallInstruments(target, builtin, extra = []) {
 // list on to its AudioWorklet, so both install the same instruments. Without it the page plays its bundled files.
 const vwExtraFiles = () => (typeof VW_EXTRA_FILES !== 'undefined' && Array.isArray(VW_EXTRA_FILES) ? VW_EXTRA_FILES : []);
 const VW_INSTALL_REPORT = (typeof VW_BUILTIN_FILES !== 'undefined' && typeof VW_INSTRUMENTS !== 'undefined')
-  ? vwInstallInstruments(VW_INSTRUMENTS, VW_BUILTIN_FILES, vwExtraFiles()) : { used: {}, problems: [] };
+  ? vwInstallInstruments(VW_INSTRUMENTS, VW_BUILTIN_FILES, vwExtraFiles()) : { used: {}, problems: [], older: [] };
 
-if (typeof module !== 'undefined') module.exports = { VW_SENSORS, VW_ENGINE_VERSION, VW_SCHEMA, VW_MODELS, VW_PAGE_KEYS, VW_MIN_MODEL_RATE, vwCurve, vwBreathFn, vwBreathInverse, vwCheckInstrument, vwFolder, vwPage, vwPageEntry, vwInstallInstruments, vwExtraFiles, VW_INSTALL_REPORT, vwChartPattern, vwDudukHolePattern, vwNativeDuduk, vwNativeCornemuse };
+if (typeof module !== 'undefined') module.exports = { VW_SENSORS, VW_ENGINE_VERSION, VW_SCHEMA, VW_MODELS, VW_PAGE_KEYS, VW_MIN_MODEL_RATE, vwCurve, vwBreathFn, vwBreathInverse, vwCheckInstrument, vwOlderFile, vwFolder, vwPage, vwPageEntry, vwInstallInstruments, vwExtraFiles, VW_INSTALL_REPORT, vwChartPattern, vwDudukHolePattern, vwNativeDuduk, vwNativeCornemuse };
 </script>

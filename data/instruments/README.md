@@ -16,7 +16,7 @@ turns them into the page's instruments. They are the page's built-in set, so it 
 
 ## Files
 
-- `index.json` (`format: vw-index`): every file with id, version, name, folder and page (as the file's), role (`playable` or `component`), model, min_engine, url, bytes, sha256.
+- `index.json` (`format: vw-index`): every file with id, version, name, folder and page (as the file's), role (`playable` or `component`), model, min_engine, schema_version, url, bytes, sha256.
   Its order is the page's menu order; a folder opens in the menu where its first instrument comes. The folder is in the
   index too, so a catalogue of instruments to download can be shown in its folders before any file is fetched.
 - `<id>.json` (`format: vw-instrument`): one instrument. Drones are their own `component` files, used by id.
@@ -47,7 +47,8 @@ so loading copies them and the sound stays bit-identical.
   times the `jet_strouhal` edge (0 if absent); `output_flow` true makes the sound the rate of change of the flow out of the
   window (false if absent). A non-pipe `vw.flue/1` file's `target_peak / raw_peak` now scales its output too (it was always 1).
   Generation D and its low C use all three, refit to Norm's recordings (docs/results/2026-12-19-whistle-jet-refit.md).
-- `id`, `version`: the file's name and its own date version.
+- `id`, `version`: the file's name and its own date version. The exporter gives a changed file a new one (today, then
+  `.1`, `.2` for more changes the same day); an older version never replaces a newer one.
 - `engine.model`: `vw.flue/1` (whistle, web/whistle-model.js), `vw.reed/1` (duduk, web/reed-model.js), `vw.chanter/1` (cornemuse chanter and drones, web/chanter-model.js). A model whose sound changes gets a new number. `engine.min_engine`: oldest engine build that plays the file.
 - `meta`: name, family, tuning, A4 pitch, description; `role: component` for a part such as a drone.
   `folder` (optional, 0.2.1): where the instrument sits in the picker, as a list of folder names from the top, so variations
@@ -77,6 +78,12 @@ the numbers the engines' own breath functions give.
 
 Fingering patterns (`warbl9`) are nine characters in the order T L1 L2 L3 R1 R2 R3 R4 B (thumb, left, right, bell):
 `x` covered, `o` open, `h` half, `-` either.
+
+## Downloads to the iPad app
+
+`bash tools/instruments/publish.sh` (on the Mac) puts these files at https://woodwind.sohl.com/instruments/. The app asks
+for the list at every launch and downloads what changed (ios/VirtualWoodwinds.swiftpm/InstrumentStore.swift). It takes
+only files its engine can play; when an instrument's new version needs a newer app, it keeps the last one it could play.
 
 ## When a file from elsewhere is wrong
 
