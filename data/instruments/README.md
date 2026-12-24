@@ -48,6 +48,9 @@ so loading copies them and the sound stays bit-identical.
   window (false if absent). A non-pipe `vw.flue/1` file's `target_peak / raw_peak` now scales its output too (it was always 1).
   Generation D and its low C use all three, refit to Norm's recordings (docs/results/2026-12-19-whistle-jet-refit.md).
   0.2.9 added the optional `meta.news`: one line, at most 160 characters, shown when the instrument is announced as new.
+  0.2.10 added the optional `controls.lips` on `vw.chanter/1` (engine 1.7.0): lips that play the reed, two settings (relaxed,
+  firm) for each number of fingers down 0 to 7, as [resonance_hz, q, opening_m, cavity_cm3, breath]; the register follows
+  breath and lip together (`up`, `down`, `tilt`), the lips take `ms`, and `dip` is a light tongue at a register change.
 - `id`, `version`: the file's name and its own date version. The exporter gives a changed file a new one (today, then
   `.1`, `.2` for more changes the same day); an older version never replaces a newer one.
 - `engine.model`: `vw.flue/1` (whistle, web/whistle-model.js), `vw.reed/1` (duduk, web/reed-model.js), `vw.chanter/1` (cornemuse chanter and drones, web/chanter-model.js). A model whose sound changes gets a new number. `engine.min_engine`: oldest engine build that plays the file.

@@ -86,6 +86,20 @@ public:
 
     float closingPressure() const { return p_.stiffness * p_.opening; }
 
+    // The lips on the reed while it plays (the shawms, 2026-12-23): opening (m), resonance (Hz), q, cavity (seconds
+    // of travel). The closing pressure stays: lips that narrow the slit stiffen the reed as much.
+    void setLips(float opening, float freqHz, float q, float travelSeconds) {
+        const float kH = closingPressure();
+        p_.opening = opening;
+        p_.stiffness = kH / opening;
+        p_.freqHz = freqHz;
+        p_.q = q;
+        w_ = 2.0 * 3.141592653589793 * double(freqHz);
+        coeffs(w_, k1_, k2_, kp_);
+        zc_ = travelSeconds;
+        alpha_ = 1.f / (1.f + 2.f * fs_ * zc_);
+    }
+
     void coeffs(double w, float& k1, float& k2, float& kp, double stiffness = 0.0) const {
         const double A = double(fs_) * fs_ / (w * w), B = double(fs_) / (2.0 * p_.q * w);
         const double c0 = A + B;
@@ -163,7 +177,7 @@ private:
 };
 
 constexpr int kChanterMaxHoles = 12;
-constexpr int kChanterMaxProfile = 16;
+constexpr int kChanterMaxProfile = 40;
 constexpr int kChanterMaxSeg = 96;
 
 struct ChanterGeometry {
@@ -296,6 +310,10 @@ public:
         flowMode_ = on;
         flowIn_ = u;
     }
+    void setLips(float opening, float freqHz, float q, float volume) {   // volume in m^3, as reedVolume
+        reed_.setLips(opening, freqHz, q, volume / (kPi * radius_[0] * radius_[0] * c_));
+    }
+    float openness(int hole) const { return hole >= 0 && hole < nh_ ? open_[hole] : 0.f; }
     // Bag pressure as a fraction of the reed's closing pressure k H.
     void setBreath(float b) { breath_ = b < 0.f ? 0.f : b; }
     void setOpenness(int hole, float o, bool force = false) {

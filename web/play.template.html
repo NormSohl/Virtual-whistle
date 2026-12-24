@@ -239,12 +239,12 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
       <!-- Norm 2026-12-04: the WARBL's lip setting under the instrument; the lip slider is with the notes and breath -->
       <div class="field lip-only">
         <label class="field">Lip from the WARBL<select id="lipSrc">
-          <option value="tilt">Tilt (Y): end down bends down</option>
+          <option value="tilt" id="lipTiltOpt">Tilt (Y): end down bends down</option>
           <option value="tilt-inv">Tilt (Y), inverted</option>
           <option value="off">Off (slider only)</option>
         </select></label>
         <!-- Norm 2026-12-04: a bar (not a slider) showing what the WARBL's tilt is doing to the lip -->
-        <span class="field lip-tilt">Bend from the WARBL<span class="meter mid idle" id="lipTiltMeter" role="meter" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0"><i></i></span></span>
+        <span class="field lip-tilt"><span id="lipTiltText">Bend from the WARBL</span><span class="meter mid idle" id="lipTiltMeter" role="meter" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0"><i></i></span></span>
         <button class="btn ghost small" id="lipCenterBtn" type="button" title="Take the WARBL's current tilt as no bend (also centres MIDI out's X, Y and roll)">Center</button>
       </div>
       <div class="drone-only drones" id="droneBox">
@@ -261,7 +261,7 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
       <div class="col">
         <h2>Notes</h2>
         <div class="notes" id="notes"></div>
-        <div class="field lip-only lip-play">Lip bend (down flattens up to 2 semitones, up tightens a little sharp)
+        <div class="field lip-only lip-play"><span id="lipPlayText">Lip bend (down flattens up to 2 semitones, up tightens a little sharp)</span>
           <span class="lip"><input type="range" id="lipIn" min="-1" max="1" step="0.01" value="0" aria-label="Lip: drag down to bend the note down, springs back to the middle"><output id="lipOut">0</output></span>
         </div>
       </div>
@@ -1183,6 +1183,11 @@ function applyInstrument() {
   instSel.value = inst;
   showInstrumentPage();
   document.body.classList.toggle('reed', isReed());
+  // On the duduks the lip bends the note; on the shawms it firms the reed, which helps the note overblow.
+  const firms = VW_INSTRUMENTS[inst].lipKind === 'register';
+  document.getElementById('lipPlayText').textContent = firms ? 'Lip on the reed (up is firm and overblows sooner, down is relaxed and stays low)' : 'Lip bend (down flattens up to 2 semitones, up tightens a little sharp)';
+  document.getElementById('lipTiltText').textContent = firms ? 'Lip from the WARBL (right is firm)' : 'Bend from the WARBL';
+  document.getElementById('lipTiltOpt').textContent = firms ? 'Tilt (Y): end up firms the reed' : 'Tilt (Y): end down bends down';
   document.body.classList.toggle('has-lip', !!VW_INSTRUMENTS[inst].lip);   // not 'lip': .lip is the slider-row class
   tube.classList.toggle('pipe', isPipe());
   tube.classList.toggle('noholes', nHoles() === 0);

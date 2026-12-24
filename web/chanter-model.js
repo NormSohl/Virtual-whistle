@@ -21,6 +21,15 @@ class VwDoubleReed {
     this.pc1 = 0; this.dc1 = 0;
   }
   closingPressure() { return this.p.stiffness * this.p.opening; }
+  // The lips on the reed while it plays (the shawms, 2026-12-23): opening (m), resonance (Hz), q and cavity
+  // (seconds of travel, as setCavity). The closing pressure stays: lips that narrow the slit stiffen the reed as much.
+  setLips(opening, freqHz, q, travelSeconds) {
+    const kH = this.closingPressure(), p = this.p, fs = this.fs;
+    p.opening = opening; p.stiffness = kH / opening; p.freqHz = freqHz; p.q = q;
+    const w = 2 * Math.PI * freqHz, A = fs * fs / (w * w), B = fs / (2 * q * w), c0 = A + B;
+    this.k1 = (2 * A - 1) / c0; this.k2 = (B - A) / c0; this.kp = -1 / (p.stiffness * c0);
+    this.zc = travelSeconds; this.alpha = 1 / (1 + 2 * fs * travelSeconds);
+  }
   process(pm, a) {
     let y = this.k1 * this.y1 + this.k2 * this.y2 + this.kp * this.dp1;
     if (y < -this.p.opening) y = -this.p.opening;
@@ -147,6 +156,7 @@ class VwChanter {
     return R[n - 1];
   }
   closingPressure() { return this.reed.closingPressure(); }
+  setLips(opening, freqHz, q, volumeM3) { this.reed.setLips(opening, freqHz, q, volumeM3 / (Math.PI * this.radius[0] * this.radius[0] * this.c)); }
   setBreath(b) { this.breath = b < 0 ? 0 : b; }
   setOpenness(i, o, force = false) {
     if (i < 0 || i >= this.nh) return;
@@ -327,6 +337,55 @@ class VwCornemuse {
   }
 }
 
+// A shawm (2026-12-23): a chanter with seven front finger holes, no thumb hole, vents always open, whose lips play the
+// reed. Two lip settings per fingering, relaxed (first register) and firm (overblown); d.lips = { up, down, tilt, ms,
+// low: [p0, p1], high: [p0, p1], rows: [[f, q, opening, volume, breath, then the same five firm] x 8] }, rows by fingers
+// down from the top (0..7), f in Hz, metres, m^3. The register follows breath and lip together: firm once
+// pad (0..1) + tilt * lip passes `up`, relaxed again under `down`; the lips take `ms` to move. dip: [factor, ms], the
+// breath dips for a moment when a sounding note changes register, as a light tongue: a held note otherwise sticks.
+class VwShawm {
+  constructor(sampleRate, d) {
+    this.d = d; this.L = d.lips;
+    this.m = new VwChanter(d, Object.assign({}, VW_DOUBLE_REED_DEFAULT, d.reed || {}), { sampleRate, tempC: d.tempC });
+    this.nFinger = d.fingerHoles;
+    for (let i = this.nFinger; i < this.m.nh; i++) this.m.setOpenness(i, 1, true);
+    this.nh = 10; this.sampleRate = sampleRate;
+    this.modelBreath = 0; this.openScale = 1; this.freqScale = 1; this.dry = 0;
+    this.pad = 0; this.lip = 0; this.firm = false; this.cur = new Float64Array(5); this.tgt = new Float64Array(5); this.n = 0; this.fresh = true; this.dipN = 0;
+    this.k = 1 - Math.exp(-VW_SHAWM_STEP / (this.L.ms * 1e-3 * sampleRate));
+  }
+  setOpenness(i, o, force) { if (i >= 2 && i <= 8) this.m.setOpenness(i - 2, o, force); }
+  setBreath(b) { this.pad = Math.min(1, Math.max(0, b) / this.d.padMax); }
+  setLip(l) { this.lip = Number.isFinite(l) ? Math.max(-1, Math.min(1, l)) : 0; }
+  setWallLoss() {}
+  // Fingers down from the top, with a partly open hole in between. A top hole cracked open over a covered second one
+  // is a player starting an octave, not a new note.
+  fingers() { for (let i = 0; i < this.nFinger; i++) { const o = this.m.open[i]; if (i === 0 && o < 0.6 && this.m.open[1] < 0.02) continue; if (o > 0.02) return i + 1 - Math.min(1, o); } return this.nFinger; }
+  move() {
+    const L = this.L, u = this.pad, x = u + L.tilt * this.lip;
+    const was = this.firm;
+    if (x > L.up) this.firm = true; else if (x < L.down) this.firm = false;
+    if (this.firm !== was && this.cur[4] > 0.3) this.dipN = Math.round(L.dip[1] * 1e-3 * this.sampleRate / VW_SHAWM_STEP);
+    const kf = this.fingers(), k0 = Math.floor(kf), k1 = Math.min(this.nFinger, k0 + 1), w = kf - k0, off = this.firm ? 5 : 0;
+    const a = L.rows[k0], b = L.rows[k1], t = this.tgt;
+    for (let j = 0; j < 5; j++) t[j] = a[off + j] + (b[off + j] - a[off + j]) * w;
+    const q = this.firm ? L.high : L.low, on = Math.min(1, u / VW_SHAWM_ONSET);
+    t[4] *= on * (q[0] + (q[1] - q[0]) * Math.min(1, u / (this.firm ? 1 : L.up)));
+    const c = this.cur, g = this.fresh ? 1 : this.k;
+    for (let j = 0; j < 5; j++) c[j] += (t[j] - c[j]) * g;
+    this.fresh = false;
+    if (this.dipN > 0) { this.dipN--; for (let j = 0; j < 4; j++) c[j] = t[j]; c[4] = t[4] * L.dip[0]; }   // the lips are there when the note restarts
+    this.m.setLips(c[2], c[0], c[1], c[3]);
+    this.modelBreath = c[4]; this.m.setBreath(c[4]);
+  }
+  process() {
+    if (this.n === 0) this.move();
+    if (++this.n === VW_SHAWM_STEP) this.n = 0;
+    return (this.dry = this.m.process());
+  }
+}
+const VW_SHAWM_STEP = 16, VW_SHAWM_ONSET = 0.04;   // lips move every 16 model samples; the pad's first 4 % starts the reed
+
 // ---------------------------------------------------------------- drones (render/drone.py)
 // Grand bourdon: a single beating reed (an idioglot cane drone reed, estimated) on Norm's measured bass drone
 // (2005: joints with 7.5, 9.1, 9.4 mm bores, reed end first), the sounding length tuned to C2 at A440 (two
@@ -406,4 +465,4 @@ if (typeof VW_INSTRUMENTS !== 'undefined') {
   }
 }
 
-if (typeof module !== 'undefined') module.exports = { VwDoubleReed, VwChanter, VwCornemuse, VwDrone, VW_DRONE_C, VW_DRONE_G, VW_DRONE_CP, VW_DRONE_GP, VW_PETIT_DB, vwDroneGain, vwCornemuseBreath, vwCornemuseOctBreath, VW_DOUBLE_REED_DEFAULT, VW_CORNEMUSE_C: (typeof VW_CORNEMUSE_C !== 'undefined') ? VW_CORNEMUSE_C : null };
+if (typeof module !== 'undefined') module.exports = { VwDoubleReed, VwChanter, VwCornemuse, VwShawm, VwDrone, VW_DRONE_C, VW_DRONE_G, VW_DRONE_CP, VW_DRONE_GP, VW_PETIT_DB, vwDroneGain, vwCornemuseBreath, vwCornemuseOctBreath, VW_DOUBLE_REED_DEFAULT, VW_CORNEMUSE_C: (typeof VW_CORNEMUSE_C !== 'undefined') ? VW_CORNEMUSE_C : null };

@@ -332,6 +332,70 @@ struct CornemuseVoice final : Voice {
     }
 };
 
+// ---- the shawms (VwShawm): the lips play the reed
+constexpr int kShawmStep = 16;
+constexpr float kShawmOnset = 0.04f;
+
+struct ShawmLips {
+    float up = 0, down = 0, tilt = 0, ms = 0, low[2] = {}, high[2] = {}, dip[2] = {};
+    int rows = 0;
+    float row[8][10] = {};
+};
+
+struct ShawmVoice final : Voice {
+    ShawmLips L;
+    vw::Chanter m;
+    int nFinger = 0, n = 0;
+    float padMax = 1.25f, pad = 0, lip = 0, k = 0, sr = 96000, cur[5] = {};
+    bool firm = false, fresh = true;
+    int dipN = 0;       // the breath's dip at a register change, steps left
+
+    bool init(const PipeSpec& p, const ShawmLips& lips, int fingerHoles, float pm) {
+        L = lips; nFinger = fingerHoles; padMax = pm;
+        if (!m.init(p.g, p.rp, p.s)) return false;
+        for (int i = nFinger; i < m.numHoles(); ++i) m.setOpenness(i, 1.f, true);
+        sr = p.s.sampleRate;
+        k = (float)(1 - std::exp(-kShawmStep / (L.ms * 1e-3 * p.s.sampleRate)));
+        return true;
+    }
+    int numHoles() const override { return 10; }
+    void setOpenness(int i, float o, bool force) override { if (i >= 2 && i <= 8) m.setOpenness(i - 2, o, force); }
+    void setBreath(float b) override { pad = std::fmin(1.f, std::fmax(0.f, b) / padMax); }
+    void setLip(float l) override { lip = std::isfinite(l) ? std::fmax(-1.f, std::fmin(1.f, l)) : 0.f; }
+    float fingers() const {
+        for (int i = 0; i < nFinger; ++i) {
+            const float o = m.openness(i);
+            if (i == 0 && o < 0.6f && m.openness(1) < 0.02f) continue;
+            if (o > 0.02f) return i + 1 - std::fmin(1.f, o);
+        }
+        return (float)nFinger;
+    }
+    void move() {
+        const float x = pad + L.tilt * lip;
+        const bool was = firm;
+        if (x > L.up) firm = true; else if (x < L.down) firm = false;
+        if (firm != was && cur[4] > 0.3f) dipN = (int)std::lround(L.dip[1] * 1e-3 * sr / kShawmStep);
+        const float kf = fingers();
+        const int k0 = (int)std::floor(kf), k1 = std::min(nFinger, k0 + 1), off = firm ? 5 : 0;
+        const float w = kf - k0;
+        float t[5];
+        for (int j = 0; j < 5; ++j) t[j] = L.row[k0][off + j] + (L.row[k1][off + j] - L.row[k0][off + j]) * w;
+        const float* q = firm ? L.high : L.low;
+        t[4] *= std::fmin(1.f, pad / kShawmOnset) * (q[0] + (q[1] - q[0]) * std::fmin(1.f, pad / (firm ? 1.f : L.up)));
+        const float g = fresh ? 1.f : k;
+        for (int j = 0; j < 5; ++j) cur[j] += (t[j] - cur[j]) * g;
+        fresh = false;
+        if (dipN > 0) { --dipN; for (int j = 0; j < 4; ++j) cur[j] = t[j]; cur[4] = t[4] * L.dip[0]; }
+        m.setLips(cur[2], cur[0], cur[1], cur[3]);
+        m.setBreath(cur[4]);
+    }
+    float process() override {
+        if (n == 0) move();
+        if (++n == kShawmStep) n = 0;
+        return m.process();
+    }
+};
+
 int64_t nowNs() {
     return std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
@@ -586,6 +650,7 @@ int vw_engine_load(vw_engine* e, const char* text) {
     auto duduk = std::make_unique<DudukSpec>();
     duduk->s.sampleRate = mfs;
     PipeSpec pipes[3];   // main, drone, petit
+    ShawmLips lips;
     for (auto& q : pipes) { q.s.sampleRate = mfs; q.g.mergeCylinders = true; }
     bool thumbLinear = false, bellPlayed = true;
     int part = 0, fingers = 0, rows = 0;
@@ -652,6 +717,14 @@ int vw_engine_load(vw_engine* e, const char* text) {
         } else if (key == "peak" && need(2)) { P.rawPeak = (float)v[0]; P.h1 = (float)v[1]; }
         else if (key == "fingers" && need(1)) fingers = (int)v[0];
         else if (key == "trim" && need(1)) trim = (float)v[0];
+        else if (key == "lips" && need(10)) {
+            lips.up = (float)v[0]; lips.down = (float)v[1]; lips.tilt = (float)v[2]; lips.ms = (float)v[3];
+            lips.low[0] = (float)v[4]; lips.low[1] = (float)v[5]; lips.high[0] = (float)v[6]; lips.high[1] = (float)v[7];
+            lips.dip[0] = (float)v[8]; lips.dip[1] = (float)v[9];
+        } else if (key == "lipsRow" && need(10) && lips.rows < 8) {
+            for (int j = 0; j < 10; ++j) { if (!(v[j] > 0)) return 0; lips.row[lips.rows][j] = (float)v[j]; }
+            ++lips.rows;
+        }
         else if (key == "warbl" && need(2)) { thumbLinear = v[0] != 0; bellPlayed = v[1] != 0; }
         else return 0;   // a line this engine doesn't know: refuse rather than play something else
     }
@@ -668,6 +741,11 @@ int vw_engine_load(vw_engine* e, const char* text) {
         if (pipes[2].present && !(pipes[1].present && pipes[2].h1 > 0)) return 0;
         auto c = std::make_unique<CornemuseVoice>();
         if (!c->init(pipes[0], pipes[1], pipes[2], fingers, trim, curve)) return 0;
+        voice = std::move(c);
+    } else if (kind == "shawm") {
+        if (fingers != 7 || pipes[0].g.numHoles < 7 || lips.rows != 8 || !(lips.ms > 0) || !(lips.up > lips.down)) return 0;
+        auto c = std::make_unique<ShawmVoice>();
+        if (!c->init(pipes[0], lips, fingers, curve.pad)) return 0;
         voice = std::move(c);
     } else {
         return 0;

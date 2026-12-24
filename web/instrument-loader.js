@@ -5,7 +5,7 @@
 // the hand-written entries in the model files (tools/instruments/null-test.js checks the page's own audio path).
 // A downloaded file goes through the same functions: vwInstallInstruments keeps the bundled file whenever another fails.
 const VW_SENSORS = ['T', 'L1', 'L2', 'L3', 'R1', 'R2', 'R3', 'R4', 'B'];
-const VW_ENGINE_VERSION = '1.6.0';   // 1.1.0: vw.flue/1 pipes (thumb-played holes, own wall losses); 1.2.0: a foot a sensor stops (controls.foot); 1.3.0: exciter.breath_power; 1.4.0: exciter.output_pressure, exciter.finger_loss; 1.5.0: exciter.breath_offset, exciter.jet_onset; 1.6.0: exciter.jet_poles_on_deflection, exciter.jet_post_ratio, exciter.output_flow, and a whistle's own output scale
+const VW_ENGINE_VERSION = '1.7.0';   // 1.7.0: controls.lips (shawms); 1.1.0: vw.flue/1 pipes (thumb-played holes, own wall losses); 1.2.0: a foot a sensor stops (controls.foot); 1.3.0: exciter.breath_power; 1.4.0: exciter.output_pressure, exciter.finger_loss; 1.5.0: exciter.breath_offset, exciter.jet_onset; 1.6.0: exciter.jet_poles_on_deflection, exciter.jet_post_ratio, exciter.output_flow, and a whistle's own output scale
 const VW_SCHEMA = [0, 2];   // major.minor of the format this loader reads (any 0.2.x; 0.2.1 added meta.folder; 0.2.3 controls.foot; 0.2.4 meta.page; 0.2.5 exciter.breath_power; 0.2.6 exciter.output_pressure, exciter.finger_loss; 0.2.7 exciter.breath_offset, exciter.jet_onset; 0.2.8 exciter.jet_poles_on_deflection, exciter.jet_post_ratio, exciter.output_flow; 0.2.9 meta.news)
 const VW_MODELS = ['vw.flue/1', 'vw.reed/1', 'vw.chanter/1'];   // the engines this build can play
 // Page keys of the bundled instruments, kept so saved choices, the help notes and the tests still find them.
@@ -95,6 +95,17 @@ function vwCheckInstrument(f, files = {}, sampleRate = VW_MIN_MODEL_RATE) {
     if (!ft || !VW_SENSORS.includes(ft.sensor) || ft.sensor === 'T' || ctl.holes.some((m) => m.sensor === ft.sensor)) p.push('the foot needs a sensor of its own (not the thumb)');
     if (!Array.isArray(c) || c.length < 2 || !c.every((q) => Array.isArray(q) && num(q[0]) && num(q[1]) && q[1] >= 0 && q[1] <= 1)) p.push('bad foot curve');
     else for (let i = 1; i < c.length; i++) if (!(c[i][0] > c[i - 1][0])) p.push('foot curve not increasing at point ' + i);
+  }
+  // Lips on a chanter's reed (engine 1.7.0, the shawms): seven holes L1-R4 in order, a relaxed and a firm setting for each
+  // number of fingers down (0..7): [resonance_hz, q, opening_m, cavity_cm3, breath].
+  if (ctl.lips !== undefined) {
+    const l = ctl.lips, fing = ctl.holes.filter((m) => m.sensor), row = (r) => Array.isArray(r) && r.length === 5 && r.every((v) => num(v) && v > 0);
+    const pair = (q) => Array.isArray(q) && q.length === 2 && q.every((v) => num(v) && v > 0 && v < 2);
+    if (model !== 'vw.chanter/1' || f.drones) p.push('only a chanter without drones takes lips');
+    if (fing.map((m) => m.sensor).join() !== 'L1,L2,L3,R1,R2,R3,R4' || f.holes.slice(0, 7).some((h, i) => h.id !== fing[i].hole)) p.push('lips need the holes L1 to R4, in order, first');
+    if (!l || !num(l.up) || !num(l.down) || !(l.down < l.up) || !num(l.tilt) || !(l.ms >= 1 && l.ms <= 200) || !pair(l.low) || !pair(l.high)
+      || !Array.isArray(l.dip) || l.dip.length !== 2 || !(l.dip[0] >= 0 && l.dip[0] <= 1) || !(l.dip[1] >= 0 && l.dip[1] <= 200)
+      || !Array.isArray(l.relaxed) || l.relaxed.length !== 8 || !l.relaxed.every(row) || !Array.isArray(l.firm) || l.firm.length !== 8 || !l.firm.every(row)) p.push('bad lips');
   }
   if (model === 'vw.flue/1' && (ctl.holes.some((m) => m.sensor === 'T') || ctl.foot)) {   // a pipe: every hole on a sensor, a band per note
     if (ctl.holes.some((m) => !m.sensor)) p.push('a pipe plays every hole from a sensor');
@@ -229,6 +240,15 @@ function vwPageEntry(f, files = {}) {
   const d = vwChanterData(f);
   d.fingerHoles = ctl.holes.filter((m) => m.sensor).length;
   d.breathFn = breathFn;
+  if (ctl.lips) {
+    const l = ctl.lips, si = (r) => [r[0], r[1], r[2], r[3] * 1e-6, r[4]];
+    d.padMax = br.pad_max;
+    d.lips = { up: l.up, down: l.down, tilt: l.tilt, ms: l.ms, low: l.low, high: l.high, dip: l.dip, rows: l.relaxed.map((r, i) => si(r).concat(si(l.firm[i]))) };
+    e.lip = true; e.lipKind = 'register';
+    e.make = (sampleRate) => ({ w: new VwShawm(sampleRate, d), rawGain });
+    e.native = () => vwNativeShawm(d, br, rawGain) + vwNativeWarbl(e);
+    return e;
+  }
   if (f.drones) {
     const part = (k) => f.drones.parts.find((q) => q.key === k);
     const grand = part('level'), petit = part('petitLevel');
@@ -259,6 +279,11 @@ function vwNativeDuduk(p, br, rawGain) {
   for (const row of p.lipFreqScale) L.push('lipRow ' + row.join(' '));
   for (const [k, row] of Object.entries(p.lipFork || {})) L.push('fork ' + k + ' ' + row.join(' '));
   return L.join('\n') + '\n';
+}
+function vwNativeShawm(d, br, rawGain) {
+  const l = d.lips;
+  return vwNativeCornemuse(d, br, rawGain).replace('kind cornemuse', 'kind shawm')
+    + 'lips ' + [l.up, l.down, l.tilt, l.ms, ...l.low, ...l.high, ...l.dip].join(' ') + '\n' + l.rows.map((r) => 'lipsRow ' + r.join(' ') + '\n').join('');
 }
 function vwNativeCornemuse(d, br, rawGain) {
   const mm = 1e-3;
