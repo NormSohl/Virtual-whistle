@@ -1185,6 +1185,7 @@ function applyInstrument() {
   document.body.classList.toggle('reed', isReed());
   // On the duduks the lip bends the note; on the shawms it firms the reed, which helps the note overblow.
   const firms = VW_INSTRUMENTS[inst].lipKind === 'register';
+  lipZero = null; lipTilt = 0;
   document.getElementById('lipPlayText').textContent = firms ? 'Lip on the reed (up is firm and overblows sooner, down is relaxed and stays low)' : 'Lip bend (down flattens up to 2 semitones, up tightens a little sharp)';
   document.getElementById('lipTiltText').textContent = firms ? 'Lip from the WARBL (right is firm)' : 'Bend from the WARBL';
   document.getElementById('lipTiltOpt').textContent = firms ? 'Tilt (Y): end up firms the reed' : 'Tilt (Y): end down bends down';
@@ -1638,6 +1639,17 @@ for (let c = 0; c < 16; c++) { const o = document.createElement('option'); o.val
   if (p.mo) for (const a of ['x', 'y', 'r', 'b']) if (MOTION_CCS.some(([v]) => v === p.mo[a])) motionCc[a] = p.mo[a];
 }
 
+// The shawms' lip (Norm 2026-12-23: center it when we start playing): however the WARBL is held at the first breath after
+// connecting, choosing the instrument, Center, or LIP_REST_MS without blowing is the relaxed lip. LIP_DEAD degrees do nothing.
+const LIP_REST_MS = 10000, LIP_DEAD = 4;
+let lipZero = null, lipBlown = 0;
+function firmTilt(y) {
+  const now = performance.now();
+  if (breath > 0.04) { if (lipZero === null || now - lipBlown > LIP_REST_MS) lipZero = y; lipBlown = now; }
+  if (lipZero === null) return 0;
+  const d = wrap180(y - lipZero);
+  return Math.sign(d) * Math.max(0, Math.abs(d) - LIP_DEAD);
+}
 function wrap180(d) { return ((d + 540) % 360) - 180; }
 function onMotion(msg, bell) {
   const a = { x: msg.yaw, y: msg.elevation, r: msg.roll };
@@ -1649,7 +1661,7 @@ function onMotion(msg, bell) {
   // Duduk lip from tilt (Y = elevation): LIP_SPAN degrees gives a full bend. Sign: elevation up is positive,
   // so tilting the end down bends down (unless inverted).
   if (VW_INSTRUMENTS[inst].lip && lipSrc !== 'off') {
-    const t = wrap180(a.y - motionZero.y) / LIP_SPAN;
+    const t = (VW_INSTRUMENTS[inst].lipKind === 'register' ? firmTilt(a.y) : wrap180(a.y - motionZero.y)) / LIP_SPAN;
     lipTilt = Math.max(-1, Math.min(1, lipSrc === 'tilt-inv' ? -t : t));
     setLip();
   }
@@ -1684,7 +1696,7 @@ for (const sel of document.querySelectorAll('.motion select')) {
     motionCc[k] = sel.value; motionLast[k] = -1; savePrefs();
   });
 }
-const centerMotion = () => { motionZero = null; zeroToSave = true; motionLast = { x: -1, y: -1, r: -1, b: -1 }; lipTilt = 0; setLip(); };
+const centerMotion = () => { motionZero = null; lipZero = null; zeroToSave = true; motionLast = { x: -1, y: -1, r: -1, b: -1 }; lipTilt = 0; setLip(); };
 document.getElementById('motionCenterBtn').addEventListener('click', centerMotion);
 document.getElementById('lipCenterBtn').addEventListener('click', centerMotion);   // Norm 2026-12-04
 const bellInvertEl = document.getElementById('bellInvert');

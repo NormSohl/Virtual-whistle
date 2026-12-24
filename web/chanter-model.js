@@ -338,10 +338,10 @@ class VwCornemuse {
 }
 
 // A shawm (2026-12-23): a chanter with seven front finger holes, no thumb hole, vents always open, whose lips play the
-// reed. Two lip settings per fingering, relaxed (first register) and firm (overblown); d.lips = { up, down, tilt, ms,
+// reed. Two lip settings per fingering, relaxed (first register) and firm (overblown); d.lips = { up: [8 numbers], gap, tilt, ms,
 // low: [p0, p1], high: [p0, p1], rows: [[f, q, opening, volume, breath, then the same five firm] x 8] }, rows by fingers
 // down from the top (0..7), f in Hz, metres, m^3. The register follows breath and lip together: firm once
-// pad (0..1) + tilt * lip passes `up`, relaxed again under `down`; the lips take `ms` to move. dip: [factor, ms], the
+// pad (0..1) + tilt * lip passes the fingering's `up`, relaxed again `gap` below it (the fewer fingers, the harder to break); the lips take `ms` to move. dip: [factor, ms], the
 // breath dips for a moment when a sounding note changes register, as a light tongue: a held note otherwise sticks.
 class VwShawm {
   constructor(sampleRate, d) {
@@ -363,14 +363,15 @@ class VwShawm {
   fingers() { for (let i = 0; i < this.nFinger; i++) { const o = this.m.open[i]; if (i === 0 && o < 0.6 && this.m.open[1] < 0.02) continue; if (o > 0.02) return i + 1 - Math.min(1, o); } return this.nFinger; }
   move() {
     const L = this.L, u = this.pad, x = u + L.tilt * this.lip;
-    const was = this.firm;
-    if (x > L.up) this.firm = true; else if (x < L.down) this.firm = false;
+    const kf = this.fingers(), k0 = Math.floor(kf), k1 = Math.min(this.nFinger, k0 + 1), w = kf - k0;
+    const up = L.up[k0] + (L.up[k1] - L.up[k0]) * w, was = this.firm;
+    if (x > up) this.firm = true; else if (x < up - L.gap) this.firm = false;
     if (this.firm !== was && this.cur[4] > 0.3) this.dipN = Math.round(L.dip[1] * 1e-3 * this.sampleRate / VW_SHAWM_STEP);
-    const kf = this.fingers(), k0 = Math.floor(kf), k1 = Math.min(this.nFinger, k0 + 1), w = kf - k0, off = this.firm ? 5 : 0;
+    const off = this.firm ? 5 : 0;
     const a = L.rows[k0], b = L.rows[k1], t = this.tgt;
     for (let j = 0; j < 5; j++) t[j] = a[off + j] + (b[off + j] - a[off + j]) * w;
     const q = this.firm ? L.high : L.low, on = Math.min(1, u / VW_SHAWM_ONSET);
-    t[4] *= on * (q[0] + (q[1] - q[0]) * Math.min(1, u / (this.firm ? 1 : L.up)));
+    t[4] *= on * (q[0] + (q[1] - q[0]) * Math.min(1, u / (this.firm ? 1 : Math.min(1, up))));
     const c = this.cur, g = this.fresh ? 1 : this.k;
     for (let j = 0; j < 5; j++) c[j] += (t[j] - c[j]) * g;
     this.fresh = false;

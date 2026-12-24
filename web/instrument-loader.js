@@ -103,7 +103,7 @@ function vwCheckInstrument(f, files = {}, sampleRate = VW_MIN_MODEL_RATE) {
     const pair = (q) => Array.isArray(q) && q.length === 2 && q.every((v) => num(v) && v > 0 && v < 2);
     if (model !== 'vw.chanter/1' || f.drones) p.push('only a chanter without drones takes lips');
     if (fing.map((m) => m.sensor).join() !== 'L1,L2,L3,R1,R2,R3,R4' || f.holes.slice(0, 7).some((h, i) => h.id !== fing[i].hole)) p.push('lips need the holes L1 to R4, in order, first');
-    if (!l || !num(l.up) || !num(l.down) || !(l.down < l.up) || !num(l.tilt) || !(l.ms >= 1 && l.ms <= 200) || !pair(l.low) || !pair(l.high)
+    if (!l || !Array.isArray(l.up) || l.up.length !== 8 || !l.up.every((v) => num(v) && v > 0) || !(l.gap > 0 && l.gap < 1) || !num(l.tilt) || !(l.ms >= 1 && l.ms <= 200) || !pair(l.low) || !pair(l.high)
       || !Array.isArray(l.dip) || l.dip.length !== 2 || !(l.dip[0] >= 0 && l.dip[0] <= 1) || !(l.dip[1] >= 0 && l.dip[1] <= 200)
       || !Array.isArray(l.relaxed) || l.relaxed.length !== 8 || !l.relaxed.every(row) || !Array.isArray(l.firm) || l.firm.length !== 8 || !l.firm.every(row)) p.push('bad lips');
   }
@@ -243,7 +243,7 @@ function vwPageEntry(f, files = {}) {
   if (ctl.lips) {
     const l = ctl.lips, si = (r) => [r[0], r[1], r[2], r[3] * 1e-6, r[4]];
     d.padMax = br.pad_max;
-    d.lips = { up: l.up, down: l.down, tilt: l.tilt, ms: l.ms, low: l.low, high: l.high, dip: l.dip, rows: l.relaxed.map((r, i) => si(r).concat(si(l.firm[i]))) };
+    d.lips = { up: l.up, gap: l.gap, tilt: l.tilt, ms: l.ms, low: l.low, high: l.high, dip: l.dip, rows: l.relaxed.map((r, i) => si(r).concat(si(l.firm[i]))) };
     e.lip = true; e.lipKind = 'register';
     e.make = (sampleRate) => ({ w: new VwShawm(sampleRate, d), rawGain });
     e.native = () => vwNativeShawm(d, br, rawGain) + vwNativeWarbl(e);
@@ -283,7 +283,7 @@ function vwNativeDuduk(p, br, rawGain) {
 function vwNativeShawm(d, br, rawGain) {
   const l = d.lips;
   return vwNativeCornemuse(d, br, rawGain).replace('kind cornemuse', 'kind shawm')
-    + 'lips ' + [l.up, l.down, l.tilt, l.ms, ...l.low, ...l.high, ...l.dip].join(' ') + '\n' + l.rows.map((r) => 'lipsRow ' + r.join(' ') + '\n').join('');
+    + 'lipsUp ' + l.up.join(' ') + '\n' + 'lips ' + [l.gap, l.tilt, l.ms, ...l.low, ...l.high, ...l.dip].join(' ') + '\n' + l.rows.map((r) => 'lipsRow ' + r.join(' ') + '\n').join('');
 }
 function vwNativeCornemuse(d, br, rawGain) {
   const mm = 1e-3;

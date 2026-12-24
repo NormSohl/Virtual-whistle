@@ -1869,10 +1869,10 @@ class VwCornemuse {
 }
 
 // A shawm (2026-12-23): a chanter with seven front finger holes, no thumb hole, vents always open, whose lips play the
-// reed. Two lip settings per fingering, relaxed (first register) and firm (overblown); d.lips = { up, down, tilt, ms,
+// reed. Two lip settings per fingering, relaxed (first register) and firm (overblown); d.lips = { up: [8 numbers], gap, tilt, ms,
 // low: [p0, p1], high: [p0, p1], rows: [[f, q, opening, volume, breath, then the same five firm] x 8] }, rows by fingers
 // down from the top (0..7), f in Hz, metres, m^3. The register follows breath and lip together: firm once
-// pad (0..1) + tilt * lip passes `up`, relaxed again under `down`; the lips take `ms` to move. dip: [factor, ms], the
+// pad (0..1) + tilt * lip passes the fingering's `up`, relaxed again `gap` below it (the fewer fingers, the harder to break); the lips take `ms` to move. dip: [factor, ms], the
 // breath dips for a moment when a sounding note changes register, as a light tongue: a held note otherwise sticks.
 class VwShawm {
   constructor(sampleRate, d) {
@@ -1894,14 +1894,15 @@ class VwShawm {
   fingers() { for (let i = 0; i < this.nFinger; i++) { const o = this.m.open[i]; if (i === 0 && o < 0.6 && this.m.open[1] < 0.02) continue; if (o > 0.02) return i + 1 - Math.min(1, o); } return this.nFinger; }
   move() {
     const L = this.L, u = this.pad, x = u + L.tilt * this.lip;
-    const was = this.firm;
-    if (x > L.up) this.firm = true; else if (x < L.down) this.firm = false;
+    const kf = this.fingers(), k0 = Math.floor(kf), k1 = Math.min(this.nFinger, k0 + 1), w = kf - k0;
+    const up = L.up[k0] + (L.up[k1] - L.up[k0]) * w, was = this.firm;
+    if (x > up) this.firm = true; else if (x < up - L.gap) this.firm = false;
     if (this.firm !== was && this.cur[4] > 0.3) this.dipN = Math.round(L.dip[1] * 1e-3 * this.sampleRate / VW_SHAWM_STEP);
-    const kf = this.fingers(), k0 = Math.floor(kf), k1 = Math.min(this.nFinger, k0 + 1), w = kf - k0, off = this.firm ? 5 : 0;
+    const off = this.firm ? 5 : 0;
     const a = L.rows[k0], b = L.rows[k1], t = this.tgt;
     for (let j = 0; j < 5; j++) t[j] = a[off + j] + (b[off + j] - a[off + j]) * w;
     const q = this.firm ? L.high : L.low, on = Math.min(1, u / VW_SHAWM_ONSET);
-    t[4] *= on * (q[0] + (q[1] - q[0]) * Math.min(1, u / (this.firm ? 1 : L.up)));
+    t[4] *= on * (q[0] + (q[1] - q[0]) * Math.min(1, u / (this.firm ? 1 : Math.min(1, up))));
     const c = this.cur, g = this.fresh ? 1 : this.k;
     for (let j = 0; j < 5; j++) c[j] += (t[j] - c[j]) * g;
     this.fresh = false;
@@ -2225,7 +2226,7 @@ function vwCheckInstrument(f, files = {}, sampleRate = VW_MIN_MODEL_RATE) {
     const pair = (q) => Array.isArray(q) && q.length === 2 && q.every((v) => num(v) && v > 0 && v < 2);
     if (model !== 'vw.chanter/1' || f.drones) p.push('only a chanter without drones takes lips');
     if (fing.map((m) => m.sensor).join() !== 'L1,L2,L3,R1,R2,R3,R4' || f.holes.slice(0, 7).some((h, i) => h.id !== fing[i].hole)) p.push('lips need the holes L1 to R4, in order, first');
-    if (!l || !num(l.up) || !num(l.down) || !(l.down < l.up) || !num(l.tilt) || !(l.ms >= 1 && l.ms <= 200) || !pair(l.low) || !pair(l.high)
+    if (!l || !Array.isArray(l.up) || l.up.length !== 8 || !l.up.every((v) => num(v) && v > 0) || !(l.gap > 0 && l.gap < 1) || !num(l.tilt) || !(l.ms >= 1 && l.ms <= 200) || !pair(l.low) || !pair(l.high)
       || !Array.isArray(l.dip) || l.dip.length !== 2 || !(l.dip[0] >= 0 && l.dip[0] <= 1) || !(l.dip[1] >= 0 && l.dip[1] <= 200)
       || !Array.isArray(l.relaxed) || l.relaxed.length !== 8 || !l.relaxed.every(row) || !Array.isArray(l.firm) || l.firm.length !== 8 || !l.firm.every(row)) p.push('bad lips');
   }
@@ -2365,7 +2366,7 @@ function vwPageEntry(f, files = {}) {
   if (ctl.lips) {
     const l = ctl.lips, si = (r) => [r[0], r[1], r[2], r[3] * 1e-6, r[4]];
     d.padMax = br.pad_max;
-    d.lips = { up: l.up, down: l.down, tilt: l.tilt, ms: l.ms, low: l.low, high: l.high, dip: l.dip, rows: l.relaxed.map((r, i) => si(r).concat(si(l.firm[i]))) };
+    d.lips = { up: l.up, gap: l.gap, tilt: l.tilt, ms: l.ms, low: l.low, high: l.high, dip: l.dip, rows: l.relaxed.map((r, i) => si(r).concat(si(l.firm[i]))) };
     e.lip = true; e.lipKind = 'register';
     e.make = (sampleRate) => ({ w: new VwShawm(sampleRate, d), rawGain });
     e.native = () => vwNativeShawm(d, br, rawGain) + vwNativeWarbl(e);
@@ -2405,7 +2406,7 @@ function vwNativeDuduk(p, br, rawGain) {
 function vwNativeShawm(d, br, rawGain) {
   const l = d.lips;
   return vwNativeCornemuse(d, br, rawGain).replace('kind cornemuse', 'kind shawm')
-    + 'lips ' + [l.up, l.down, l.tilt, l.ms, ...l.low, ...l.high, ...l.dip].join(' ') + '\n' + l.rows.map((r) => 'lipsRow ' + r.join(' ') + '\n').join('');
+    + 'lipsUp ' + l.up.join(' ') + '\n' + 'lips ' + [l.gap, l.tilt, l.ms, ...l.low, ...l.high, ...l.dip].join(' ') + '\n' + l.rows.map((r) => 'lipsRow ' + r.join(' ') + '\n').join('');
 }
 function vwNativeCornemuse(d, br, rawGain) {
   const mm = 1e-3;
@@ -3303,6 +3304,7 @@ function applyInstrument() {
   document.body.classList.toggle('reed', isReed());
   // On the duduks the lip bends the note; on the shawms it firms the reed, which helps the note overblow.
   const firms = VW_INSTRUMENTS[inst].lipKind === 'register';
+  lipZero = null; lipTilt = 0;
   document.getElementById('lipPlayText').textContent = firms ? 'Lip on the reed (up is firm and overblows sooner, down is relaxed and stays low)' : 'Lip bend (down flattens up to 2 semitones, up tightens a little sharp)';
   document.getElementById('lipTiltText').textContent = firms ? 'Lip from the WARBL (right is firm)' : 'Bend from the WARBL';
   document.getElementById('lipTiltOpt').textContent = firms ? 'Tilt (Y): end up firms the reed' : 'Tilt (Y): end down bends down';
@@ -3756,6 +3758,17 @@ for (let c = 0; c < 16; c++) { const o = document.createElement('option'); o.val
   if (p.mo) for (const a of ['x', 'y', 'r', 'b']) if (MOTION_CCS.some(([v]) => v === p.mo[a])) motionCc[a] = p.mo[a];
 }
 
+// The shawms' lip (Norm 2026-12-23: center it when we start playing): however the WARBL is held at the first breath after
+// connecting, choosing the instrument, Center, or LIP_REST_MS without blowing is the relaxed lip. LIP_DEAD degrees do nothing.
+const LIP_REST_MS = 10000, LIP_DEAD = 4;
+let lipZero = null, lipBlown = 0;
+function firmTilt(y) {
+  const now = performance.now();
+  if (breath > 0.04) { if (lipZero === null || now - lipBlown > LIP_REST_MS) lipZero = y; lipBlown = now; }
+  if (lipZero === null) return 0;
+  const d = wrap180(y - lipZero);
+  return Math.sign(d) * Math.max(0, Math.abs(d) - LIP_DEAD);
+}
 function wrap180(d) { return ((d + 540) % 360) - 180; }
 function onMotion(msg, bell) {
   const a = { x: msg.yaw, y: msg.elevation, r: msg.roll };
@@ -3767,7 +3780,7 @@ function onMotion(msg, bell) {
   // Duduk lip from tilt (Y = elevation): LIP_SPAN degrees gives a full bend. Sign: elevation up is positive,
   // so tilting the end down bends down (unless inverted).
   if (VW_INSTRUMENTS[inst].lip && lipSrc !== 'off') {
-    const t = wrap180(a.y - motionZero.y) / LIP_SPAN;
+    const t = (VW_INSTRUMENTS[inst].lipKind === 'register' ? firmTilt(a.y) : wrap180(a.y - motionZero.y)) / LIP_SPAN;
     lipTilt = Math.max(-1, Math.min(1, lipSrc === 'tilt-inv' ? -t : t));
     setLip();
   }
@@ -3802,7 +3815,7 @@ for (const sel of document.querySelectorAll('.motion select')) {
     motionCc[k] = sel.value; motionLast[k] = -1; savePrefs();
   });
 }
-const centerMotion = () => { motionZero = null; zeroToSave = true; motionLast = { x: -1, y: -1, r: -1, b: -1 }; lipTilt = 0; setLip(); };
+const centerMotion = () => { motionZero = null; lipZero = null; zeroToSave = true; motionLast = { x: -1, y: -1, r: -1, b: -1 }; lipTilt = 0; setLip(); };
 document.getElementById('motionCenterBtn').addEventListener('click', centerMotion);
 document.getElementById('lipCenterBtn').addEventListener('click', centerMotion);   // Norm 2026-12-04
 const bellInvertEl = document.getElementById('bellInvert');
@@ -5354,10 +5367,10 @@ class VwCornemuse {
 }
 
 // A shawm (2026-12-23): a chanter with seven front finger holes, no thumb hole, vents always open, whose lips play the
-// reed. Two lip settings per fingering, relaxed (first register) and firm (overblown); d.lips = { up, down, tilt, ms,
+// reed. Two lip settings per fingering, relaxed (first register) and firm (overblown); d.lips = { up: [8 numbers], gap, tilt, ms,
 // low: [p0, p1], high: [p0, p1], rows: [[f, q, opening, volume, breath, then the same five firm] x 8] }, rows by fingers
 // down from the top (0..7), f in Hz, metres, m^3. The register follows breath and lip together: firm once
-// pad (0..1) + tilt * lip passes `up`, relaxed again under `down`; the lips take `ms` to move. dip: [factor, ms], the
+// pad (0..1) + tilt * lip passes the fingering's `up`, relaxed again `gap` below it (the fewer fingers, the harder to break); the lips take `ms` to move. dip: [factor, ms], the
 // breath dips for a moment when a sounding note changes register, as a light tongue: a held note otherwise sticks.
 class VwShawm {
   constructor(sampleRate, d) {
@@ -5379,14 +5392,15 @@ class VwShawm {
   fingers() { for (let i = 0; i < this.nFinger; i++) { const o = this.m.open[i]; if (i === 0 && o < 0.6 && this.m.open[1] < 0.02) continue; if (o > 0.02) return i + 1 - Math.min(1, o); } return this.nFinger; }
   move() {
     const L = this.L, u = this.pad, x = u + L.tilt * this.lip;
-    const was = this.firm;
-    if (x > L.up) this.firm = true; else if (x < L.down) this.firm = false;
+    const kf = this.fingers(), k0 = Math.floor(kf), k1 = Math.min(this.nFinger, k0 + 1), w = kf - k0;
+    const up = L.up[k0] + (L.up[k1] - L.up[k0]) * w, was = this.firm;
+    if (x > up) this.firm = true; else if (x < up - L.gap) this.firm = false;
     if (this.firm !== was && this.cur[4] > 0.3) this.dipN = Math.round(L.dip[1] * 1e-3 * this.sampleRate / VW_SHAWM_STEP);
-    const kf = this.fingers(), k0 = Math.floor(kf), k1 = Math.min(this.nFinger, k0 + 1), w = kf - k0, off = this.firm ? 5 : 0;
+    const off = this.firm ? 5 : 0;
     const a = L.rows[k0], b = L.rows[k1], t = this.tgt;
     for (let j = 0; j < 5; j++) t[j] = a[off + j] + (b[off + j] - a[off + j]) * w;
     const q = this.firm ? L.high : L.low, on = Math.min(1, u / VW_SHAWM_ONSET);
-    t[4] *= on * (q[0] + (q[1] - q[0]) * Math.min(1, u / (this.firm ? 1 : L.up)));
+    t[4] *= on * (q[0] + (q[1] - q[0]) * Math.min(1, u / (this.firm ? 1 : Math.min(1, up))));
     const c = this.cur, g = this.fresh ? 1 : this.k;
     for (let j = 0; j < 5; j++) c[j] += (t[j] - c[j]) * g;
     this.fresh = false;
@@ -5710,7 +5724,7 @@ function vwCheckInstrument(f, files = {}, sampleRate = VW_MIN_MODEL_RATE) {
     const pair = (q) => Array.isArray(q) && q.length === 2 && q.every((v) => num(v) && v > 0 && v < 2);
     if (model !== 'vw.chanter/1' || f.drones) p.push('only a chanter without drones takes lips');
     if (fing.map((m) => m.sensor).join() !== 'L1,L2,L3,R1,R2,R3,R4' || f.holes.slice(0, 7).some((h, i) => h.id !== fing[i].hole)) p.push('lips need the holes L1 to R4, in order, first');
-    if (!l || !num(l.up) || !num(l.down) || !(l.down < l.up) || !num(l.tilt) || !(l.ms >= 1 && l.ms <= 200) || !pair(l.low) || !pair(l.high)
+    if (!l || !Array.isArray(l.up) || l.up.length !== 8 || !l.up.every((v) => num(v) && v > 0) || !(l.gap > 0 && l.gap < 1) || !num(l.tilt) || !(l.ms >= 1 && l.ms <= 200) || !pair(l.low) || !pair(l.high)
       || !Array.isArray(l.dip) || l.dip.length !== 2 || !(l.dip[0] >= 0 && l.dip[0] <= 1) || !(l.dip[1] >= 0 && l.dip[1] <= 200)
       || !Array.isArray(l.relaxed) || l.relaxed.length !== 8 || !l.relaxed.every(row) || !Array.isArray(l.firm) || l.firm.length !== 8 || !l.firm.every(row)) p.push('bad lips');
   }
@@ -5850,7 +5864,7 @@ function vwPageEntry(f, files = {}) {
   if (ctl.lips) {
     const l = ctl.lips, si = (r) => [r[0], r[1], r[2], r[3] * 1e-6, r[4]];
     d.padMax = br.pad_max;
-    d.lips = { up: l.up, down: l.down, tilt: l.tilt, ms: l.ms, low: l.low, high: l.high, dip: l.dip, rows: l.relaxed.map((r, i) => si(r).concat(si(l.firm[i]))) };
+    d.lips = { up: l.up, gap: l.gap, tilt: l.tilt, ms: l.ms, low: l.low, high: l.high, dip: l.dip, rows: l.relaxed.map((r, i) => si(r).concat(si(l.firm[i]))) };
     e.lip = true; e.lipKind = 'register';
     e.make = (sampleRate) => ({ w: new VwShawm(sampleRate, d), rawGain });
     e.native = () => vwNativeShawm(d, br, rawGain) + vwNativeWarbl(e);
@@ -5890,7 +5904,7 @@ function vwNativeDuduk(p, br, rawGain) {
 function vwNativeShawm(d, br, rawGain) {
   const l = d.lips;
   return vwNativeCornemuse(d, br, rawGain).replace('kind cornemuse', 'kind shawm')
-    + 'lips ' + [l.up, l.down, l.tilt, l.ms, ...l.low, ...l.high, ...l.dip].join(' ') + '\n' + l.rows.map((r) => 'lipsRow ' + r.join(' ') + '\n').join('');
+    + 'lipsUp ' + l.up.join(' ') + '\n' + 'lips ' + [l.gap, l.tilt, l.ms, ...l.low, ...l.high, ...l.dip].join(' ') + '\n' + l.rows.map((r) => 'lipsRow ' + r.join(' ') + '\n').join('');
 }
 function vwNativeCornemuse(d, br, rawGain) {
   const mm = 1e-3;

@@ -337,7 +337,7 @@ constexpr int kShawmStep = 16;
 constexpr float kShawmOnset = 0.04f;
 
 struct ShawmLips {
-    float up = 0, down = 0, tilt = 0, ms = 0, low[2] = {}, high[2] = {}, dip[2] = {};
+    float up[8] = {}, gap = 0, tilt = 0, ms = 0, low[2] = {}, high[2] = {}, dip[2] = {};
     int rows = 0;
     float row[8][10] = {};
 };
@@ -372,16 +372,17 @@ struct ShawmVoice final : Voice {
     }
     void move() {
         const float x = pad + L.tilt * lip;
-        const bool was = firm;
-        if (x > L.up) firm = true; else if (x < L.down) firm = false;
-        if (firm != was && cur[4] > 0.3f) dipN = (int)std::lround(L.dip[1] * 1e-3 * sr / kShawmStep);
         const float kf = fingers();
-        const int k0 = (int)std::floor(kf), k1 = std::min(nFinger, k0 + 1), off = firm ? 5 : 0;
-        const float w = kf - k0;
+        const int k0 = (int)std::floor(kf), k1 = std::min(nFinger, k0 + 1);
+        const float w = kf - k0, up = L.up[k0] + (L.up[k1] - L.up[k0]) * w;
+        const bool was = firm;
+        if (x > up) firm = true; else if (x < up - L.gap) firm = false;
+        if (firm != was && cur[4] > 0.3f) dipN = (int)std::lround(L.dip[1] * 1e-3 * sr / kShawmStep);
+        const int off = firm ? 5 : 0;
         float t[5];
         for (int j = 0; j < 5; ++j) t[j] = L.row[k0][off + j] + (L.row[k1][off + j] - L.row[k0][off + j]) * w;
         const float* q = firm ? L.high : L.low;
-        t[4] *= std::fmin(1.f, pad / kShawmOnset) * (q[0] + (q[1] - q[0]) * std::fmin(1.f, pad / (firm ? 1.f : L.up)));
+        t[4] *= std::fmin(1.f, pad / kShawmOnset) * (q[0] + (q[1] - q[0]) * std::fmin(1.f, pad / (firm ? 1.f : std::fmin(1.f, up))));
         const float g = fresh ? 1.f : k;
         for (int j = 0; j < 5; ++j) cur[j] += (t[j] - cur[j]) * g;
         fresh = false;
@@ -717,10 +718,12 @@ int vw_engine_load(vw_engine* e, const char* text) {
         } else if (key == "peak" && need(2)) { P.rawPeak = (float)v[0]; P.h1 = (float)v[1]; }
         else if (key == "fingers" && need(1)) fingers = (int)v[0];
         else if (key == "trim" && need(1)) trim = (float)v[0];
-        else if (key == "lips" && need(10)) {
-            lips.up = (float)v[0]; lips.down = (float)v[1]; lips.tilt = (float)v[2]; lips.ms = (float)v[3];
-            lips.low[0] = (float)v[4]; lips.low[1] = (float)v[5]; lips.high[0] = (float)v[6]; lips.high[1] = (float)v[7];
-            lips.dip[0] = (float)v[8]; lips.dip[1] = (float)v[9];
+        else if (key == "lips" && need(9)) {
+            lips.gap = (float)v[0]; lips.tilt = (float)v[1]; lips.ms = (float)v[2];
+            lips.low[0] = (float)v[3]; lips.low[1] = (float)v[4]; lips.high[0] = (float)v[5]; lips.high[1] = (float)v[6];
+            lips.dip[0] = (float)v[7]; lips.dip[1] = (float)v[8];
+        } else if (key == "lipsUp" && need(8)) {
+            for (int j = 0; j < 8; ++j) { if (!(v[j] > 0)) return 0; lips.up[j] = (float)v[j]; }
         } else if (key == "lipsRow" && need(10) && lips.rows < 8) {
             for (int j = 0; j < 10; ++j) { if (!(v[j] > 0)) return 0; lips.row[lips.rows][j] = (float)v[j]; }
             ++lips.rows;
@@ -743,7 +746,7 @@ int vw_engine_load(vw_engine* e, const char* text) {
         if (!c->init(pipes[0], pipes[1], pipes[2], fingers, trim, curve)) return 0;
         voice = std::move(c);
     } else if (kind == "shawm") {
-        if (fingers != 7 || pipes[0].g.numHoles < 7 || lips.rows != 8 || !(lips.ms > 0) || !(lips.up > lips.down)) return 0;
+        if (fingers != 7 || pipes[0].g.numHoles < 7 || lips.rows != 8 || !(lips.ms > 0) || !(lips.up[0] > 0) || !(lips.gap > 0)) return 0;
         auto c = std::make_unique<ShawmVoice>();
         if (!c->init(pipes[0], lips, fingers, curve.pad)) return 0;
         voice = std::move(c);
