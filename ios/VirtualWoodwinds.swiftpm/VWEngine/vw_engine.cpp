@@ -337,7 +337,8 @@ constexpr int kShawmStep = 16;
 constexpr float kShawmOnset = 0.04f;
 
 struct ShawmLips {
-    float up[8] = {}, gap = 0, tilt = 0, ms = 0, low[2] = {}, high[2] = {}, dip[2] = {};
+    float up[8] = {}, gap = 0, tilt = 0, ms = 0, low[2] = {}, high[2] = {}, dip[2] = {}, ramp[3][8] = {};   // ramp: stop, full, floor
+    bool hasRamp = false;
     int rows = 0;
     float row[8][10] = {};
 };
@@ -383,6 +384,14 @@ struct ShawmVoice final : Voice {
         for (int j = 0; j < 5; ++j) t[j] = L.row[k0][off + j] + (L.row[k1][off + j] - L.row[k0][off + j]) * w;
         const float* q = firm ? L.high : L.low;
         t[4] *= std::fmin(1.f, pad / kShawmOnset) * (q[0] + (q[1] - q[0]) * std::fmin(1.f, pad / (firm ? 1.f : std::fmin(1.f, up))));
+        if (L.hasRamp && !firm) {
+            float r[3];
+            for (int j = 0; j < 3; ++j) r[j] = L.ramp[j][k0] + (L.ramp[j][k1] - L.ramp[j][k0]) * w;
+            if (pad < r[1]) {
+                const float top = (L.row[k0][4] + (L.row[k1][4] - L.row[k0][4]) * w) * (q[0] + (q[1] - q[0]) * std::fmin(1.f, r[1] / std::fmin(1.f, up)));
+                t[4] = pad < r[0] ? r[2] * pad / r[0] : r[2] + (top - r[2]) * std::pow((pad - r[0]) / (r[1] - r[0]), 1.5f);
+            }
+        }
         const float g = fresh ? 1.f : k;
         for (int j = 0; j < 5; ++j) cur[j] += (t[j] - cur[j]) * g;
         fresh = false;
@@ -722,6 +731,10 @@ int vw_engine_load(vw_engine* e, const char* text) {
             lips.gap = (float)v[0]; lips.tilt = (float)v[1]; lips.ms = (float)v[2];
             lips.low[0] = (float)v[3]; lips.low[1] = (float)v[4]; lips.high[0] = (float)v[5]; lips.high[1] = (float)v[6];
             lips.dip[0] = (float)v[7]; lips.dip[1] = (float)v[8];
+        } else if (key == "lipsRamp" && need(24)) {
+            for (int j = 0; j < 24; ++j) { if (!(v[j] > 0)) return 0; lips.ramp[j / 8][j % 8] = (float)v[j]; }
+            for (int j = 0; j < 8; ++j) if (!(lips.ramp[1][j] > lips.ramp[0][j])) return 0;
+            lips.hasRamp = true;
         } else if (key == "lipsUp" && need(8)) {
             for (int j = 0; j < 8; ++j) { if (!(v[j] > 0)) return 0; lips.up[j] = (float)v[j]; }
         } else if (key == "lipsRow" && need(10) && lips.rows < 8) {

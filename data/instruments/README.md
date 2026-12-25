@@ -51,6 +51,8 @@ so loading copies them and the sound stays bit-identical.
   0.2.10 added the optional `controls.lips` on `vw.chanter/1` (engine 1.7.0): lips that play the reed, two settings (relaxed,
   firm) for each number of fingers down 0 to 7, as [resonance_hz, q, opening_m, cavity_cm3, breath]; the register follows
   breath and lip together (`up` per fingers down, `gap`, `tilt`), the lips take `ms`, and `dip` is a light tongue at a register change.
+  0.2.11 added the optional `lips.ramp` (engine 1.8.0): `stop`, `full`, `floor`, 8 numbers each by fingers down. A relaxed note is
+  silent under `stop` (of the pad) and as tuned from `full`; between them the reed is starved from `floor` up, soft and flat.
 - `id`, `version`: the file's name and its own date version. The exporter gives a changed file a new one (today, then
   `.1`, `.2` for more changes the same day); an older version never replaces a newer one.
 - `engine.model`: `vw.flue/1` (whistle, web/whistle-model.js), `vw.reed/1` (duduk, web/reed-model.js), `vw.chanter/1` (cornemuse chanter and drones, web/chanter-model.js). A model whose sound changes gets a new number. `engine.min_engine`: oldest engine build that plays the file.

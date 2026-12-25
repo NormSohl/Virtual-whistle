@@ -343,6 +343,8 @@ class VwCornemuse {
 // down from the top (0..7), f in Hz, metres, m^3. The register follows breath and lip together: firm once
 // pad (0..1) + tilt * lip passes the fingering's `up`, relaxed again `gap` below it (the fewer fingers, the harder to break); the lips take `ms` to move. dip: [factor, ms], the
 // breath dips for a moment when a sounding note changes register, as a light tongue: a held note otherwise sticks.
+// ramp (optional): { stop, full, floor }, 8 numbers each. A relaxed note is silent under `stop` of the pad and as tuned from
+// `full`; between them the reed is starved, from `floor` (model pressure) up, so it speaks soft and flat.
 class VwShawm {
   constructor(sampleRate, d) {
     this.d = d; this.L = d.lips;
@@ -372,6 +374,13 @@ class VwShawm {
     for (let j = 0; j < 5; j++) t[j] = a[off + j] + (b[off + j] - a[off + j]) * w;
     const q = this.firm ? L.high : L.low, on = Math.min(1, u / VW_SHAWM_ONSET);
     t[4] *= on * (q[0] + (q[1] - q[0]) * Math.min(1, u / (this.firm ? 1 : Math.min(1, up))));
+    if (L.ramp && !this.firm) {
+      const at = (a) => a[k0] + (a[k1] - a[k0]) * w, stop = at(L.ramp.stop), full = at(L.ramp.full), floor = at(L.ramp.floor);
+      if (u < full) {
+        const top = (a[4] + (b[4] - a[4]) * w) * (q[0] + (q[1] - q[0]) * Math.min(1, full / Math.min(1, up)));
+        t[4] = u < stop ? floor * u / stop : floor + (top - floor) * Math.pow((u - stop) / (full - stop), 1.5);
+      }
+    }
     const c = this.cur, g = this.fresh ? 1 : this.k;
     for (let j = 0; j < 5; j++) c[j] += (t[j] - c[j]) * g;
     this.fresh = false;

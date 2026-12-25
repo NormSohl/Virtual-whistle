@@ -5,7 +5,7 @@
 // the hand-written entries in the model files (tools/instruments/null-test.js checks the page's own audio path).
 // A downloaded file goes through the same functions: vwInstallInstruments keeps the bundled file whenever another fails.
 const VW_SENSORS = ['T', 'L1', 'L2', 'L3', 'R1', 'R2', 'R3', 'R4', 'B'];
-const VW_ENGINE_VERSION = '1.7.0';   // 1.7.0: controls.lips (shawms); 1.1.0: vw.flue/1 pipes (thumb-played holes, own wall losses); 1.2.0: a foot a sensor stops (controls.foot); 1.3.0: exciter.breath_power; 1.4.0: exciter.output_pressure, exciter.finger_loss; 1.5.0: exciter.breath_offset, exciter.jet_onset; 1.6.0: exciter.jet_poles_on_deflection, exciter.jet_post_ratio, exciter.output_flow, and a whistle's own output scale
+const VW_ENGINE_VERSION = '1.8.0';   // 1.8.0: controls.lips.ramp; 1.7.0: controls.lips (shawms); 1.1.0: vw.flue/1 pipes (thumb-played holes, own wall losses); 1.2.0: a foot a sensor stops (controls.foot); 1.3.0: exciter.breath_power; 1.4.0: exciter.output_pressure, exciter.finger_loss; 1.5.0: exciter.breath_offset, exciter.jet_onset; 1.6.0: exciter.jet_poles_on_deflection, exciter.jet_post_ratio, exciter.output_flow, and a whistle's own output scale
 const VW_SCHEMA = [0, 2];   // major.minor of the format this loader reads (any 0.2.x; 0.2.1 added meta.folder; 0.2.3 controls.foot; 0.2.4 meta.page; 0.2.5 exciter.breath_power; 0.2.6 exciter.output_pressure, exciter.finger_loss; 0.2.7 exciter.breath_offset, exciter.jet_onset; 0.2.8 exciter.jet_poles_on_deflection, exciter.jet_post_ratio, exciter.output_flow; 0.2.9 meta.news)
 const VW_MODELS = ['vw.flue/1', 'vw.reed/1', 'vw.chanter/1'];   // the engines this build can play
 // Page keys of the bundled instruments, kept so saved choices, the help notes and the tests still find them.
@@ -106,6 +106,9 @@ function vwCheckInstrument(f, files = {}, sampleRate = VW_MIN_MODEL_RATE) {
     if (!l || !Array.isArray(l.up) || l.up.length !== 8 || !l.up.every((v) => num(v) && v > 0) || !(l.gap > 0 && l.gap < 1) || !num(l.tilt) || !(l.ms >= 1 && l.ms <= 200) || !pair(l.low) || !pair(l.high)
       || !Array.isArray(l.dip) || l.dip.length !== 2 || !(l.dip[0] >= 0 && l.dip[0] <= 1) || !(l.dip[1] >= 0 && l.dip[1] <= 200)
       || !Array.isArray(l.relaxed) || l.relaxed.length !== 8 || !l.relaxed.every(row) || !Array.isArray(l.firm) || l.firm.length !== 8 || !l.firm.every(row)) p.push('bad lips');
+    const eight = (a) => Array.isArray(a) && a.length === 8 && a.every((v) => num(v) && v > 0 && v < 2);
+    if (l && l.ramp !== undefined && (!l.ramp || !eight(l.ramp.stop) || !eight(l.ramp.full) || !eight(l.ramp.floor)
+      || !l.ramp.full.every((v, i) => v > l.ramp.stop[i]))) p.push('bad breath ramp');
   }
   if (model === 'vw.flue/1' && (ctl.holes.some((m) => m.sensor === 'T') || ctl.foot)) {   // a pipe: every hole on a sensor, a band per note
     if (ctl.holes.some((m) => !m.sensor)) p.push('a pipe plays every hole from a sensor');
@@ -243,7 +246,7 @@ function vwPageEntry(f, files = {}) {
   if (ctl.lips) {
     const l = ctl.lips, si = (r) => [r[0], r[1], r[2], r[3] * 1e-6, r[4]];
     d.padMax = br.pad_max;
-    d.lips = { up: l.up, gap: l.gap, tilt: l.tilt, ms: l.ms, low: l.low, high: l.high, dip: l.dip, rows: l.relaxed.map((r, i) => si(r).concat(si(l.firm[i]))) };
+    d.lips = { up: l.up, gap: l.gap, tilt: l.tilt, ms: l.ms, low: l.low, high: l.high, dip: l.dip, ramp: l.ramp || null, rows: l.relaxed.map((r, i) => si(r).concat(si(l.firm[i]))) };
     e.lip = true; e.lipKind = 'register';
     e.make = (sampleRate) => ({ w: new VwShawm(sampleRate, d), rawGain });
     e.native = () => vwNativeShawm(d, br, rawGain) + vwNativeWarbl(e);
@@ -283,7 +286,7 @@ function vwNativeDuduk(p, br, rawGain) {
 function vwNativeShawm(d, br, rawGain) {
   const l = d.lips;
   return vwNativeCornemuse(d, br, rawGain).replace('kind cornemuse', 'kind shawm')
-    + 'lipsUp ' + l.up.join(' ') + '\n' + 'lips ' + [l.gap, l.tilt, l.ms, ...l.low, ...l.high, ...l.dip].join(' ') + '\n' + l.rows.map((r) => 'lipsRow ' + r.join(' ') + '\n').join('');
+    + 'lipsUp ' + l.up.join(' ') + '\n' + (l.ramp ? 'lipsRamp ' + [...l.ramp.stop, ...l.ramp.full, ...l.ramp.floor].join(' ') + '\n' : '') + 'lips ' + [l.gap, l.tilt, l.ms, ...l.low, ...l.high, ...l.dip].join(' ') + '\n' + l.rows.map((r) => 'lipsRow ' + r.join(' ') + '\n').join('');
 }
 function vwNativeCornemuse(d, br, rawGain) {
   const mm = 1e-3;
