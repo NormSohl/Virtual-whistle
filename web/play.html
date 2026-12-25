@@ -1678,7 +1678,7 @@ class VwChanter {
     this.z0 = this.rho * this.c / S0;
     this.reed = new VwDoubleReed(rp, this.z0, this.rho, S.sampleRate);
     this.reed.setCavity(g.reedVolume * 1e-6 / (S0 * this.c));
-    this.out = new VwDc(); this.lastU = 0; this.breath = 0; this.noise = 22222 >>> 0;
+    this.out = new VwDc(); this.lastU = 0; this.breath = 0; this.damp = 1; this.noise = 22222 >>> 0;
     this.rOut = new Float64Array(this.ns); this.lOut = new Float64Array(this.ns);
   }
   radiusAt(x) {
@@ -1722,7 +1722,7 @@ class VwChanter {
     }
     let pm = this.breath * this.reed.closingPressure();
     if (this.s.noise > 0) pm *= 1 + this.s.noise * this.white();
-    R[w0] = this.reed.process(pm, lOut[0]);
+    R[w0] = this.reed.process(pm, lOut[0]) * this.damp;
     let uOut = 0, hole = 0;
     for (let n = 1, base = dn; n < ns; n++, base += dn) {
       const a = rOut[n - 1], b = lOut[n];
@@ -1738,7 +1738,7 @@ class VwChanter {
       R[base + w0] = pJ - b;
     }
     const aFoot = rOut[ns - 1], refl = this.footFilt.process(aFoot);
-    Lb[(ns - 1) * dn + w0] = refl;
+    Lb[(ns - 1) * dn + w0] = refl * this.damp;
     uOut += (aFoot - refl) * Y[ns - 1] / Y[0];
     this.wIdx = (w0 + 1) & m;
     const y = this.out.process(uOut - this.lastU);
@@ -1873,8 +1873,9 @@ class VwCornemuse {
 // reed. Two lip settings per fingering, relaxed (first register) and firm (overblown); d.lips = { up: [8 numbers], gap, tilt, ms,
 // low: [p0, p1], high: [p0, p1], rows: [[f, q, opening, volume, breath, then the same five firm] x 8] }, rows by fingers
 // down from the top (0..7), f in Hz, metres, m^3. The register follows breath and lip together: firm once
-// pad (0..1) + tilt * lip passes the fingering's `up`, relaxed again `gap` below it (the fewer fingers, the harder to break); the lips take `ms` to move. dip: [factor, ms], the
-// breath dips for a moment when a sounding note changes register, as a light tongue: a held note otherwise sticks.
+// pad (0..1) + tilt * lip passes the fingering's `up`, relaxed again `gap` below it (the fewer fingers, the harder to break); the lips take `ms` to move. dip: [factor, ms, damp], the
+// breath dips for a moment when a sounding note changes register, as a light tongue: a held note otherwise sticks. damp (optional, 1 = none)
+// scales the waves at both ends of the bore during the dip: a long bore rings on with the old note for a tenth of a second.
 // ramp (optional): { stop, full, floor }, 8 numbers each. A relaxed note is silent under `stop` of the pad and as tuned from
 // `full`; between them the reed is starved, from `floor` (model pressure) up, so it speaks soft and flat.
 class VwShawm {
@@ -1916,6 +1917,7 @@ class VwShawm {
     const c = this.cur, g = this.fresh ? 1 : this.k;
     for (let j = 0; j < 5; j++) c[j] += (t[j] - c[j]) * g;
     this.fresh = false;
+    if (L.dip.length > 2) this.m.damp = this.dipN > 0 ? L.dip[2] : 1;
     if (this.dipN > 0) { this.dipN--; for (let j = 0; j < 4; j++) c[j] = t[j]; c[4] = t[4] * L.dip[0]; }   // the lips are there when the note restarts
     this.m.setLips(c[2], c[0], c[1], c[3]);
     this.modelBreath = c[4]; this.m.setBreath(c[4]);
@@ -2138,7 +2140,7 @@ const VW_BUILTIN_FILES = [
 // the hand-written entries in the model files (tools/instruments/null-test.js checks the page's own audio path).
 // A downloaded file goes through the same functions: vwInstallInstruments keeps the bundled file whenever another fails.
 const VW_SENSORS = ['T', 'L1', 'L2', 'L3', 'R1', 'R2', 'R3', 'R4', 'B'];
-const VW_ENGINE_VERSION = '1.8.0';   // 1.8.0: controls.lips.ramp; 1.7.0: controls.lips (shawms); 1.1.0: vw.flue/1 pipes (thumb-played holes, own wall losses); 1.2.0: a foot a sensor stops (controls.foot); 1.3.0: exciter.breath_power; 1.4.0: exciter.output_pressure, exciter.finger_loss; 1.5.0: exciter.breath_offset, exciter.jet_onset; 1.6.0: exciter.jet_poles_on_deflection, exciter.jet_post_ratio, exciter.output_flow, and a whistle's own output scale
+const VW_ENGINE_VERSION = '1.9.0';   // 1.9.0: lips.dip's third number (damp); 1.8.0: controls.lips.ramp; 1.7.0: controls.lips (shawms); 1.1.0: vw.flue/1 pipes (thumb-played holes, own wall losses); 1.2.0: a foot a sensor stops (controls.foot); 1.3.0: exciter.breath_power; 1.4.0: exciter.output_pressure, exciter.finger_loss; 1.5.0: exciter.breath_offset, exciter.jet_onset; 1.6.0: exciter.jet_poles_on_deflection, exciter.jet_post_ratio, exciter.output_flow, and a whistle's own output scale
 const VW_SCHEMA = [0, 2];   // major.minor of the format this loader reads (any 0.2.x; 0.2.1 added meta.folder; 0.2.3 controls.foot; 0.2.4 meta.page; 0.2.5 exciter.breath_power; 0.2.6 exciter.output_pressure, exciter.finger_loss; 0.2.7 exciter.breath_offset, exciter.jet_onset; 0.2.8 exciter.jet_poles_on_deflection, exciter.jet_post_ratio, exciter.output_flow; 0.2.9 meta.news)
 const VW_MODELS = ['vw.flue/1', 'vw.reed/1', 'vw.chanter/1'];   // the engines this build can play
 // Page keys of the bundled instruments, kept so saved choices, the help notes and the tests still find them.
@@ -2237,7 +2239,7 @@ function vwCheckInstrument(f, files = {}, sampleRate = VW_MIN_MODEL_RATE) {
     if (model !== 'vw.chanter/1' || f.drones) p.push('only a chanter without drones takes lips');
     if (fing.map((m) => m.sensor).join() !== 'L1,L2,L3,R1,R2,R3,R4' || f.holes.slice(0, 7).some((h, i) => h.id !== fing[i].hole)) p.push('lips need the holes L1 to R4, in order, first');
     if (!l || !Array.isArray(l.up) || l.up.length !== 8 || !l.up.every((v) => num(v) && v > 0) || !(l.gap > 0 && l.gap < 1) || !num(l.tilt) || !(l.ms >= 1 && l.ms <= 200) || !pair(l.low) || !pair(l.high)
-      || !Array.isArray(l.dip) || l.dip.length !== 2 || !(l.dip[0] >= 0 && l.dip[0] <= 1) || !(l.dip[1] >= 0 && l.dip[1] <= 200)
+      || !Array.isArray(l.dip) || ![2, 3].includes(l.dip.length) || !(l.dip[0] >= 0 && l.dip[0] <= 1) || !(l.dip[1] >= 0 && l.dip[1] <= 200) || (l.dip.length === 3 && !(l.dip[2] >= 0 && l.dip[2] <= 1))
       || !Array.isArray(l.relaxed) || l.relaxed.length !== 8 || !l.relaxed.every(row) || !Array.isArray(l.firm) || l.firm.length !== 8 || !l.firm.every(row)) p.push('bad lips');
     const eight = (a) => Array.isArray(a) && a.length === 8 && a.every((v) => num(v) && v > 0 && v < 2);
     if (l && l.ramp !== undefined && (!l.ramp || !eight(l.ramp.stop) || !eight(l.ramp.full) || !eight(l.ramp.floor)
@@ -2419,7 +2421,7 @@ function vwNativeDuduk(p, br, rawGain) {
 function vwNativeShawm(d, br, rawGain) {
   const l = d.lips;
   return vwNativeCornemuse(d, br, rawGain).replace('kind cornemuse', 'kind shawm')
-    + 'lipsUp ' + l.up.join(' ') + '\n' + (l.ramp ? 'lipsRamp ' + [...l.ramp.stop, ...l.ramp.full, ...l.ramp.floor].join(' ') + '\n' : '') + 'lips ' + [l.gap, l.tilt, l.ms, ...l.low, ...l.high, ...l.dip].join(' ') + '\n' + l.rows.map((r) => 'lipsRow ' + r.join(' ') + '\n').join('');
+    + 'lipsUp ' + l.up.join(' ') + '\n' + (l.ramp ? 'lipsRamp ' + [...l.ramp.stop, ...l.ramp.full, ...l.ramp.floor].join(' ') + '\n' : '') + 'lips ' + [l.gap, l.tilt, l.ms, ...l.low, ...l.high, l.dip[0], l.dip[1]].join(' ') + '\n' + (l.dip.length > 2 ? 'lipsDamp ' + l.dip[2] + '\n' : '') + l.rows.map((r) => 'lipsRow ' + r.join(' ') + '\n').join('');
 }
 function vwNativeCornemuse(d, br, rawGain) {
   const mm = 1e-3;
@@ -5188,7 +5190,7 @@ class VwChanter {
     this.z0 = this.rho * this.c / S0;
     this.reed = new VwDoubleReed(rp, this.z0, this.rho, S.sampleRate);
     this.reed.setCavity(g.reedVolume * 1e-6 / (S0 * this.c));
-    this.out = new VwDc(); this.lastU = 0; this.breath = 0; this.noise = 22222 >>> 0;
+    this.out = new VwDc(); this.lastU = 0; this.breath = 0; this.damp = 1; this.noise = 22222 >>> 0;
     this.rOut = new Float64Array(this.ns); this.lOut = new Float64Array(this.ns);
   }
   radiusAt(x) {
@@ -5232,7 +5234,7 @@ class VwChanter {
     }
     let pm = this.breath * this.reed.closingPressure();
     if (this.s.noise > 0) pm *= 1 + this.s.noise * this.white();
-    R[w0] = this.reed.process(pm, lOut[0]);
+    R[w0] = this.reed.process(pm, lOut[0]) * this.damp;
     let uOut = 0, hole = 0;
     for (let n = 1, base = dn; n < ns; n++, base += dn) {
       const a = rOut[n - 1], b = lOut[n];
@@ -5248,7 +5250,7 @@ class VwChanter {
       R[base + w0] = pJ - b;
     }
     const aFoot = rOut[ns - 1], refl = this.footFilt.process(aFoot);
-    Lb[(ns - 1) * dn + w0] = refl;
+    Lb[(ns - 1) * dn + w0] = refl * this.damp;
     uOut += (aFoot - refl) * Y[ns - 1] / Y[0];
     this.wIdx = (w0 + 1) & m;
     const y = this.out.process(uOut - this.lastU);
@@ -5383,8 +5385,9 @@ class VwCornemuse {
 // reed. Two lip settings per fingering, relaxed (first register) and firm (overblown); d.lips = { up: [8 numbers], gap, tilt, ms,
 // low: [p0, p1], high: [p0, p1], rows: [[f, q, opening, volume, breath, then the same five firm] x 8] }, rows by fingers
 // down from the top (0..7), f in Hz, metres, m^3. The register follows breath and lip together: firm once
-// pad (0..1) + tilt * lip passes the fingering's `up`, relaxed again `gap` below it (the fewer fingers, the harder to break); the lips take `ms` to move. dip: [factor, ms], the
-// breath dips for a moment when a sounding note changes register, as a light tongue: a held note otherwise sticks.
+// pad (0..1) + tilt * lip passes the fingering's `up`, relaxed again `gap` below it (the fewer fingers, the harder to break); the lips take `ms` to move. dip: [factor, ms, damp], the
+// breath dips for a moment when a sounding note changes register, as a light tongue: a held note otherwise sticks. damp (optional, 1 = none)
+// scales the waves at both ends of the bore during the dip: a long bore rings on with the old note for a tenth of a second.
 // ramp (optional): { stop, full, floor }, 8 numbers each. A relaxed note is silent under `stop` of the pad and as tuned from
 // `full`; between them the reed is starved, from `floor` (model pressure) up, so it speaks soft and flat.
 class VwShawm {
@@ -5426,6 +5429,7 @@ class VwShawm {
     const c = this.cur, g = this.fresh ? 1 : this.k;
     for (let j = 0; j < 5; j++) c[j] += (t[j] - c[j]) * g;
     this.fresh = false;
+    if (L.dip.length > 2) this.m.damp = this.dipN > 0 ? L.dip[2] : 1;
     if (this.dipN > 0) { this.dipN--; for (let j = 0; j < 4; j++) c[j] = t[j]; c[4] = t[4] * L.dip[0]; }   // the lips are there when the note restarts
     this.m.setLips(c[2], c[0], c[1], c[3]);
     this.modelBreath = c[4]; this.m.setBreath(c[4]);
@@ -5648,7 +5652,7 @@ const VW_BUILTIN_FILES = [
 // the hand-written entries in the model files (tools/instruments/null-test.js checks the page's own audio path).
 // A downloaded file goes through the same functions: vwInstallInstruments keeps the bundled file whenever another fails.
 const VW_SENSORS = ['T', 'L1', 'L2', 'L3', 'R1', 'R2', 'R3', 'R4', 'B'];
-const VW_ENGINE_VERSION = '1.8.0';   // 1.8.0: controls.lips.ramp; 1.7.0: controls.lips (shawms); 1.1.0: vw.flue/1 pipes (thumb-played holes, own wall losses); 1.2.0: a foot a sensor stops (controls.foot); 1.3.0: exciter.breath_power; 1.4.0: exciter.output_pressure, exciter.finger_loss; 1.5.0: exciter.breath_offset, exciter.jet_onset; 1.6.0: exciter.jet_poles_on_deflection, exciter.jet_post_ratio, exciter.output_flow, and a whistle's own output scale
+const VW_ENGINE_VERSION = '1.9.0';   // 1.9.0: lips.dip's third number (damp); 1.8.0: controls.lips.ramp; 1.7.0: controls.lips (shawms); 1.1.0: vw.flue/1 pipes (thumb-played holes, own wall losses); 1.2.0: a foot a sensor stops (controls.foot); 1.3.0: exciter.breath_power; 1.4.0: exciter.output_pressure, exciter.finger_loss; 1.5.0: exciter.breath_offset, exciter.jet_onset; 1.6.0: exciter.jet_poles_on_deflection, exciter.jet_post_ratio, exciter.output_flow, and a whistle's own output scale
 const VW_SCHEMA = [0, 2];   // major.minor of the format this loader reads (any 0.2.x; 0.2.1 added meta.folder; 0.2.3 controls.foot; 0.2.4 meta.page; 0.2.5 exciter.breath_power; 0.2.6 exciter.output_pressure, exciter.finger_loss; 0.2.7 exciter.breath_offset, exciter.jet_onset; 0.2.8 exciter.jet_poles_on_deflection, exciter.jet_post_ratio, exciter.output_flow; 0.2.9 meta.news)
 const VW_MODELS = ['vw.flue/1', 'vw.reed/1', 'vw.chanter/1'];   // the engines this build can play
 // Page keys of the bundled instruments, kept so saved choices, the help notes and the tests still find them.
@@ -5747,7 +5751,7 @@ function vwCheckInstrument(f, files = {}, sampleRate = VW_MIN_MODEL_RATE) {
     if (model !== 'vw.chanter/1' || f.drones) p.push('only a chanter without drones takes lips');
     if (fing.map((m) => m.sensor).join() !== 'L1,L2,L3,R1,R2,R3,R4' || f.holes.slice(0, 7).some((h, i) => h.id !== fing[i].hole)) p.push('lips need the holes L1 to R4, in order, first');
     if (!l || !Array.isArray(l.up) || l.up.length !== 8 || !l.up.every((v) => num(v) && v > 0) || !(l.gap > 0 && l.gap < 1) || !num(l.tilt) || !(l.ms >= 1 && l.ms <= 200) || !pair(l.low) || !pair(l.high)
-      || !Array.isArray(l.dip) || l.dip.length !== 2 || !(l.dip[0] >= 0 && l.dip[0] <= 1) || !(l.dip[1] >= 0 && l.dip[1] <= 200)
+      || !Array.isArray(l.dip) || ![2, 3].includes(l.dip.length) || !(l.dip[0] >= 0 && l.dip[0] <= 1) || !(l.dip[1] >= 0 && l.dip[1] <= 200) || (l.dip.length === 3 && !(l.dip[2] >= 0 && l.dip[2] <= 1))
       || !Array.isArray(l.relaxed) || l.relaxed.length !== 8 || !l.relaxed.every(row) || !Array.isArray(l.firm) || l.firm.length !== 8 || !l.firm.every(row)) p.push('bad lips');
     const eight = (a) => Array.isArray(a) && a.length === 8 && a.every((v) => num(v) && v > 0 && v < 2);
     if (l && l.ramp !== undefined && (!l.ramp || !eight(l.ramp.stop) || !eight(l.ramp.full) || !eight(l.ramp.floor)
@@ -5929,7 +5933,7 @@ function vwNativeDuduk(p, br, rawGain) {
 function vwNativeShawm(d, br, rawGain) {
   const l = d.lips;
   return vwNativeCornemuse(d, br, rawGain).replace('kind cornemuse', 'kind shawm')
-    + 'lipsUp ' + l.up.join(' ') + '\n' + (l.ramp ? 'lipsRamp ' + [...l.ramp.stop, ...l.ramp.full, ...l.ramp.floor].join(' ') + '\n' : '') + 'lips ' + [l.gap, l.tilt, l.ms, ...l.low, ...l.high, ...l.dip].join(' ') + '\n' + l.rows.map((r) => 'lipsRow ' + r.join(' ') + '\n').join('');
+    + 'lipsUp ' + l.up.join(' ') + '\n' + (l.ramp ? 'lipsRamp ' + [...l.ramp.stop, ...l.ramp.full, ...l.ramp.floor].join(' ') + '\n' : '') + 'lips ' + [l.gap, l.tilt, l.ms, ...l.low, ...l.high, l.dip[0], l.dip[1]].join(' ') + '\n' + (l.dip.length > 2 ? 'lipsDamp ' + l.dip[2] + '\n' : '') + l.rows.map((r) => 'lipsRow ' + r.join(' ') + '\n').join('');
 }
 function vwNativeCornemuse(d, br, rawGain) {
   const mm = 1e-3;

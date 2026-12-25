@@ -281,6 +281,7 @@ public:
         footFilt_.reset();
         out_ = DcBlock();
         lastU_ = breath_ = 0.f;
+        damp_ = 1.f;
         noise_ = 22222u;
         if (s.wallLoss > 0.f)
             for (int k = 0; k < ns_; ++k) {
@@ -316,6 +317,7 @@ public:
     float openness(int hole) const { return hole >= 0 && hole < nh_ ? open_[hole] : 0.f; }
     // Bag pressure as a fraction of the reed's closing pressure k H.
     void setBreath(float b) { breath_ = b < 0.f ? 0.f : b; }
+    void setDamp(float d) { damp_ = d; }   // 1 = none; scales the waves at both ends of the bore
     void setOpenness(int hole, float o, bool force = false) {
         if (hole < 0 || hole >= nh_) return;
         o = o < 0.f ? 0.f : (o > 1.f ? 1.f : o);
@@ -344,7 +346,7 @@ public:
         } else {
             float pm = breath_ * reed_.closingPressure();
             if (s_.noise > 0.f) pm *= 1.f + s_.noise * white();
-            right_[0].write(reed_.process(pm, lOut[0]));
+            right_[0].write(reed_.process(pm, lOut[0]) * damp_);
         }
         float uOut = 0.f;
         int hole = 0;
@@ -363,7 +365,7 @@ public:
         }
         const float aFoot = rOut[ns_ - 1];
         const float refl = footFilt_.process(aFoot);
-        left_[ns_ - 1].write(refl);
+        left_[ns_ - 1].write(refl * damp_);
         uOut += (aFoot - refl) * Y_[ns_ - 1] / Y_[0];
         const float y = out_.process(uOut - lastU_);
         lastU_ = uOut;
@@ -403,7 +405,7 @@ private:
     std::array<float, kChanterMaxHoles> open_{};
     Biquad footFilt_;
     DcBlock out_;
-    float lastU_ = 0.f, breath_ = 0.f;
+    float lastU_ = 0.f, breath_ = 0.f, damp_ = 1.f;
     bool valid_ = false;
     uint32_t noise_ = 22222u;
 };

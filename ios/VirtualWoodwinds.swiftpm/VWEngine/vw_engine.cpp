@@ -337,7 +337,7 @@ constexpr int kShawmStep = 16;
 constexpr float kShawmOnset = 0.04f;
 
 struct ShawmLips {
-    float up[8] = {}, gap = 0, tilt = 0, ms = 0, low[2] = {}, high[2] = {}, dip[2] = {}, ramp[3][8] = {};   // ramp: stop, full, floor
+    float up[8] = {}, gap = 0, tilt = 0, ms = 0, low[2] = {}, high[2] = {}, dip[2] = {}, damp = 1, ramp[3][8] = {};   // ramp: stop, full, floor
     bool hasRamp = false;
     int rows = 0;
     float row[8][10] = {};
@@ -395,6 +395,7 @@ struct ShawmVoice final : Voice {
         const float g = fresh ? 1.f : k;
         for (int j = 0; j < 5; ++j) cur[j] += (t[j] - cur[j]) * g;
         fresh = false;
+        m.setDamp(dipN > 0 ? L.damp : 1.f);
         if (dipN > 0) { --dipN; for (int j = 0; j < 4; ++j) cur[j] = t[j]; cur[4] = t[4] * L.dip[0]; }
         m.setLips(cur[2], cur[0], cur[1], cur[3]);
         m.setBreath(cur[4]);
@@ -735,6 +736,9 @@ int vw_engine_load(vw_engine* e, const char* text) {
             for (int j = 0; j < 24; ++j) { if (!(v[j] > 0)) return 0; lips.ramp[j / 8][j % 8] = (float)v[j]; }
             for (int j = 0; j < 8; ++j) if (!(lips.ramp[1][j] > lips.ramp[0][j])) return 0;
             lips.hasRamp = true;
+        } else if (key == "lipsDamp" && need(1)) {
+            if (!(v[0] >= 0 && v[0] <= 1)) return 0;
+            lips.damp = (float)v[0];
         } else if (key == "lipsUp" && need(8)) {
             for (int j = 0; j < 8; ++j) { if (!(v[j] > 0)) return 0; lips.up[j] = (float)v[j]; }
         } else if (key == "lipsRow" && need(10) && lips.rows < 8) {

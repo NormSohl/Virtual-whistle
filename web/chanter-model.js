@@ -146,7 +146,7 @@ class VwChanter {
     this.z0 = this.rho * this.c / S0;
     this.reed = new VwDoubleReed(rp, this.z0, this.rho, S.sampleRate);
     this.reed.setCavity(g.reedVolume * 1e-6 / (S0 * this.c));
-    this.out = new VwDc(); this.lastU = 0; this.breath = 0; this.noise = 22222 >>> 0;
+    this.out = new VwDc(); this.lastU = 0; this.breath = 0; this.damp = 1; this.noise = 22222 >>> 0;
     this.rOut = new Float64Array(this.ns); this.lOut = new Float64Array(this.ns);
   }
   radiusAt(x) {
@@ -190,7 +190,7 @@ class VwChanter {
     }
     let pm = this.breath * this.reed.closingPressure();
     if (this.s.noise > 0) pm *= 1 + this.s.noise * this.white();
-    R[w0] = this.reed.process(pm, lOut[0]);
+    R[w0] = this.reed.process(pm, lOut[0]) * this.damp;
     let uOut = 0, hole = 0;
     for (let n = 1, base = dn; n < ns; n++, base += dn) {
       const a = rOut[n - 1], b = lOut[n];
@@ -206,7 +206,7 @@ class VwChanter {
       R[base + w0] = pJ - b;
     }
     const aFoot = rOut[ns - 1], refl = this.footFilt.process(aFoot);
-    Lb[(ns - 1) * dn + w0] = refl;
+    Lb[(ns - 1) * dn + w0] = refl * this.damp;
     uOut += (aFoot - refl) * Y[ns - 1] / Y[0];
     this.wIdx = (w0 + 1) & m;
     const y = this.out.process(uOut - this.lastU);
@@ -341,8 +341,9 @@ class VwCornemuse {
 // reed. Two lip settings per fingering, relaxed (first register) and firm (overblown); d.lips = { up: [8 numbers], gap, tilt, ms,
 // low: [p0, p1], high: [p0, p1], rows: [[f, q, opening, volume, breath, then the same five firm] x 8] }, rows by fingers
 // down from the top (0..7), f in Hz, metres, m^3. The register follows breath and lip together: firm once
-// pad (0..1) + tilt * lip passes the fingering's `up`, relaxed again `gap` below it (the fewer fingers, the harder to break); the lips take `ms` to move. dip: [factor, ms], the
-// breath dips for a moment when a sounding note changes register, as a light tongue: a held note otherwise sticks.
+// pad (0..1) + tilt * lip passes the fingering's `up`, relaxed again `gap` below it (the fewer fingers, the harder to break); the lips take `ms` to move. dip: [factor, ms, damp], the
+// breath dips for a moment when a sounding note changes register, as a light tongue: a held note otherwise sticks. damp (optional, 1 = none)
+// scales the waves at both ends of the bore during the dip: a long bore rings on with the old note for a tenth of a second.
 // ramp (optional): { stop, full, floor }, 8 numbers each. A relaxed note is silent under `stop` of the pad and as tuned from
 // `full`; between them the reed is starved, from `floor` (model pressure) up, so it speaks soft and flat.
 class VwShawm {
@@ -384,6 +385,7 @@ class VwShawm {
     const c = this.cur, g = this.fresh ? 1 : this.k;
     for (let j = 0; j < 5; j++) c[j] += (t[j] - c[j]) * g;
     this.fresh = false;
+    if (L.dip.length > 2) this.m.damp = this.dipN > 0 ? L.dip[2] : 1;
     if (this.dipN > 0) { this.dipN--; for (let j = 0; j < 4; j++) c[j] = t[j]; c[4] = t[4] * L.dip[0]; }   // the lips are there when the note restarts
     this.m.setLips(c[2], c[0], c[1], c[3]);
     this.modelBreath = c[4]; this.m.setBreath(c[4]);

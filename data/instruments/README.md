@@ -53,6 +53,8 @@ so loading copies them and the sound stays bit-identical.
   breath and lip together (`up` per fingers down, `gap`, `tilt`), the lips take `ms`, and `dip` is a light tongue at a register change.
   0.2.11 added the optional `lips.ramp` (engine 1.8.0): `stop`, `full`, `floor`, 8 numbers each by fingers down. A relaxed note is
   silent under `stop` (of the pad) and as tuned from `full`; between them the reed is starved from `floor` up, soft and flat.
+  0.2.12 added an optional third number to `lips.dip` (engine 1.9.0): 0 to 1, scales the waves at both ends of the bore during
+  the dip, so a long bore stops ringing with the old note before the new register speaks.
 - `id`, `version`: the file's name and its own date version. The exporter gives a changed file a new one (today, then
   `.1`, `.2` for more changes the same day); an older version never replaces a newer one.
 - `engine.model`: `vw.flue/1` (whistle, web/whistle-model.js), `vw.reed/1` (duduk, web/reed-model.js), `vw.chanter/1` (cornemuse chanter and drones, web/chanter-model.js). A model whose sound changes gets a new number. `engine.min_engine`: oldest engine build that plays the file.
