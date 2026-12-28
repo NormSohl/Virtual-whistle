@@ -5,7 +5,7 @@
 // the hand-written entries in the model files (tools/instruments/null-test.js checks the page's own audio path).
 // A downloaded file goes through the same functions: vwInstallInstruments keeps the bundled file whenever another fails.
 const VW_SENSORS = ['T', 'L1', 'L2', 'L3', 'R1', 'R2', 'R3', 'R4', 'B'];
-const VW_ENGINE_VERSION = '1.10.0';   // 1.10.0: controls.sax; 1.9.0: lips.dip's third number (damp); 1.8.0: controls.lips.ramp; 1.7.0: controls.lips (shawms); 1.1.0: vw.flue/1 pipes (thumb-played holes, own wall losses); 1.2.0: a foot a sensor stops (controls.foot); 1.3.0: exciter.breath_power; 1.4.0: exciter.output_pressure, exciter.finger_loss; 1.5.0: exciter.breath_offset, exciter.jet_onset; 1.6.0: exciter.jet_poles_on_deflection, exciter.jet_post_ratio, exciter.output_flow, and a whistle's own output scale
+const VW_ENGINE_VERSION = '1.11.0';   // 1.11.0: exciter.breath_curve; 1.10.0: controls.sax; 1.9.0: lips.dip's third number (damp); 1.8.0: controls.lips.ramp; 1.7.0: controls.lips (shawms); 1.1.0: vw.flue/1 pipes (thumb-played holes, own wall losses); 1.2.0: a foot a sensor stops (controls.foot); 1.3.0: exciter.breath_power; 1.4.0: exciter.output_pressure, exciter.finger_loss; 1.5.0: exciter.breath_offset, exciter.jet_onset; 1.6.0: exciter.jet_poles_on_deflection, exciter.jet_post_ratio, exciter.output_flow, and a whistle's own output scale
 const VW_SCHEMA = [0, 2];   // major.minor of the format this loader reads (any 0.2.x; 0.2.1 added meta.folder; 0.2.3 controls.foot; 0.2.4 meta.page; 0.2.5 exciter.breath_power; 0.2.6 exciter.output_pressure, exciter.finger_loss; 0.2.7 exciter.breath_offset, exciter.jet_onset; 0.2.8 exciter.jet_poles_on_deflection, exciter.jet_post_ratio, exciter.output_flow; 0.2.9 meta.news)
 const VW_MODELS = ['vw.flue/1', 'vw.reed/1', 'vw.chanter/1'];   // the engines this build can play
 // Page keys of the bundled instruments, kept so saved choices, the help notes and the tests still find them.
@@ -59,6 +59,8 @@ function vwCheckInstrument(f, files = {}, sampleRate = VW_MIN_MODEL_RATE) {
   if (f.exciter.breath_power !== undefined && !(num(f.exciter.breath_power) && f.exciter.breath_power > 0 && f.exciter.breath_power <= 4)) p.push('bad breath_power');
   if (f.exciter.output_pressure !== undefined && typeof f.exciter.output_pressure !== 'boolean') p.push('bad output_pressure');
   if (f.exciter.finger_loss !== undefined && !(num(f.exciter.finger_loss) && f.exciter.finger_loss >= 0 && f.exciter.finger_loss <= 50)) p.push('bad finger_loss');
+  const bc = f.exciter.breath_curve;   // engine 1.11.0
+  if (bc !== undefined && !(bc && num(bc.start) && bc.start > 0.04 && bc.start < 1 && num(bc.from) && bc.from >= 0 && bc.from < 1 && num(bc.lin) && bc.lin > 0 && num(bc.quad) && bc.quad >= 0)) p.push('bad breath_curve');
   if (f.exciter.breath_offset !== undefined && !(num(f.exciter.breath_offset) && f.exciter.breath_offset >= 0 && f.exciter.breath_offset < 1)) p.push('bad breath_offset');
   if (f.exciter.jet_onset !== undefined && !(num(f.exciter.jet_onset) && f.exciter.jet_onset >= 0 && f.exciter.jet_onset <= 10)) p.push('bad jet_onset');
   if (f.exciter.jet_poles_on_deflection !== undefined && ![0, 1, 2].includes(f.exciter.jet_poles_on_deflection)) p.push('bad jet_poles_on_deflection');
@@ -216,6 +218,7 @@ function vwPageEntry(f, files = {}) {
         ...(X.output_pressure ? { outputPressure: true } : {}),
         ...(X.finger_loss ? { fingerLoss: X.finger_loss } : {}),
         ...(X.breath_offset ? { breathOffset: X.breath_offset } : {}),
+        ...(X.breath_curve ? { breathStart: X.breath_curve.start, breathFrom: X.breath_curve.from, breathLin: X.breath_curve.lin, breathQuad: X.breath_curve.quad } : {}),
         ...(X.jet_onset ? { jetOnset: X.jet_onset } : {}),
         ...(X.jet_poles_on_deflection ? { jetPolesOnDeflection: X.jet_poles_on_deflection } : {}),
         ...(X.jet_post_ratio ? { jetPostRatio: X.jet_post_ratio } : {}),

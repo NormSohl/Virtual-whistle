@@ -645,7 +645,8 @@ void vw_engine_flue_param(vw_engine* e, const char* name, double v) {
         {"jetRatio", &e->s.jetRatio}, {"jetReflection", &e->s.jetReflection}, {"jetGain", &e->s.jetGain},
         {"noiseGain", &e->s.noiseGain}, {"jetOffset", &e->s.jetOffset}, {"jetCutoffHz", &e->s.jetCutoffHz},
         {"jetStrouhal", &e->s.jetStrouhal}, {"maxPressurePa", &e->s.maxPressurePa}, {"breathPower", &e->s.breathPower}, {"jetDelayRise", &e->s.jetDelayRise},
-        {"wallLoss", &e->s.wallLoss}, {"fingerLoss", &e->s.fingerLoss}, {"breathOffset", &e->s.breathOffset}, {"jetOnset", &e->s.jetOnset},
+        {"wallLoss", &e->s.wallLoss}, {"fingerLoss", &e->s.fingerLoss}, {"breathOffset", &e->s.breathOffset}, {"breathStart", &e->s.breathStart}, {"breathFrom", &e->s.breathFrom},
+        {"breathLin", &e->s.breathLin}, {"breathQuad", &e->s.breathQuad}, {"jetOnset", &e->s.jetOnset},
         {"jetPostRatio", &e->s.jetPostRatio},   // Generation D's refit jet (2026-12-19)
     };
     for (auto& x : floats) if (std::strcmp(name, x.k) == 0) { *x.p = f; return; }

@@ -305,6 +305,9 @@ struct Settings {
     bool outputPressure = false;  // true: sound = window pressure; false: its rate of change
     float fingerLoss = 0.f;       // loss while a finger is part way over a hole (0 none; unused)
     float breathOffset = 0.f;     // breath below this gives no pressure (the three-hole pipes use 0.15)
+    // breath = breathStart + breathLin x + breathQuad x^2, x = jet speed (of full) above breathFrom; silent under breathStart.
+    // 0: breathPower and breathOffset instead (the three-hole pipes use the curve).
+    float breathStart = 0.f, breathFrom = 0.f, breathLin = 1.f, breathQuad = 0.f;
     float jetOnset = 0.f;         // F dU part of the jet's flow source, a tongued start's kick (0 off; the pipes use 1)
     int jetPolesOnDeflection = 0; // jetStrouhal poles on the jet's deflection, before the labium (model 2; 0: all on the flow)
     float jetPostRatio = 0.f;     // >0: the split flow's own two poles at this many times the jetStrouhal edge (model 2)
@@ -418,6 +421,13 @@ public:
     // Breath 0..1 (fraction of maxPressurePa).
     void setBreath(float b) {
         breath_ = b < 0.f ? 0.f : b;
+        if (s_.breathStart > 0.f) {
+            const float x = breath_ > s_.breathStart ? breath_ - s_.breathStart : 0.f, a = s_.breathLin, c = s_.breathQuad;
+            blowing_ = breath_ >= s_.breathStart - (blowing_ ? kBreathHold : 0.f);
+            const float w = s_.breathFrom + (c > 1e-6f ? (std::sqrt(a * a + 4.f * c * x) - a) / (2.f * c) : x / a);
+            pBreath_ = blowing_ ? w * w : 0.f;
+            return;
+        }
         const float bo = breath_ - s_.breathOffset;   // breathOffset: breath the pipe needs before it feels pressure
         pBreath_ = bo <= 0.f ? 0.f : s_.breathPower == 1.f ? bo : std::pow(bo, s_.breathPower);
     }
@@ -687,6 +697,8 @@ private:
     DelayLine<kJetN> jetDelay_;
     DcBlock dc_;
     float breath_ = 0.f, pBreath_ = 0.f, lastWin_ = 0.f;
+    static constexpr float kBreathHold = 0.04f;   // JS VW_BREATH_HOLD
+    bool blowing_ = false;
     float jetLp_ = 0.f, jetLpCoef_ = 0.f;
     float lastTopOut_ = 0.f, lastSplit_ = 0.f, lastUjet_ = 0.f, lastBreathForLp_ = -1.f, jetLp2_ = 0.f;
     float etaLp_ = 0.f, etaLp2_ = 0.f, postCoef_ = 1.f, lastBreathForPost_ = -1.f, lastQ_ = 0.f, tauRad_ = 0.f;

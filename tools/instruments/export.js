@@ -78,6 +78,7 @@ const PAGES = {
 const write = (o) => {
   if (FOLDERS[o.id]) o.meta = Object.fromEntries(Object.entries(o.meta).flatMap(([k, v]) => (k === 'name' ? [[k, v], ['folder', FOLDERS[o.id]]] : [[k, v]])));
   if (PAGES[o.id]) o.meta = Object.fromEntries(Object.entries(o.meta).flatMap(([k, v]) => (k === 'folder' ? [[k, v], ['page', VW_SITE + PAGES[o.id]]] : [[k, v]])));
+  if (o.exciter && o.exciter.breath_curve) o.schema_version = '0.2.14';   // 0.2.14: exciter.breath_curve
   if (NEWS[o.id]) { o.meta.news = NEWS[o.id]; o.schema_version = '0.2.9'; }
   stamp(o);
   fs.writeFileSync(path.join(out, o.id + '.json'), fmt(o) + '\n'); files.push(o);
@@ -129,7 +130,7 @@ function pipe(id, key, version, meta, t, settings, rawPeak, chart) {
   const holes = t.fromFoot.map((p, i) => ({ id: ids[i], pos_mm: t.length - p, dia_mm: t.dia[i], chimney_mm: t.wall, side: sides[i] }));
   const sensorPattern = (p3) => { const a = Array(9).fill('-'); I.sensors.forEach((sn, i) => { a[SENS.indexOf(sn)] = p3[i]; }); return a.join(''); };
   return Object.assign(head(id, version, 'vw.flue/1', meta), {
-    engine: { model: 'vw.flue/1', min_engine: s.breathOffset || s.jetOnset ? '1.5.0' : s.outputPressure || s.fingerLoss ? '1.4.0' : s.breathPower !== 1 ? '1.3.0' : '1.1.0' },
+    engine: { model: 'vw.flue/1', min_engine: s.breathStart ? '1.11.0' : s.breathOffset || s.jetOnset ? '1.5.0' : s.outputPressure || s.fingerLoss ? '1.4.0' : s.breathPower !== 1 ? '1.3.0' : '1.1.0' },
     air: { temp_c: s.tempC, dispersion: s.dispersion, wall_loss: s.wallLoss, wall_loss_mode: 'always' },
     bore: { origin: 'window', profile_mm: [[0, t.bore], [t.length, t.bore]] },
     holes,
@@ -138,8 +139,8 @@ function pipe(id, key, version, meta, t, settings, rawPeak, chart) {
       noise_gain: s.noiseGain, jet_offset: s.jetOffset, jet_strouhal: s.jetStrouhal, jet_lowpass_order: s.jetLpOrder,
       jet_cutoff_hz: s.jetCutoffHz, jet_delay_rise: s.jetDelayRise, foot_loss: s.footLoss, radiation: s.radiation,
       // engine 1.3.0: mouth pressure = max_pressure_pa * breath^breath_power; 1.4.0 output_pressure: sound = window pressure, finger_loss: loss while a finger is part way over a hole
-      breath_power: s.breathPower, output_pressure: s.outputPressure, finger_loss: s.fingerLoss,
-      breath_offset: s.breathOffset, jet_onset: s.jetOnset },
+      ...(s.breathStart ? {} : { breath_power: s.breathPower }), output_pressure: s.outputPressure, finger_loss: s.fingerLoss,
+      ...(s.breathStart ? { breath_curve: { start: s.breathStart, from: s.breathFrom, lin: s.breathLin, quad: s.breathQuad } } : { breath_offset: s.breathOffset }), jet_onset: s.jetOnset },
     controls: {
       holes: holes.map((h, i) => ({ hole: h.id, sensor: I.sensors[i], curve: [[0, 0], [1, 1]] })),
       breath: { unit: 'max_pressure', gate_pa: 8, pad_max: 1.25 },   // no curve: the pad value goes to the jet as is

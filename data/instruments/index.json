@@ -1,7 +1,7 @@
 {
   "format": "vw-index",
   "schema_version": "0.2.8",
-  "updated": "2026-12-19",
+  "updated": "2026-12-27",
   "instruments": [
     {
       "id": "generation-d",
@@ -33,73 +33,73 @@
     },
     {
       "id": "tabor-pipe-d-potter",
-      "version": "2026.12.14",
+      "version": "2026.12.27",
       "name": "Ivory tabor pipe in D, by Potter (English fingering)",
       "folder": ["Three-hole pipes"],
       "page": "https://www.sohl.com/2026/11/30/playing-virtual-woodwind/three-hole-pipes/#ivory-tabor-pipe-in-d-by-potter",
       "role": "playable",
-      "schema_version": "0.2.8",
+      "schema_version": "0.2.14",
       "model": "vw.flue/1",
-      "min_engine": "1.5.0",
+      "min_engine": "1.11.0",
       "url": "tabor-pipe-d-potter.json",
-      "bytes": 3204,
-      "sha256": "013874d7b72e9106c53f610e936ab58716502147fa90682882833e9399230bb1"
+      "bytes": 3234,
+      "sha256": "568da127b4752e5478fa75db7e4261e82a754bff9994f2e5fe8fb3c481cca677"
     },
     {
       "id": "tabor-pipe-d-kennedy",
-      "version": "2026.12.14",
+      "version": "2026.12.27",
       "name": "Kennedy 'Bampton' pipe in D, A 440 (English fingering)",
       "folder": ["Three-hole pipes"],
       "page": "https://www.sohl.com/2026/11/30/playing-virtual-woodwind/three-hole-pipes/#kennedy-bampton-pipe-in-d",
       "role": "playable",
-      "schema_version": "0.2.8",
+      "schema_version": "0.2.14",
       "model": "vw.flue/1",
-      "min_engine": "1.5.0",
+      "min_engine": "1.11.0",
       "url": "tabor-pipe-d-kennedy.json",
-      "bytes": 3268,
-      "sha256": "07af629a4dc1d3b225c9af76e289a070585e26ac9909db688bf973b4ea54ea4e"
+      "bytes": 3302,
+      "sha256": "8a1926f9afd0c34f5f5d8f316629e08d7ca46d802f51656feb743b9bd6044ef9"
     },
     {
       "id": "tabor-pipe-d-kennedy-authentic",
-      "version": "2026.12.18",
+      "version": "2026.12.27",
       "name": "Kennedy 'Bampton' pipe in D, authentic (English fingering)",
       "folder": ["Three-hole pipes"],
       "page": "https://www.sohl.com/2026/11/30/playing-virtual-woodwind/three-hole-pipes/#kennedy-bampton-pipe-in-d",
       "role": "playable",
-      "schema_version": "0.2.8",
+      "schema_version": "0.2.14",
       "model": "vw.flue/1",
-      "min_engine": "1.5.0",
+      "min_engine": "1.11.0",
       "url": "tabor-pipe-d-kennedy-authentic.json",
-      "bytes": 3271,
-      "sha256": "df27fff684179e6d1e9dc62d98943bcf1e0a27ea403cfaa17c340a0555625295"
+      "bytes": 3302,
+      "sha256": "985f4fab8ce4238e651e151db3643c4d528c110a6e2ca32a2bdf0d13090ec119"
     },
     {
       "id": "galoubet-a-fabre",
-      "version": "2026.12.18",
+      "version": "2026.12.27",
       "name": "Galoubet in A, by M. Fabre, A 440 (French fingering)",
       "folder": ["Three-hole pipes"],
       "page": "https://www.sohl.com/2026/11/30/playing-virtual-woodwind/three-hole-pipes/#galoubet-in-a-by-m-fabre",
       "role": "playable",
-      "schema_version": "0.2.8",
+      "schema_version": "0.2.14",
       "model": "vw.flue/1",
-      "min_engine": "1.5.0",
+      "min_engine": "1.11.0",
       "url": "galoubet-a-fabre.json",
-      "bytes": 3127,
-      "sha256": "63994d1f6ccb2ad6b6dcc13d4acca5d4793169f185a1107c6f45b9afbaf8d7a6"
+      "bytes": 3159,
+      "sha256": "16cc86185ac9fbb2173eb62c78ee69504c0c00ca8dff19f150d98a8163eee03d"
     },
     {
       "id": "galoubet-a-fabre-authentic",
-      "version": "2026.12.18",
+      "version": "2026.12.27",
       "name": "Galoubet in A, by M. Fabre, authentic (French fingering)",
       "folder": ["Three-hole pipes"],
       "page": "https://www.sohl.com/2026/11/30/playing-virtual-woodwind/three-hole-pipes/#galoubet-in-a-by-m-fabre",
       "role": "playable",
-      "schema_version": "0.2.8",
+      "schema_version": "0.2.14",
       "model": "vw.flue/1",
-      "min_engine": "1.5.0",
+      "min_engine": "1.11.0",
       "url": "galoubet-a-fabre-authentic.json",
-      "bytes": 3049,
-      "sha256": "9d6a5360f6eaa59f5d613ce9e0a49d6c1eab34a87e269583825ea08f09ebd6e9"
+      "bytes": 3078,
+      "sha256": "5e7887e714eb8053ae8664990706d231eb262aca91a74a99f62373f4628b818a"
     },
     {
       "id": "willow-flute-d",

@@ -34,13 +34,13 @@ so loading copies them and the sound stays bit-identical.
   0.2.3 added `controls.foot` (a foot a sensor stops, the willow flutes). 0.2.4 added the optional `meta.page`.
   0.2.5 added the optional `exciter.breath_power` on `vw.flue/1` (engine 1.3.0): mouth pressure = `max_pressure_pa` x
   breath^`breath_power` (1 if absent). The willow flutes use 2, so breath sets the jet's speed and each harmonic gets
-  about the same share of the breath; so do the three-hole pipes.
+  about the same share of the breath.
   0.2.6 added the optional `exciter.output_pressure` on `vw.flue/1` (engine 1.4.0): true makes the sound the window's
   pressure, not its rate of change (false if absent), and `exciter.finger_loss`: a loss while a finger is part way over a
   hole, a shunt conductance `finger_loss` x 4 o (1 - o) times the bore's (0 if absent). The three-hole pipes use `output_pressure`.
   0.2.7 added the optional `exciter.breath_offset` and `exciter.jet_onset` on `vw.flue/1` (engine 1.5.0): mouth pressure =
   `max_pressure_pa` x (breath - `breath_offset`)^`breath_power`, none below the offset (0 if absent); `jet_onset` scales the
-  F dU part of the jet's flow source, a kick as the jet's speed changes (0 if absent). The three-hole pipes use 0.15 and 1.
+  F dU part of the jet's flow source, a kick as the jet's speed changes (0 if absent). The three-hole pipes use `jet_onset` 1 (and used `breath_offset` 0.15 until 0.2.14).
   0.2.8 added the optional `exciter.jet_poles_on_deflection`, `exciter.jet_post_ratio` and `exciter.output_flow` on
   `vw.flue/1` (engine 1.6.0): how many of the `jet_strouhal` poles act on the jet's deflection before the labium splits the
   flow (0 if absent: all on the split flow); `jet_post_ratio` > 0 gives the split flow two poles of its own at that many
@@ -87,6 +87,11 @@ the numbers the engines' own breath functions give.
 Fingering patterns (`warbl9`) are nine characters in the order T L1 L2 L3 R1 R2 R3 R4 B (thumb, left, right, bell):
 `x` covered, `o` open, `h` half, `-` either.
 
+- 0.2.14 added the optional `exciter.breath_curve` on `vw.flue/1` (engine 1.11.0), in place of `breath_power` and
+  `breath_offset`: { `start`, `from`, `lin`, `quad` }. breath = `start` + `lin` x + `quad` x^2, where x is the jet's speed
+  (a fraction of the speed at `max_pressure_pa`) above `from`; the pipe is silent under `start` (a sounding note holds 0.04
+  further down). It skips the registers under the first one played and shares out the breath among the rest. The
+  three-hole pipes use it.
 - 0.2.13 added `controls.sax` (engine 1.10.0), a saxophone on `vw.chanter/1`. In `controls.holes` a pad may name several fingers
   that each close it (`sensors`), `octave: "low"` / `"high"` marks the two octave holes, `"shut"` a pad the octave key closes, and
   `fixed: 1` a vent. `controls.sax`: `octave_key` (`covered`: on while the thumb hole is covered, or `open`), `high_from` (the finger
