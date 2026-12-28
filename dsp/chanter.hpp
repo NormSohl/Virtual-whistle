@@ -176,7 +176,7 @@ private:
     float zc_ = 0, alpha_ = 1, pc1_ = 0, dc1_ = 0;
 };
 
-constexpr int kChanterMaxHoles = 12;
+constexpr int kChanterMaxHoles = 16;
 constexpr int kChanterMaxProfile = 40;
 constexpr int kChanterMaxSeg = 96;
 

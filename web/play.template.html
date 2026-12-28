@@ -1186,7 +1186,7 @@ function applyInstrument() {
   // On the duduks the lip bends the note; on the shawms it firms the reed, which helps the note overblow.
   const firms = VW_INSTRUMENTS[inst].lipKind === 'register';
   lipZero = null; lipTilt = 0;
-  document.getElementById('lipPlayText').textContent = firms ? 'Lip on the reed (up is firm and overblows sooner, down is relaxed and stays low)' : 'Lip bend (down flattens up to 2 semitones, up tightens a little sharp)';
+  document.getElementById('lipPlayText').textContent = firms ? 'Lip on the reed (up is firm and overblows sooner, down is relaxed and stays low)' : VW_INSTRUMENTS[inst].lipKind === 'sax' ? 'Lip bend (down flattens a little)' : 'Lip bend (down flattens up to 2 semitones, up tightens a little sharp)';
   document.getElementById('lipTiltText').textContent = firms ? 'Lip from the WARBL (right is firm)' : 'Bend from the WARBL';
   document.getElementById('lipTiltOpt').textContent = firms ? 'Tilt (Y): end up firms the reed' : 'Tilt (Y): end down bends down';
   document.body.classList.toggle('has-lip', !!VW_INSTRUMENTS[inst].lip);   // not 'lip': .lip is the slider-row class

@@ -407,6 +407,82 @@ struct ShawmVoice final : Voice {
     }
 };
 
+// ---- the saxophones (VwSax): one reed on a wide cone, linked pads, two octave holes on the thumb
+constexpr int kSaxRows = 10;
+constexpr float kSaxPadMs = 5.6f, kSaxLevelMs = 12.f;
+
+struct SaxSpec {
+    int pads = 0, rows = 0, first = 0, highFrom = 0;   // rows: bit 0 semis, 1 low, 2 high read
+    int mask[vw::kChanterMaxHoles] = {}, vent[vw::kChanterMaxHoles] = {};
+    bool shut[vw::kChanterMaxHoles] = {}, covered = true, have = false;
+    float semi[3][kSaxRows] = {};
+    float onset[2] = {}, breath[2] = {}, slope = 0, attack = 0, release = 0, dip[2] = {}, restDamp = 1, bend[2] = {}, level = 1;
+};
+
+struct SaxVoice final : Voice {
+    SaxSpec S;
+    vw::Chanter m;
+    vw::DoubleReedParams rp;
+    float volume = 0, padMax = 1.25f, sr = 96000, t[10] = {}, o[vw::kChanterMaxHoles] = {};
+    float pad = 0, lip = 0, s = 0, h = 0, g = 0, cv = 1, lv = 0, kA = 0, kR = 0, kP = 0, kL = 0;
+    bool on = false, oct = false, high = false, fresh = true;
+    int n = 0, dipN = 0;
+
+    bool init(const PipeSpec& p, const SaxSpec& spec, float pm) {
+        S = spec; padMax = pm; rp = p.rp; volume = p.g.reedVolume; sr = p.s.sampleRate;
+        if (!m.init(p.g, p.rp, p.s) || m.numHoles() != S.pads) return false;
+        const auto k = [&](float ms) { return (float)(1 - std::exp(-kShawmStep / (ms * 1e-3 * sr))); };
+        kA = k(S.attack); kR = k(S.release); kP = k(kSaxPadMs); kL = k(kSaxLevelMs);
+        return true;
+    }
+    int numHoles() const override { return 10; }
+    void setOpenness(int i, float v, bool) override { if (i >= 0 && i < 9) t[i] = v; }
+    void setBreath(float b) override { pad = std::fmin(1.f, std::fmax(0.f, b) / padMax); }
+    void setLip(float l) override { lip = std::isfinite(l) ? std::fmax(-1.f, std::fmin(1.f, l)) : 0.f; }
+    int vents() const { return oct ? (high ? 2 : 1) : 0; }
+    void move() {
+        const float u = (t[0] + t[1]) / 2;
+        const int was = vents();
+        if (S.covered ? u < 0.35f : u > 0.65f) oct = true; else if (S.covered ? u > 0.65f : u < 0.35f) oct = false;
+        const float hf = t[2 + S.highFrom];
+        if (hf > 0.6f) high = true; else if (hf < 0.4f) high = false;
+        if (vents() != was && on) dipN = (int)std::lround(S.dip[0] * 1e-3 * sr / kShawmStep);
+        const float kp = fresh ? 1.f : kP, so = oct ? 1.f : 0.f, ho = high ? 1.f : 0.f;
+        s += (so - s) * kp; h += (ho - h) * kp;
+        if (std::fabs(s - so) < 0.004f) s = so;
+        if (std::fabs(h - ho) < 0.004f) h = ho;
+        int row = -1;
+        for (int i = 0; i < S.pads; ++i) {
+            float v = 1.f;
+            if (S.vent[i]) v = s * (S.vent[i] == 2 ? h : 1 - h);
+            else {
+                for (int j = 0; j < 7; ++j) if (S.mask[i] >> j & 1) v = std::fmin(v, t[2 + j]);
+                if (S.shut[i]) v *= 1 - s;
+            }
+            if (v != o[i] || fresh) { o[i] = v; m.setOpenness(i, v, fresh); }
+            if (!S.vent[i] && row < 0 && (v > 0.5f || (S.shut[i] && s > 0.5f && !(t[2] < 0.5f || t[3] < 0.5f)))) row = i - S.first;
+        }
+        row = row < 0 ? kSaxRows - 1 : std::min(kSaxRows - 1, row);
+        const float semi = S.semi[0][row] + (oct ? 12.f : 0.f);
+        if (pad > S.onset[0]) on = true; else if (pad < S.onset[1]) on = false;
+        const float x = std::fmin(1.f, std::fmax(0.f, (pad - S.onset[0]) / (1 - S.onset[0])));
+        const float tg = on ? S.breath[0] + (S.breath[1] - S.breath[0]) * x + S.slope * (semi - 12) : 0.f;
+        g += (tg - g) * (tg > g ? kA : kR);
+        cv += (S.semi[oct ? 2 : 1][row] * (1 - (lip > 0 ? S.bend[0] : S.bend[1]) * lip) - cv) * kp;
+        lv += (S.level + (1 - S.level) * x - lv) * (fresh ? 1.f : kL);
+        fresh = false;
+        m.setDamp(dipN > 0 ? S.dip[1] : (!on && g < 0.12f ? S.restDamp : 1.f));
+        m.setLips(rp.opening, rp.freqHz, rp.q, volume * cv);
+        m.setBreath(dipN > 0 ? 0.f : g);
+        if (dipN > 0) --dipN;
+    }
+    float process() override {
+        if (n == 0) move();
+        if (++n == kShawmStep) n = 0;
+        return m.process() * lv;
+    }
+};
+
 int64_t nowNs() {
     return std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
@@ -662,6 +738,7 @@ int vw_engine_load(vw_engine* e, const char* text) {
     duduk->s.sampleRate = mfs;
     PipeSpec pipes[3];   // main, drone, petit
     ShawmLips lips;
+    SaxSpec sax;
     for (auto& q : pipes) { q.s.sampleRate = mfs; q.g.mergeCylinders = true; }
     bool thumbLinear = false, bellPlayed = true;
     int part = 0, fingers = 0, rows = 0;
@@ -745,6 +822,21 @@ int vw_engine_load(vw_engine* e, const char* text) {
             for (int j = 0; j < 10; ++j) { if (!(v[j] > 0)) return 0; lips.row[lips.rows][j] = (float)v[j]; }
             ++lips.rows;
         }
+        else if (key == "saxPad" && need(3) && sax.pads < vw::kChanterMaxHoles) {   // finger mask, shut by the octave key, vent
+            const int i = sax.pads++;
+            sax.mask[i] = (int)v[0]; sax.shut[i] = v[1] != 0; sax.vent[i] = (int)v[2];
+            if (sax.mask[i] < 0 || sax.mask[i] > 127 || sax.vent[i] < 0 || sax.vent[i] > 2) return 0;
+        } else if (key == "saxRow" && need(kSaxRows + 1) && v[0] >= 0 && v[0] <= 2) {
+            const int r = (int)v[0];
+            for (int j = 0; j < kSaxRows; ++j) { if (!(v[j + 1] >= 0)) return 0; sax.semi[r][j] = (float)v[j + 1]; }
+            sax.rows |= 1 << r;
+        } else if (key == "sax" && need(16)) {
+            sax.first = (int)v[0]; sax.highFrom = (int)v[1]; sax.covered = v[2] != 0;
+            sax.onset[0] = (float)v[3]; sax.onset[1] = (float)v[4]; sax.breath[0] = (float)v[5]; sax.breath[1] = (float)v[6]; sax.slope = (float)v[7];
+            sax.attack = (float)v[8]; sax.release = (float)v[9]; sax.dip[0] = (float)v[10]; sax.dip[1] = (float)v[11]; sax.restDamp = (float)v[12];
+            sax.bend[0] = (float)v[13]; sax.bend[1] = (float)v[14]; sax.level = (float)v[15];
+            sax.have = sax.first >= 0 && sax.highFrom >= 0 && sax.highFrom < 7 && sax.attack > 0 && sax.release > 0 && sax.onset[0] < 1;
+        }
         else if (key == "warbl" && need(2)) { thumbLinear = v[0] != 0; bellPlayed = v[1] != 0; }
         else return 0;   // a line this engine doesn't know: refuse rather than play something else
     }
@@ -766,6 +858,11 @@ int vw_engine_load(vw_engine* e, const char* text) {
         if (fingers != 7 || pipes[0].g.numHoles < 7 || lips.rows != 8 || !(lips.ms > 0) || !(lips.up[0] > 0) || !(lips.gap > 0)) return 0;
         auto c = std::make_unique<ShawmVoice>();
         if (!c->init(pipes[0], lips, fingers, curve.pad)) return 0;
+        voice = std::move(c);
+    } else if (kind == "sax") {
+        if (!sax.have || sax.rows != 7 || sax.pads != pipes[0].g.numHoles) return 0;
+        auto c = std::make_unique<SaxVoice>();
+        if (!c->init(pipes[0], sax, curve.pad)) return 0;
         voice = std::move(c);
     } else {
         return 0;

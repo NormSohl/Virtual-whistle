@@ -87,6 +87,15 @@ the numbers the engines' own breath functions give.
 Fingering patterns (`warbl9`) are nine characters in the order T L1 L2 L3 R1 R2 R3 R4 B (thumb, left, right, bell):
 `x` covered, `o` open, `h` half, `-` either.
 
+- 0.2.13 added `controls.sax` (engine 1.10.0), a saxophone on `vw.chanter/1`. In `controls.holes` a pad may name several fingers
+  that each close it (`sensors`), `octave: "low"` / `"high"` marks the two octave holes, `"shut"` a pad the octave key closes, and
+  `fixed: 1` a vent. `controls.sax`: `octave_key` (`covered`: on while the thumb hole is covered, or `open`), `high_from` (the finger
+  whose lifting changes to the upper octave hole), `semitones`, `cavity_low`, `cavity_high` (10 numbers, for the first open pad from the
+  top: its note, and the scale of the mouthpiece volume in each octave), `onset` (pad on, off), `breath` and `breath_slope` (reed
+  pressure over the pad, in closing pressures), `attack_ms`, `release_ms`, `dip` (ms, damp) at a register change, `rest_damp`,
+  `bend` (lip up, down) and `level_min` (loudness of the lightest breath). A note starts only past the onset and then as from the
+  tongue: a swell from nothing would jump up an octave.
+
 ## Downloads to the iPad app
 
 `bash tools/instruments/publish.sh` (on the Mac) puts these files at https://woodwind.sohl.com/instruments/. The app asks

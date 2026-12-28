@@ -5,7 +5,7 @@
 // the hand-written entries in the model files (tools/instruments/null-test.js checks the page's own audio path).
 // A downloaded file goes through the same functions: vwInstallInstruments keeps the bundled file whenever another fails.
 const VW_SENSORS = ['T', 'L1', 'L2', 'L3', 'R1', 'R2', 'R3', 'R4', 'B'];
-const VW_ENGINE_VERSION = '1.9.0';   // 1.9.0: lips.dip's third number (damp); 1.8.0: controls.lips.ramp; 1.7.0: controls.lips (shawms); 1.1.0: vw.flue/1 pipes (thumb-played holes, own wall losses); 1.2.0: a foot a sensor stops (controls.foot); 1.3.0: exciter.breath_power; 1.4.0: exciter.output_pressure, exciter.finger_loss; 1.5.0: exciter.breath_offset, exciter.jet_onset; 1.6.0: exciter.jet_poles_on_deflection, exciter.jet_post_ratio, exciter.output_flow, and a whistle's own output scale
+const VW_ENGINE_VERSION = '1.10.0';   // 1.10.0: controls.sax; 1.9.0: lips.dip's third number (damp); 1.8.0: controls.lips.ramp; 1.7.0: controls.lips (shawms); 1.1.0: vw.flue/1 pipes (thumb-played holes, own wall losses); 1.2.0: a foot a sensor stops (controls.foot); 1.3.0: exciter.breath_power; 1.4.0: exciter.output_pressure, exciter.finger_loss; 1.5.0: exciter.breath_offset, exciter.jet_onset; 1.6.0: exciter.jet_poles_on_deflection, exciter.jet_post_ratio, exciter.output_flow, and a whistle's own output scale
 const VW_SCHEMA = [0, 2];   // major.minor of the format this loader reads (any 0.2.x; 0.2.1 added meta.folder; 0.2.3 controls.foot; 0.2.4 meta.page; 0.2.5 exciter.breath_power; 0.2.6 exciter.output_pressure, exciter.finger_loss; 0.2.7 exciter.breath_offset, exciter.jet_onset; 0.2.8 exciter.jet_poles_on_deflection, exciter.jet_post_ratio, exciter.output_flow; 0.2.9 meta.news)
 const VW_MODELS = ['vw.flue/1', 'vw.reed/1', 'vw.chanter/1'];   // the engines this build can play
 // Page keys of the bundled instruments, kept so saved choices, the help notes and the tests still find them.
@@ -109,6 +109,17 @@ function vwCheckInstrument(f, files = {}, sampleRate = VW_MIN_MODEL_RATE) {
     const eight = (a) => Array.isArray(a) && a.length === 8 && a.every((v) => num(v) && v > 0 && v < 2);
     if (l && l.ramp !== undefined && (!l.ramp || !eight(l.ramp.stop) || !eight(l.ramp.full) || !eight(l.ramp.floor)
       || !l.ramp.full.every((v, i) => v > l.ramp.stop[i]))) p.push('bad breath ramp');
+  }
+  // A saxophone (engine 1.10.0): pads with the fingers that close them, octave holes on the thumb (see data/instruments/README.md).
+  if (ctl.sax !== undefined) {
+    const s = ctl.sax, F = VW_SENSORS.slice(1, 8), within = (v, a, b) => num(v) && v >= a && v <= b, list = (a, n, lo, hi) => Array.isArray(a) && a.length === n && a.every((v) => within(v, lo, hi));
+    if (model !== 'vw.chanter/1' || f.drones || ctl.lips) p.push('only a chanter without drones or lips takes sax keys');
+    const vent = (k) => ctl.holes.filter((m) => m.octave === k).length;
+    if (vent('low') !== 1 || vent('high') !== 1) p.push('a sax needs a lower and an upper octave hole');
+    if (f.holes.length > 16 || ctl.holes.some((m) => (m.octave !== undefined && !['low', 'high', 'shut'].includes(m.octave)) || (m.sensors && !(Array.isArray(m.sensors) && m.sensors.length && m.sensors.every((q) => F.includes(q)))) || (m.sensor && !F.includes(m.sensor)))) p.push('bad sax pads');
+    if (!s || !['covered', 'open'].includes(s.octave_key) || !F.includes(s.high_from) || !list(s.semitones, 10, 0, 24) || !list(s.cavity_low, 10, 0.3, 3) || !list(s.cavity_high, 10, 0.3, 3)
+      || !list(s.onset, 2, 0.01, 0.9) || !(s.onset[1] < s.onset[0]) || !list(s.breath, 2, 0.1, 1) || !within(s.breath_slope, -0.05, 0.05) || !within(s.attack_ms, 0.5, 200) || !within(s.release_ms, 0.5, 500)
+      || !Array.isArray(s.dip) || s.dip.length !== 2 || !within(s.dip[0], 0, 200) || !within(s.dip[1], 0, 1) || !within(s.rest_damp, 0, 1) || !list(s.bend, 2, 0, 0.6) || !within(s.level_min, 0, 1)) p.push('bad sax settings');
   }
   if (model === 'vw.flue/1' && (ctl.holes.some((m) => m.sensor === 'T') || ctl.foot)) {   // a pipe: every hole on a sensor, a band per note
     if (ctl.holes.some((m) => !m.sensor)) p.push('a pipe plays every hole from a sensor');
@@ -252,6 +263,18 @@ function vwPageEntry(f, files = {}) {
     e.native = () => vwNativeShawm(d, br, rawGain) + vwNativeWarbl(e);
     return e;
   }
+  if (ctl.sax) {
+    const s = ctl.sax, F = VW_SENSORS.slice(1, 8), by = (h) => ctl.holes.find((m) => m.hole === h.id);
+    d.padMax = br.pad_max; d.fingerHoles = 7;
+    d.sax = { pads: f.holes.map((h) => { const m = by(h), k = m.sensors || (m.sensor ? [m.sensor] : []); return { mask: k.reduce((a, q) => a | 1 << F.indexOf(q), 0), shut: m.octave === 'shut', vent: m.octave === 'low' ? 1 : m.octave === 'high' ? 2 : 0 }; }),
+      first: f.holes.findIndex((h) => !['low', 'high'].includes(by(h).octave)), covered: s.octave_key === 'covered', highFrom: F.indexOf(s.high_from),
+      semis: s.semitones, low: s.cavity_low, high: s.cavity_high, onset: s.onset, breath: s.breath, slope: s.breath_slope, attack: s.attack_ms, release: s.release_ms,
+      dip: s.dip, restDamp: s.rest_damp, bend: s.bend, level: s.level_min };
+    e.lip = true; e.lipKind = 'sax';
+    e.make = (sampleRate) => ({ w: new VwSax(sampleRate, d), rawGain });
+    e.native = () => vwNativeSax(d, br, rawGain) + vwNativeWarbl(e);
+    return e;
+  }
   if (f.drones) {
     const part = (k) => f.drones.parts.find((q) => q.key === k);
     const grand = part('level'), petit = part('petitLevel');
@@ -287,6 +310,13 @@ function vwNativeShawm(d, br, rawGain) {
   const l = d.lips;
   return vwNativeCornemuse(d, br, rawGain).replace('kind cornemuse', 'kind shawm')
     + 'lipsUp ' + l.up.join(' ') + '\n' + (l.ramp ? 'lipsRamp ' + [...l.ramp.stop, ...l.ramp.full, ...l.ramp.floor].join(' ') + '\n' : '') + 'lips ' + [l.gap, l.tilt, l.ms, ...l.low, ...l.high, l.dip[0], l.dip[1]].join(' ') + '\n' + (l.dip.length > 2 ? 'lipsDamp ' + l.dip[2] + '\n' : '') + l.rows.map((r) => 'lipsRow ' + r.join(' ') + '\n').join('');
+}
+function vwNativeSax(d, br, rawGain) {
+  const s = d.sax;
+  return vwNativeCornemuse(d, br, rawGain).replace('kind cornemuse', 'kind sax')
+    + s.pads.map((q) => 'saxPad ' + [q.mask, q.shut ? 1 : 0, q.vent].join(' ') + '\n').join('')
+    + [s.semis, s.low, s.high].map((r, i) => 'saxRow ' + i + ' ' + r.join(' ') + '\n').join('')
+    + 'sax ' + [s.first, s.highFrom, s.covered ? 1 : 0, ...s.onset, ...s.breath, s.slope, s.attack, s.release, ...s.dip, s.restDamp, ...s.bend, s.level].join(' ') + '\n';
 }
 function vwNativeCornemuse(d, br, rawGain) {
   const mm = 1e-3;

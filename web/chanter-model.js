@@ -396,6 +396,69 @@ class VwShawm {
     return (this.dry = this.m.process());
   }
 }
+// A saxophone (2026-12-27): a wide cone played by one reed, with pads several fingers can close, two octave holes the thumb
+// opens (the upper one from the note where L3 lifts), and vents that stay open. d.sax = { pads: [{ mask, shut, vent }] per hole
+// (mask: bit j = finger j, L1..R4; shut: the octave key closes it; vent: 0 none, 1 lower octave hole, 2 upper), covered (the
+// octave key is on while the thumb hole is covered), highFrom (finger index), semis / low / high (per hole from the first
+// finger pad down: semitones above seven fingers, and the mouthpiece volume scale in each octave), onset [on, off] of the
+// pad, breath [lo, hi] and slope per semitone from the octave note, attack / release (ms), dip [ms, damp], restDamp, bend
+// [up, down], level (loudness of the lightest breath) }. A sax jumps up an octave when its breath swells from nothing, so
+// the note starts only once the pad passes the onset, and then as from the tongue; loudness follows the pad.
+class VwSax {
+  constructor(sampleRate, d) {
+    this.d = d; this.S = d.sax; this.R = Object.assign({}, VW_DOUBLE_REED_DEFAULT, d.reed || {});
+    this.m = new VwChanter(d, this.R, { sampleRate, tempC: d.tempC });
+    this.nh = 10; this.sampleRate = sampleRate; this.modelBreath = 0; this.openScale = 1; this.freqScale = 1; this.dry = 0;
+    this.t = new Float64Array(10); this.o = new Float64Array(this.m.nh);
+    this.pad = 0; this.lip = 0; this.on = false; this.oct = false; this.high = false; this.s = 0; this.h = 0; this.g = 0; this.cv = 1; this.lv = 0;
+    this.n = 0; this.dipN = 0; this.fresh = true;
+    const k = (ms) => 1 - Math.exp(-VW_SHAWM_STEP / (ms * 1e-3 * sampleRate));
+    this.kA = k(this.S.attack); this.kR = k(this.S.release); this.kP = k(VW_SAX_PAD_MS); this.kL = k(VW_SAX_LEVEL_MS);
+  }
+  setOpenness(i, o) { if (i >= 0 && i < 9) this.t[i] = o; }
+  setBreath(b) { this.pad = Math.min(1, Math.max(0, b) / this.d.padMax); }
+  setLip(l) { this.lip = Number.isFinite(l) ? Math.max(-1, Math.min(1, l)) : 0; }
+  setWallLoss() {}
+  move() {
+    const S = this.S, t = this.t, u = (t[0] + t[1]) / 2, was = (this.oct ? 1 : 0) + (this.oct && this.high ? 1 : 0);
+    if (S.covered) { if (u < 0.35) this.oct = true; else if (u > 0.65) this.oct = false; } else if (u > 0.65) this.oct = true; else if (u < 0.35) this.oct = false;
+    const hf = t[2 + S.highFrom]; if (hf > 0.6) this.high = true; else if (hf < 0.4) this.high = false;
+    if ((this.oct ? 1 : 0) + (this.oct && this.high ? 1 : 0) !== was && this.on) this.dipN = Math.round(S.dip[0] * 1e-3 * this.sampleRate / VW_SHAWM_STEP);
+    const kp = this.fresh ? 1 : this.kP;
+    this.s += ((this.oct ? 1 : 0) - this.s) * kp; this.h += ((this.high ? 1 : 0) - this.h) * kp;
+    if (Math.abs(this.s - (this.oct ? 1 : 0)) < 0.004) this.s = this.oct ? 1 : 0;
+    if (Math.abs(this.h - (this.high ? 1 : 0)) < 0.004) this.h = this.high ? 1 : 0;
+    let row = -1;
+    for (let i = 0; i < S.pads.length; i++) {
+      const q = S.pads[i]; let v = 1;
+      if (q.vent) v = this.s * (q.vent === 2 ? this.h : 1 - this.h);
+      else { for (let j = 0; j < 7; j++) if (q.mask >> j & 1) v = Math.min(v, t[2 + j]); if (q.shut) v *= 1 - this.s; }
+      if (v !== this.o[i] || this.fresh) { this.o[i] = v; this.m.setOpenness(i, v, this.fresh); }
+      if (!q.vent && row < 0 && (v > 0.5 || (q.shut && this.s > 0.5 && !(t[2] < 0.5 || t[3] < 0.5)))) row = i - S.first;
+    }
+    row = row < 0 ? S.semis.length - 1 : Math.min(S.semis.length - 1, row);
+    const semi = S.semis[row] + (this.oct ? 12 : 0);
+    if (this.pad > S.onset[0]) this.on = true; else if (this.pad < S.onset[1]) this.on = false;
+    const x = Math.min(1, Math.max(0, (this.pad - S.onset[0]) / (1 - S.onset[0])));
+    const tg = this.on ? S.breath[0] + (S.breath[1] - S.breath[0]) * x + S.slope * (semi - 12) : 0;
+    this.g += (tg - this.g) * (tg > this.g ? this.kA : this.kR);
+    const cv = (this.oct ? S.high : S.low)[row] * (1 - (this.lip > 0 ? S.bend[0] : S.bend[1]) * this.lip);
+    this.cv += (cv - this.cv) * kp;
+    this.lv += (S.level + (1 - S.level) * x - this.lv) * (this.fresh ? 1 : this.kL);
+    this.fresh = false;
+    this.m.damp = this.dipN > 0 ? S.dip[1] : (!this.on && this.g < 0.12 ? S.restDamp : 1);
+    const r = this.R;
+    this.m.setLips(r.opening, r.freqHz, r.q, this.d.reedVolume * 1e-6 * this.cv);
+    this.modelBreath = this.dipN > 0 ? 0 : this.g; if (this.dipN > 0) this.dipN--;
+    this.m.setBreath(this.modelBreath);
+  }
+  process() {
+    if (this.n === 0) this.move();
+    if (++this.n === VW_SHAWM_STEP) this.n = 0;
+    return (this.dry = this.m.process() * this.lv);
+  }
+}
+const VW_SAX_PAD_MS = 5.6, VW_SAX_LEVEL_MS = 12;
 const VW_SHAWM_STEP = 16, VW_SHAWM_ONSET = 0.04;   // lips move every 16 model samples; the pad's first 4 % starts the reed
 
 // ---------------------------------------------------------------- drones (render/drone.py)
