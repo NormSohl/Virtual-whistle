@@ -1,0 +1,24 @@
+#!/bin/bash
+# Publish the play page on woodwind.sohl.com from a commit on GitHub, with instrument files kept off GitHub
+# (Norm's private ones on the NAS) added to it. Run on the Mac, which has the server's SSH key:
+#   bash publish-page.sh <commit> <dated folder, e.g. 2026-12-29> [instrument folder ...]
+# Takes this script's helper from the same commit, so it can run from anywhere. Nothing goes live if a step fails.
+set -euo pipefail
+COMMIT=$1; DATED=$2; shift 2
+[[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "Stopped: give the commit's full 40-character hash"; exit 1; }
+[[ "$DATED" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}[a-z]?$ ]] || { echo "Stopped: the dated folder looks like 2026-12-29"; exit 1; }
+RAW=https://raw.githubusercontent.com/NormSohl/Virtual-whistle/$COMMIT
+TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
+curl -fsSL -o "$TMP/play.html" "$RAW/web/play.html"
+curl -fsSL -o "$TMP/page-with-instruments.js" "$RAW/tools/web/page-with-instruments.js"
+for d in "$@"; do [ -d "$d" ] || { echo "Stopped: no folder $d (is the NAS mounted?)"; exit 1; }; done
+echo "Instruments added from outside GitHub:"
+node "$TMP/page-with-instruments.js" "$TMP/play.html" "$TMP/index.html" "$@"
+SUM=$(shasum -a 256 "$TMP/index.html" | cut -c1-16)
+ssh sohl-server "mkdir -p /opt/media/files/whistle/$DATED"
+rsync -a "$TMP/index.html" "sohl-server:/opt/media/files/whistle/$DATED/index.html"
+rsync -a "$TMP/index.html" sohl-server:/opt/media/files/whistle/index.html
+ssh sohl-server 'chmod -R a+rX /opt/media/files/whistle'
+[ "$(curl -fsS https://woodwind.sohl.com/ | shasum -a 256 | cut -c1-16)" = "$SUM" ]
+[ "$(curl -fsS "https://woodwind.sohl.com/$DATED/" | shasum -a 256 | cut -c1-16)" = "$SUM" ]
+echo "Published and live: https://woodwind.sohl.com/ and https://woodwind.sohl.com/$DATED/"

@@ -47,6 +47,14 @@ rejected('not instrument files', [null, 'junk', {}, { format: 'vw-instrument' }]
   const { target, r } = install([f]);
   say(Object.keys(target).join() === KEYS.concat('duduk-a-test').join() && r.used['duduk-a-test'] === 'extra', 'a good new instrument goes at the end of the menu');
 }
+// A copy kept from an earlier download never replaces a newer one that came with an app update.
+{
+  const f = copy('generation-d'); f.version = '2026.11.01'; f.meta.name = 'Generation D (old)';
+  const { target, r } = install([f]);
+  say(r.used.generationD === 'builtin' && target.generationD.name === 'Generation D' && r.older.join() === 'generation-d' && !r.problems.length, 'an older file leaves the newer bundled one in place');
+  const g = copy('generation-d'); g.version += '.1'; g.meta.name = 'Generation D (same day)';
+  say(install([g]).r.used.generationD === 'extra', 'a second change on the same day counts as newer');
+}
 // Folders (schema 0.2.1) are only for the menu: a file without one, from before them, or with one the page can't use,
 // is still played, at the top level of the menu.
 {

@@ -21,6 +21,15 @@ class VwDoubleReed {
     this.pc1 = 0; this.dc1 = 0;
   }
   closingPressure() { return this.p.stiffness * this.p.opening; }
+  // The lips on the reed while it plays (the shawms, 2026-12-23): opening (m), resonance (Hz), q and cavity
+  // (seconds of travel, as setCavity). The closing pressure stays: lips that narrow the slit stiffen the reed as much.
+  setLips(opening, freqHz, q, travelSeconds) {
+    const kH = this.closingPressure(), p = this.p, fs = this.fs;
+    p.opening = opening; p.stiffness = kH / opening; p.freqHz = freqHz; p.q = q;
+    const w = 2 * Math.PI * freqHz, A = fs * fs / (w * w), B = fs / (2 * q * w), c0 = A + B;
+    this.k1 = (2 * A - 1) / c0; this.k2 = (B - A) / c0; this.kp = -1 / (p.stiffness * c0);
+    this.zc = travelSeconds; this.alpha = 1 / (1 + 2 * fs * travelSeconds);
+  }
   process(pm, a) {
     let y = this.k1 * this.y1 + this.k2 * this.y2 + this.kp * this.dp1;
     if (y < -this.p.opening) y = -this.p.opening;
@@ -137,7 +146,7 @@ class VwChanter {
     this.z0 = this.rho * this.c / S0;
     this.reed = new VwDoubleReed(rp, this.z0, this.rho, S.sampleRate);
     this.reed.setCavity(g.reedVolume * 1e-6 / (S0 * this.c));
-    this.out = new VwDc(); this.lastU = 0; this.breath = 0; this.noise = 22222 >>> 0;
+    this.out = new VwDc(); this.lastU = 0; this.breath = 0; this.damp = 1; this.noise = 22222 >>> 0;
     this.rOut = new Float64Array(this.ns); this.lOut = new Float64Array(this.ns);
   }
   radiusAt(x) {
@@ -147,6 +156,7 @@ class VwChanter {
     return R[n - 1];
   }
   closingPressure() { return this.reed.closingPressure(); }
+  setLips(opening, freqHz, q, volumeM3) { this.reed.setLips(opening, freqHz, q, volumeM3 / (Math.PI * this.radius[0] * this.radius[0] * this.c)); }
   setBreath(b) { this.breath = b < 0 ? 0 : b; }
   setOpenness(i, o, force = false) {
     if (i < 0 || i >= this.nh) return;
@@ -180,7 +190,7 @@ class VwChanter {
     }
     let pm = this.breath * this.reed.closingPressure();
     if (this.s.noise > 0) pm *= 1 + this.s.noise * this.white();
-    R[w0] = this.reed.process(pm, lOut[0]);
+    R[w0] = this.reed.process(pm, lOut[0]) * this.damp;
     let uOut = 0, hole = 0;
     for (let n = 1, base = dn; n < ns; n++, base += dn) {
       const a = rOut[n - 1], b = lOut[n];
@@ -196,7 +206,7 @@ class VwChanter {
       R[base + w0] = pJ - b;
     }
     const aFoot = rOut[ns - 1], refl = this.footFilt.process(aFoot);
-    Lb[(ns - 1) * dn + w0] = refl;
+    Lb[(ns - 1) * dn + w0] = refl * this.damp;
     uOut += (aFoot - refl) * Y[ns - 1] / Y[0];
     this.wIdx = (w0 + 1) & m;
     const y = this.out.process(uOut - this.lastU);
@@ -327,6 +337,130 @@ class VwCornemuse {
   }
 }
 
+// A shawm (2026-12-23): a chanter with seven front finger holes, no thumb hole, vents always open, whose lips play the
+// reed. Two lip settings per fingering, relaxed (first register) and firm (overblown); d.lips = { up: [8 numbers], gap, tilt, ms,
+// low: [p0, p1], high: [p0, p1], rows: [[f, q, opening, volume, breath, then the same five firm] x 8] }, rows by fingers
+// down from the top (0..7), f in Hz, metres, m^3. The register follows breath and lip together: firm once
+// pad (0..1) + tilt * lip passes the fingering's `up`, relaxed again `gap` below it (the fewer fingers, the harder to break); the lips take `ms` to move. dip: [factor, ms, damp], the
+// breath dips for a moment when a sounding note changes register, as a light tongue: a held note otherwise sticks. damp (optional, 1 = none)
+// scales the waves at both ends of the bore during the dip: a long bore rings on with the old note for a tenth of a second.
+// ramp (optional): { stop, full, floor }, 8 numbers each. A relaxed note is silent under `stop` of the pad and as tuned from
+// `full`; between them the reed is starved, from `floor` (model pressure) up, so it speaks soft and flat.
+class VwShawm {
+  constructor(sampleRate, d) {
+    this.d = d; this.L = d.lips;
+    this.m = new VwChanter(d, Object.assign({}, VW_DOUBLE_REED_DEFAULT, d.reed || {}), { sampleRate, tempC: d.tempC });
+    this.nFinger = d.fingerHoles;
+    for (let i = this.nFinger; i < this.m.nh; i++) this.m.setOpenness(i, 1, true);
+    this.nh = 10; this.sampleRate = sampleRate;
+    this.modelBreath = 0; this.openScale = 1; this.freqScale = 1; this.dry = 0;
+    this.pad = 0; this.lip = 0; this.firm = false; this.cur = new Float64Array(5); this.tgt = new Float64Array(5); this.n = 0; this.fresh = true; this.dipN = 0;
+    this.k = 1 - Math.exp(-VW_SHAWM_STEP / (this.L.ms * 1e-3 * sampleRate));
+  }
+  setOpenness(i, o, force) { if (i >= 2 && i <= 8) this.m.setOpenness(i - 2, o, force); }
+  setBreath(b) { this.pad = Math.min(1, Math.max(0, b) / this.d.padMax); }
+  setLip(l) { this.lip = Number.isFinite(l) ? Math.max(-1, Math.min(1, l)) : 0; }
+  setWallLoss() {}
+  // Fingers down from the top, with a partly open hole in between. A top hole cracked open over a covered second one
+  // is a player starting an octave, not a new note.
+  fingers() { for (let i = 0; i < this.nFinger; i++) { const o = this.m.open[i]; if (i === 0 && o < 0.6 && this.m.open[1] < 0.02) continue; if (o > 0.02) return i + 1 - Math.min(1, o); } return this.nFinger; }
+  move() {
+    const L = this.L, u = this.pad, x = u + L.tilt * this.lip;
+    const kf = this.fingers(), k0 = Math.floor(kf), k1 = Math.min(this.nFinger, k0 + 1), w = kf - k0;
+    const up = L.up[k0] + (L.up[k1] - L.up[k0]) * w, was = this.firm;
+    if (x > up) this.firm = true; else if (x < up - L.gap) this.firm = false;
+    if (this.firm !== was && this.cur[4] > 0.3) this.dipN = Math.round(L.dip[1] * 1e-3 * this.sampleRate / VW_SHAWM_STEP);
+    const off = this.firm ? 5 : 0;
+    const a = L.rows[k0], b = L.rows[k1], t = this.tgt;
+    for (let j = 0; j < 5; j++) t[j] = a[off + j] + (b[off + j] - a[off + j]) * w;
+    const q = this.firm ? L.high : L.low, on = Math.min(1, u / VW_SHAWM_ONSET);
+    t[4] *= on * (q[0] + (q[1] - q[0]) * Math.min(1, u / (this.firm ? 1 : Math.min(1, up))));
+    if (L.ramp && !this.firm) {
+      const at = (a) => a[k0] + (a[k1] - a[k0]) * w, stop = at(L.ramp.stop), full = at(L.ramp.full), floor = at(L.ramp.floor);
+      if (u < full) {
+        const top = (a[4] + (b[4] - a[4]) * w) * (q[0] + (q[1] - q[0]) * Math.min(1, full / Math.min(1, up)));
+        t[4] = u < stop ? floor * u / stop : floor + (top - floor) * Math.pow((u - stop) / (full - stop), 1.5);
+      }
+    }
+    const c = this.cur, g = this.fresh ? 1 : this.k;
+    for (let j = 0; j < 5; j++) c[j] += (t[j] - c[j]) * g;
+    this.fresh = false;
+    if (L.dip.length > 2) this.m.damp = this.dipN > 0 ? L.dip[2] : 1;
+    if (this.dipN > 0) { this.dipN--; for (let j = 0; j < 4; j++) c[j] = t[j]; c[4] = t[4] * L.dip[0]; }   // the lips are there when the note restarts
+    this.m.setLips(c[2], c[0], c[1], c[3]);
+    this.modelBreath = c[4]; this.m.setBreath(c[4]);
+  }
+  process() {
+    if (this.n === 0) this.move();
+    if (++this.n === VW_SHAWM_STEP) this.n = 0;
+    return (this.dry = this.m.process());
+  }
+}
+// A saxophone (2026-12-27): a wide cone played by one reed, with pads several fingers can close, two octave holes the thumb
+// opens (the upper one from the note where L3 lifts), and vents that stay open. d.sax = { pads: [{ mask, shut, vent }] per hole
+// (mask: bit j = finger j, L1..R4; shut: the octave key closes it; vent: 0 none, 1 lower octave hole, 2 upper), covered (the
+// octave key is on while the thumb hole is covered), highFrom (finger index), semis / low / high (per hole from the first
+// finger pad down: semitones above seven fingers, and the mouthpiece volume scale in each octave), onset [on, off] of the
+// pad, breath [lo, hi] and slope per semitone from the octave note, attack / release (ms), dip [ms, damp], restDamp, bend
+// [up, down], level (loudness of the lightest breath) }. A sax jumps up an octave when its breath swells from nothing, so
+// the note starts only once the pad passes the onset, and then as from the tongue; loudness follows the pad.
+class VwSax {
+  constructor(sampleRate, d) {
+    this.d = d; this.S = d.sax; this.R = Object.assign({}, VW_DOUBLE_REED_DEFAULT, d.reed || {});
+    this.m = new VwChanter(d, this.R, { sampleRate, tempC: d.tempC });
+    this.nh = 10; this.sampleRate = sampleRate; this.modelBreath = 0; this.openScale = 1; this.freqScale = 1; this.dry = 0;
+    this.t = new Float64Array(10); this.o = new Float64Array(this.m.nh);
+    this.pad = 0; this.lip = 0; this.on = false; this.oct = false; this.high = false; this.s = 0; this.h = 0; this.g = 0; this.cv = 1; this.lv = 0;
+    this.n = 0; this.dipN = 0; this.fresh = true;
+    const k = (ms) => 1 - Math.exp(-VW_SHAWM_STEP / (ms * 1e-3 * sampleRate));
+    this.kA = k(this.S.attack); this.kR = k(this.S.release); this.kP = k(VW_SAX_PAD_MS); this.kL = k(VW_SAX_LEVEL_MS);
+  }
+  setOpenness(i, o) { if (i >= 0 && i < 9) this.t[i] = o; }
+  setBreath(b) { this.pad = Math.min(1, Math.max(0, b) / this.d.padMax); }
+  setLip(l) { this.lip = Number.isFinite(l) ? Math.max(-1, Math.min(1, l)) : 0; }
+  setWallLoss() {}
+  move() {
+    const S = this.S, t = this.t, u = (t[0] + t[1]) / 2, was = (this.oct ? 1 : 0) + (this.oct && this.high ? 1 : 0);
+    if (S.covered) { if (u < 0.35) this.oct = true; else if (u > 0.65) this.oct = false; } else if (u > 0.65) this.oct = true; else if (u < 0.35) this.oct = false;
+    const hf = t[2 + S.highFrom]; if (hf > 0.6) this.high = true; else if (hf < 0.4) this.high = false;
+    if ((this.oct ? 1 : 0) + (this.oct && this.high ? 1 : 0) !== was && this.on) this.dipN = Math.round(S.dip[0] * 1e-3 * this.sampleRate / VW_SHAWM_STEP);
+    const kp = this.fresh ? 1 : this.kP;
+    this.s += ((this.oct ? 1 : 0) - this.s) * kp; this.h += ((this.high ? 1 : 0) - this.h) * kp;
+    if (Math.abs(this.s - (this.oct ? 1 : 0)) < 0.004) this.s = this.oct ? 1 : 0;
+    if (Math.abs(this.h - (this.high ? 1 : 0)) < 0.004) this.h = this.high ? 1 : 0;
+    let row = -1;
+    for (let i = 0; i < S.pads.length; i++) {
+      const q = S.pads[i]; let v = 1;
+      if (q.vent) v = this.s * (q.vent === 2 ? this.h : 1 - this.h);
+      else { for (let j = 0; j < 7; j++) if (q.mask >> j & 1) v = Math.min(v, t[2 + j]); if (q.shut) v *= 1 - this.s; }
+      if (v !== this.o[i] || this.fresh) { this.o[i] = v; this.m.setOpenness(i, v, this.fresh); }
+      if (!q.vent && row < 0 && (v > 0.5 || (q.shut && this.s > 0.5 && !(t[2] < 0.5 || t[3] < 0.5)))) row = i - S.first;
+    }
+    row = row < 0 ? S.semis.length - 1 : Math.min(S.semis.length - 1, row);
+    const semi = S.semis[row] + (this.oct ? 12 : 0);
+    if (this.pad > S.onset[0]) this.on = true; else if (this.pad < S.onset[1]) this.on = false;
+    const x = Math.min(1, Math.max(0, (this.pad - S.onset[0]) / (1 - S.onset[0])));
+    const tg = this.on ? S.breath[0] + (S.breath[1] - S.breath[0]) * x + S.slope * (semi - 12) : 0;
+    this.g += (tg - this.g) * (tg > this.g ? this.kA : this.kR);
+    const cv = (this.oct ? S.high : S.low)[row] * (1 - (this.lip > 0 ? S.bend[0] : S.bend[1]) * this.lip);
+    this.cv += (cv - this.cv) * kp;
+    this.lv += (S.level + (1 - S.level) * x - this.lv) * (this.fresh ? 1 : this.kL);
+    this.fresh = false;
+    this.m.damp = this.dipN > 0 ? S.dip[1] : (!this.on && this.g < 0.12 ? S.restDamp : 1);
+    const r = this.R;
+    this.m.setLips(r.opening, r.freqHz, r.q, this.d.reedVolume * 1e-6 * this.cv);
+    this.modelBreath = this.dipN > 0 ? 0 : this.g; if (this.dipN > 0) this.dipN--;
+    this.m.setBreath(this.modelBreath);
+  }
+  process() {
+    if (this.n === 0) this.move();
+    if (++this.n === VW_SHAWM_STEP) this.n = 0;
+    return (this.dry = this.m.process() * this.lv);
+  }
+}
+const VW_SAX_PAD_MS = 5.6, VW_SAX_LEVEL_MS = 12;
+const VW_SHAWM_STEP = 16, VW_SHAWM_ONSET = 0.04;   // lips move every 16 model samples; the pad's first 4 % starts the reed
+
 // ---------------------------------------------------------------- drones (render/drone.py)
 // Grand bourdon: a single beating reed (an idioglot cane drone reed, estimated) on Norm's measured bass drone
 // (2005: joints with 7.5, 9.1, 9.4 mm bores, reed end first), the sounding length tuned to C2 at A440 (two
@@ -406,4 +540,4 @@ if (typeof VW_INSTRUMENTS !== 'undefined') {
   }
 }
 
-if (typeof module !== 'undefined') module.exports = { VwDoubleReed, VwChanter, VwCornemuse, VwDrone, VW_DRONE_C, VW_DRONE_G, VW_DRONE_CP, VW_DRONE_GP, VW_PETIT_DB, vwDroneGain, vwCornemuseBreath, vwCornemuseOctBreath, VW_DOUBLE_REED_DEFAULT, VW_CORNEMUSE_C: (typeof VW_CORNEMUSE_C !== 'undefined') ? VW_CORNEMUSE_C : null };
+if (typeof module !== 'undefined') module.exports = { VwDoubleReed, VwChanter, VwCornemuse, VwShawm, VwDrone, VW_DRONE_C, VW_DRONE_G, VW_DRONE_CP, VW_DRONE_GP, VW_PETIT_DB, vwDroneGain, vwCornemuseBreath, vwCornemuseOctBreath, VW_DOUBLE_REED_DEFAULT, VW_CORNEMUSE_C: (typeof VW_CORNEMUSE_C !== 'undefined') ? VW_CORNEMUSE_C : null };

@@ -10,6 +10,21 @@ const REG = grab('REG'), NOTES = grab('NOTES');
 const SCHEMA = '0.2.8', ENGINE = '1.0.0';   // 0.2.1: optional meta.folder; 0.2.2: pipes (thumb-played flue holes, breath_band, wall_loss_mode 'always'); 0.2.3: controls.foot (a foot a sensor stops); 0.2.4: optional meta.page; 0.2.5: optional exciter.breath_power; 0.2.6: optional exciter.output_pressure, exciter.finger_loss; 0.2.7: optional exciter.breath_offset, exciter.jet_onset; 0.2.8: optional exciter.jet_poles_on_deflection, exciter.jet_post_ratio, exciter.output_flow
 const SENS = ['T', 'L1', 'L2', 'L3', 'R1', 'R2', 'R3', 'R4', 'B'];
 const files = [];
+// A file's version changes whenever anything else in it does: the app compares versions, so a changed file under an old
+// version could be taken for an old one. Unchanged files keep the version they have in data/instruments; a changed one
+// gets today's date, with a number after it for a second change the same day. The versions below are for new files.
+const known = (id) => { try { return JSON.parse(fs.readFileSync(path.join(repo, 'data/instruments', id + '.json'), 'utf8')); } catch (e) { return null; } };
+function stamp(o) {
+  const old = known(o.id);
+  if (!old) return o;
+  const same = JSON.stringify(Object.assign({}, old, { version: 0 })) === JSON.stringify(Object.assign({}, o, { version: 0 }));
+  if (same) { o.version = old.version; return o; }
+  const now = new Date(), day = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('.');
+  const [y, m, d, n] = old.version.split('.');
+  const oldDay = [y, m, d].join('.');
+  o.version = oldDay < day ? day : oldDay + '.' + ((+n || 0) + 1);
+  return o;
+}
 // Numbers are written at full precision (JSON keeps every double exactly), in the units each engine takes, so the page
 // loads exactly the values it played before. Short arrays on one line.
 const DUDUK_BREATH = vm.runInNewContext('(' + tpl.match(/const DUDUK_BREATH = (\{[\s\S]*?\});/)[1] + ')', { vwDudukBreath: null, vwDudukPageBreath: null });
@@ -45,6 +60,9 @@ const FOLDERS = {
 // section where it has one (Norm 2026-12-17: a link from each instrument to its page). The anchors are the ids Hugo
 // gives those pages' headings; a renamed heading still opens the page, at the top.
 const VW_SITE = 'https://www.sohl.com/2026/11/30/playing-virtual-woodwind/';
+// The line that announces a new instrument at the top of the page (meta.news, at most 160 characters). Give one to each
+// new instrument; the ones without came before announcements.
+const NEWS = {};
 const PAGES = {
   'generation-d': 'whistles/#generation-d', 'generation-d-low-c': 'whistles/#generation-d--low-c-r4',
   'tabor-pipe-d-potter': 'three-hole-pipes/#ivory-tabor-pipe-in-d-by-potter',
@@ -60,6 +78,9 @@ const PAGES = {
 const write = (o) => {
   if (FOLDERS[o.id]) o.meta = Object.fromEntries(Object.entries(o.meta).flatMap(([k, v]) => (k === 'name' ? [[k, v], ['folder', FOLDERS[o.id]]] : [[k, v]])));
   if (PAGES[o.id]) o.meta = Object.fromEntries(Object.entries(o.meta).flatMap(([k, v]) => (k === 'folder' ? [[k, v], ['page', VW_SITE + PAGES[o.id]]] : [[k, v]])));
+  if (o.exciter && o.exciter.breath_curve) o.schema_version = '0.2.14';   // 0.2.14: exciter.breath_curve
+  if (NEWS[o.id]) { o.meta.news = NEWS[o.id]; o.schema_version = '0.2.9'; }
+  stamp(o);
   fs.writeFileSync(path.join(out, o.id + '.json'), fmt(o) + '\n'); files.push(o);
 };
 const head = (id, version, model, meta) => ({ format: 'vw-instrument', schema_version: SCHEMA, id, version,
@@ -109,7 +130,7 @@ function pipe(id, key, version, meta, t, settings, rawPeak, chart) {
   const holes = t.fromFoot.map((p, i) => ({ id: ids[i], pos_mm: t.length - p, dia_mm: t.dia[i], chimney_mm: t.wall, side: sides[i] }));
   const sensorPattern = (p3) => { const a = Array(9).fill('-'); I.sensors.forEach((sn, i) => { a[SENS.indexOf(sn)] = p3[i]; }); return a.join(''); };
   return Object.assign(head(id, version, 'vw.flue/1', meta), {
-    engine: { model: 'vw.flue/1', min_engine: s.breathOffset || s.jetOnset ? '1.5.0' : s.outputPressure || s.fingerLoss ? '1.4.0' : s.breathPower !== 1 ? '1.3.0' : '1.1.0' },
+    engine: { model: 'vw.flue/1', min_engine: s.breathStart ? '1.11.0' : s.breathOffset || s.jetOnset ? '1.5.0' : s.outputPressure || s.fingerLoss ? '1.4.0' : s.breathPower !== 1 ? '1.3.0' : '1.1.0' },
     air: { temp_c: s.tempC, dispersion: s.dispersion, wall_loss: s.wallLoss, wall_loss_mode: 'always' },
     bore: { origin: 'window', profile_mm: [[0, t.bore], [t.length, t.bore]] },
     holes,
@@ -118,8 +139,8 @@ function pipe(id, key, version, meta, t, settings, rawPeak, chart) {
       noise_gain: s.noiseGain, jet_offset: s.jetOffset, jet_strouhal: s.jetStrouhal, jet_lowpass_order: s.jetLpOrder,
       jet_cutoff_hz: s.jetCutoffHz, jet_delay_rise: s.jetDelayRise, foot_loss: s.footLoss, radiation: s.radiation,
       // engine 1.3.0: mouth pressure = max_pressure_pa * breath^breath_power; 1.4.0 output_pressure: sound = window pressure, finger_loss: loss while a finger is part way over a hole
-      breath_power: s.breathPower, output_pressure: s.outputPressure, finger_loss: s.fingerLoss,
-      breath_offset: s.breathOffset, jet_onset: s.jetOnset },
+      ...(s.breathStart ? {} : { breath_power: s.breathPower }), output_pressure: s.outputPressure, finger_loss: s.fingerLoss,
+      ...(s.breathStart ? { breath_curve: { start: s.breathStart, from: s.breathFrom, lin: s.breathLin, quad: s.breathQuad } } : { breath_offset: s.breathOffset }), jet_onset: s.jetOnset },
     controls: {
       holes: holes.map((h, i) => ({ hole: h.id, sensor: I.sensors[i], curve: [[0, 0], [1, 1]] })),
       breath: { unit: 'max_pressure', gate_pa: 8, pad_max: 1.25 },   // no curve: the pad value goes to the jet as is
@@ -278,9 +299,9 @@ write(cornemuse('cornemuse-16-g-equal', 'Cornemuse bourbonnaise, 16 pouces (G), 
 
 // ------------------------------------------------------------------ index
 const crypto = require('crypto');
-const index = { format: 'vw-index', schema_version: SCHEMA, updated: '2026-12-19', instruments: files.map((o) => {
+const index = { format: 'vw-index', schema_version: SCHEMA, updated: files.map((o) => o.version.split('.').slice(0, 3).join('-')).sort().pop(), instruments: files.map((o) => {
   const buf = fs.readFileSync(path.join(out, o.id + '.json'));
-  return { id: o.id, version: o.version, name: o.meta.name, ...(o.meta.folder ? { folder: o.meta.folder } : {}), ...(o.meta.page ? { page: o.meta.page } : {}), role: o.meta.role || 'playable', model: o.engine.model, min_engine: o.engine.min_engine,
+  return { id: o.id, version: o.version, name: o.meta.name, ...(o.meta.folder ? { folder: o.meta.folder } : {}), ...(o.meta.page ? { page: o.meta.page } : {}), role: o.meta.role || 'playable', schema_version: o.schema_version, model: o.engine.model, min_engine: o.engine.min_engine,
     url: o.id + '.json', bytes: buf.length, sha256: crypto.createHash('sha256').update(buf).digest('hex') };
 }) };
 fs.writeFileSync(path.join(out, 'index.json'), fmt(index) + '\n');

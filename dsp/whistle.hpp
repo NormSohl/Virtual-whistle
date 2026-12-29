@@ -26,6 +26,13 @@ constexpr float kPi = 3.14159265358979323846f;
 // ~1 s), stable in float32 and far below audio frequencies; a matching zero cancels it when fully
 // closed. Same value as VW_HOLE_LEAK in the JS port.
 constexpr double kHoleLeak = 1.0;
+// Stopped foot (the willow flute, VwWhistle.setFootCover): the open area left under a fully covering finger, a fraction
+// of the bore's (its slow pole sits near 2 Hz, so a stopped end is +1 across the audio band), and the finger's
+// absorption (the stopped end reflects 97 %, scaled by the cover, so an open end is unchanged).
+constexpr double kFootSeal = 1e-8;
+constexpr double kFootAbsorb = 0.03;
+constexpr float kFootRampMs = 10.f;   // how long a finger takes to close or open the foot (JS VW_FOOT_RAMP_MS)
+constexpr float kFootHoldMs = 5.f;    // how long it rests half way, where the end soaks up the old note (JS VW_FOOT_HOLD_MS)
 
 // ------------------------------------------------------------- delay line
 
@@ -291,13 +298,16 @@ struct Settings {
     float jetStrouhal = 0.2f;    // >0: jet lowpass cutoff = jetStrouhal * U / window length
     int jetLpOrder = 2;          // 1 or 2 poles
     float maxPressurePa = 1500.f; // breath 1.0 corresponds to this mouth pressure
+    float breathPower = 1.f;      // mouth pressure = maxPressurePa * breath^breathPower; 2: breath sets the jet's speed (willow)
     float jetDelayRise = 0.003f;  // max lengthening of the jet delay, samples per sample (at 96 kHz)
     float wallLoss = 0.f;         // frequency-dependent viscothermal wall losses: 0 off, 1 physical strength
     bool wallReleaseOnly = false; // experiment: wall losses only while breath is ~0 (note tails)
-    float breathPower = 1.f;      // mouth pressure = maxPressurePa * breath^breathPower (2: breath sets the jet speed)
     bool outputPressure = false;  // true: sound = window pressure; false: its rate of change
     float fingerLoss = 0.f;       // loss while a finger is part way over a hole (0 none; unused)
     float breathOffset = 0.f;     // breath below this gives no pressure (the three-hole pipes use 0.15)
+    // breath = breathStart + breathLin x + breathQuad x^2, x = jet speed (of full) above breathFrom; silent under breathStart.
+    // 0: breathPower and breathOffset instead (the three-hole pipes use the curve).
+    float breathStart = 0.f, breathFrom = 0.f, breathLin = 1.f, breathQuad = 0.f;
     float jetOnset = 0.f;         // F dU part of the jet's flow source, a tongued start's kick (0 off; the pipes use 1)
     int jetPolesOnDeflection = 0; // jetStrouhal poles on the jet's deflection, before the labium (model 2; 0: all on the flow)
     float jetPostRatio = 0.f;     // >0: the split flow's own two poles at this many times the jetStrouhal edge (model 2)
@@ -348,13 +358,16 @@ public:
         for (auto& h : holeFilt_) h.reset();
         windowFilt_.reset();
         footFilt_.reset();
+        footStop_.reset();
+        footLive_ = false;
+        footCover_ = footTarget_ = 0.f; footHold_ = 0;
         for (auto& f : wallR_) f.reset();
         for (auto& f : wallL_) f.reset();
         dc_ = DcBlock();
         vWinDc_ = DcBlock();
         topLeak_ = Leak();
         lastWin_ = 0.f;
-        breath_ = 0.f;
+        breath_ = 0.f; pBreath_ = 0.f;
         wallMix_ = 0.f;
         if (!ok) return false;
         setWallLoss(s.wallLoss, s.wallReleaseOnly);
@@ -406,11 +419,34 @@ public:
     int numHoles() const { return nh_; }
 
     // Breath 0..1 (fraction of maxPressurePa).
-    void setBreath(float b) { breath_ = b < 0.f ? 0.f : b; }
+    void setBreath(float b) {
+        breath_ = b < 0.f ? 0.f : b;
+        if (s_.breathStart > 0.f) {
+            const float x = breath_ > s_.breathStart ? breath_ - s_.breathStart : 0.f, a = s_.breathLin, c = s_.breathQuad;
+            blowing_ = breath_ >= s_.breathStart - (blowing_ ? kBreathHold : 0.f);
+            const float w = s_.breathFrom + (c > 1e-6f ? (std::sqrt(a * a + 4.f * c * x) - a) / (2.f * c) : x / a);
+            pBreath_ = blowing_ ? w * w : 0.f;
+            return;
+        }
+        const float bo = breath_ - s_.breathOffset;   // breathOffset: breath the pipe needs before it feels pressure
+        pBreath_ = bo <= 0.f ? 0.f : s_.breathPower == 1.f ? bo : std::pow(bo, s_.breathPower);
+    }
 
     float process() {
         if (!valid_) return 0.f;
         const float fs = s_.sampleRate;
+        if (footCover_ != footTarget_) {   // the finger on its way (JS stepFoot)
+            if (footHold_ > 0) --footHold_;   // resting half way (JS stepFoot)
+            else {
+                const float step = 1.f / (kFootRampMs * 0.001f * fs), d = footTarget_ - footCover_;
+                float u = std::fabs(d) <= step ? footTarget_ : footCover_ + (d > 0.f ? step : -step);
+                if ((footCover_ - 0.5f) * (u - 0.5f) < 0.f || (u == 0.5f && footCover_ != 0.5f)) {
+                    u = 0.5f;
+                    footHold_ = (int)std::lround(kFootHoldMs * 0.001f * fs);
+                }
+                footCover_ = u;
+            }
+        }
 
         // Read every wave arriving at a boundary this sample.
         float rOut[kMaxHoles + 1], lOut[kMaxHoles + 1];
@@ -438,8 +474,7 @@ public:
         // Window end: wave returning from the bore, reflected through the
         // window inertance, plus the jet's contribution.
         const float aTop = lOut[0];
-        const float bo = breath_ - s_.breathOffset;   // breathOffset: breath the pipe needs before it feels pressure
-        const float pressurePa = (bo <= 0.f ? 0.f : s_.breathPower == 1.f ? bo : std::pow(bo, s_.breathPower)) * s_.maxPressurePa;
+        const float pressurePa = pBreath_ * s_.maxPressurePa;
         const float ujet = std::sqrt(2.f * pressurePa / rho_);           // jet speed, m/s
         const float convect = (s_.jetModel == 2 ? 0.4f : 0.5f) * (ujet > 1e-3f ? ujet : 1e-3f);  // disturbance speed
         float jetDelaySamples = s_.jetRatio * (g_.windowLength / convect) * fs;
@@ -465,7 +500,7 @@ public:
             // STK-style flute jet (Cook): breath minus the returning bore wave
             // passes through the jet delay and a cubic nonlinearity. Breath sets
             // the operating point and, through jet speed, the delay.
-            const float pd = breath_ * (1.f + s_.noiseGain * white()) - s_.jetReflection * aTop;
+            const float pd = pBreath_ * (1.f + s_.noiseGain * white()) - s_.jetReflection * aTop;
             jetDelay_.write(pd);
             float jx = jetDelay_.read(jetDelaySamples);
             jx = jx > 1.f ? 1.f : (jx < -1.f ? -1.f : jx);
@@ -511,7 +546,7 @@ public:
             const float deflect = -s_.jetReflection * aTop + s_.noiseGain * white();
             jetDelay_.write(deflect);
             const float jx = jetDelay_.read(jetDelaySamples);
-            jet = s_.jetGain * std::sqrt(breath_) * std::tanh(jx + s_.jetOffset);
+            jet = s_.jetGain * std::sqrt(pBreath_) * std::tanh(jx + s_.jetOffset);
         }
         // Jets only amplify over a limited band; one-pole lowpass on the drive.
         // With jetStrouhal > 0 the band edge follows jet speed (f ~ St U / W):
@@ -547,7 +582,9 @@ public:
         }
 
         // Foot: unflanged radiation reflectance with lumped losses.
-        left_[nh_].write(s_.footLoss * footFilt_.process(rOut[nh_]));
+        float rFoot = footFilt_.process(rOut[nh_]);
+        if (footLive_) rFoot += footCover_ * (footStop_.process(rOut[nh_]) - rFoot);   // JS: the finger's glide
+        left_[nh_].write(s_.footLoss * rFoot);
 
         // Radiated sound ~ rate of change of window pressure. The source
         // strength grows with jet speed and frequency; levelComp evens that out
@@ -571,6 +608,20 @@ public:
     }
 
     float speedOfSound() const { return c_; }
+
+    // Foot end with a finger over it (the willow flute; JS VwWhistle.setFootCover). Open: the open-end reflection,
+    // bit-identical to every instrument before it. Stopped: an orifice of area kFootSeal, reflection +1 with the
+    // finger's small absorption. While the finger moves (kFootRampMs), the end's reflection glides from one to the
+    // other, R = (1 - u) R_open + u R_stopped; half way they nearly cancel, so the end soaks up what reaches it, as a
+    // part-covered end's flow friction does (Norm 2026-12-18: a clank lower than the note when the end shut a sounding
+    // bore at once). force: there at once. No allocation.
+    void setFootCover(float cover, bool force = false) {
+        cover = cover < 0.f ? 0.f : (cover > 1.f ? 1.f : cover);
+        if (cover > 0.f && !footLive_) { designFootFilter(footStop_, 1.0); footStop_.reset(); footLive_ = true; }
+        if (force) { footTarget_ = footCover_ = cover; footHold_ = 0; return; }
+        footTarget_ = cover;
+    }
+    float footCover() const { return footCover_; }
 
 private:
     void designHole(int i) {
@@ -599,7 +650,15 @@ private:
         windowFilt_.setAnalog(-1, B * w1 - tauWr, B * w2, 1, B * w1 + tauWr, B * w2, s_.sampleRate);
     }
 
-    void designFoot() {
+    void designFoot() { designFootFilter(footFilt_, 0.0); }
+    void designFootFilter(Biquad& f, double cov) {
+        if (cov > 0.0) {
+            const double a = g_.boreRadius, c = c_;
+            const double sq = std::sqrt(std::max(1.0 - cov, kFootSeal));   // orifice radius / bore radius
+            const double tl = a * sq / c, tau = 0.5 * (1.2266 * a / (c * sq) - tl), g = 1.0 - kFootAbsorb * cov;
+            f.setAnalog(-g, g * tau, 0, 1, tau + tl, tau * tl, s_.sampleRate);
+            return;
+        }
         // Unflanged pipe reflectance, low-frequency fit:
         //   |R| ~ 1 - (ka)^2/2  -> one-pole lowpass with time constant a/c
         //   phase ~ end correction 0.6133 a -> round-trip delay 1.2266 a/c, split between
@@ -608,7 +667,7 @@ private:
         const double tl = a / c_;
         const double tauA = 0.1133 * a / c_;
         // R = -(1 - s tauA) / ((1 + s tauA)(1 + s tl))
-        footFilt_.setAnalog(-1, tauA, 0, 1, tauA + tl, tauA * tl, s_.sampleRate);
+        f.setAnalog(-1, tauA, 0, 1, tauA + tl, tauA * tl, s_.sampleRate);
     }
 
     float white() {  // xorshift, -1..1
@@ -631,10 +690,15 @@ private:
     bool valid_ = false;
     std::array<Biquad, kMaxHoles> holeFilt_{};
     std::array<float, kMaxHoles> open_{};
-    Biquad windowFilt_, footFilt_;
+    Biquad windowFilt_, footFilt_, footStop_;
+    bool footLive_ = false;
+    float footCover_ = 0.f, footTarget_ = 0.f;
+    int footHold_ = 0;   // samples left resting half way
     DelayLine<kJetN> jetDelay_;
     DcBlock dc_;
-    float breath_ = 0.f, lastWin_ = 0.f;
+    float breath_ = 0.f, pBreath_ = 0.f, lastWin_ = 0.f;
+    static constexpr float kBreathHold = 0.04f;   // JS VW_BREATH_HOLD
+    bool blowing_ = false;
     float jetLp_ = 0.f, jetLpCoef_ = 0.f;
     float lastTopOut_ = 0.f, lastSplit_ = 0.f, lastUjet_ = 0.f, lastBreathForLp_ = -1.f, jetLp2_ = 0.f;
     float etaLp_ = 0.f, etaLp2_ = 0.f, postCoef_ = 1.f, lastBreathForPost_ = -1.f, lastQ_ = 0.f, tauRad_ = 0.f;

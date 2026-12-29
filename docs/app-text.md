@@ -62,6 +62,8 @@ When you're done, save it (or commit it on GitHub) and tell me; I'll put the cha
 - **23 pouces, equal:** Grande cornemuse bourbonnaise, 23 pouces (C), equal tempered
 - **16 pouces:** Cornemuse bourbonnaise, 16 pouces (G)
 - **16 pouces, equal:** Cornemuse bourbonnaise, 16 pouces (G), equal tempered
+- **After the name of an instrument not yet signed off:** (under development)
+- **Note under the menu, for such an instrument:** **Under development:** this instrument is still being tested and may change.
 
 ### Lip from the WARBL (duduks only)
 
@@ -112,26 +114,31 @@ When you're done, save it (or commit it on GitHub) and tell me; I'll put the cha
 - **Delay hover tip:** From a finger or breath change to sound: the audio block, plus what this browser reports for its output. Fingers then follow within 2 ms (the last bit of closing a hole takes 4 ms more), breath over 8 ms. Bluetooth audio adds more than browsers report.
 - **WARBL browser note:** **WARBL:** needs a browser with Web MIDI, such as Chrome or Edge on a computer, or a Web MIDI browser on iPad. Safari has none; there, play with touch or the mouse.
 
+## New instrument announcement (top of the page)
+
+- **Row:** New instrument: (name), then the instrument's own line and a link, About it, on sohl.com
+- **After the name, if not yet signed off:** (under development)
+- **Buttons:** Try it, Close
+- **More than three:** And (number) more, under New in the instrument menu.
+- **Menu folder:** New
+
 ## How to play panel
 
 - **Heading:** How to play
 
-Only the blocks for the chosen instrument show; each says which instruments it is for.
+The playing notes are on sohl.com, one section per instrument.
 
-- **Block 1, whistles:** Green band: this fingering's first register. Gold band: its second register. Bands come from the model's own register map, so blowing into the gold band overblows the octave, as on the real whistle. Further overblowing reaches higher harmonics, like a real whistle does.
-- **Block 2, duduks and cornemuses:** Green band: where the reed sounds (it starts at about a third of its closing pressure). Gold band: where the pitch is steadiest.
-- **Block 3, both duduks:** **Duduk**: in the gold band, softer goes sharp on the low notes, harder goes sharp on the high ones, as on a real duduk without lip correction; bend with the lip. Thumb: half off opens the back hole, all the way off also opens the top front hole.
-- **Block 4, Duduk (A) only:** Bell: covered closes the lower back hole.
-- **Block 5, Duduk (A), extended only:** **Duduk (A), extended** has no bell hole: 7 fingers and the thumb, with forked fingerings for A#3, C4, D#4, F4 and G4 (see the note keys); below G#3, half-hole R4 (F3 a crack, F#3 a little, G3 about a third) or bend down with the lip.
-- **Block 6, both duduks:** **Dam**: a second duduk held on one note by its own player, steady; it starts when you start and plays on for a second after you stop, then dies away. The tonic (A3) is the tradition. Its slider sets the loudness (0 turns it off), with a **Mute** button at its start; it sets the mix only, and MIDI out follows the melody only.
-- **Block 7, all cornemuses:** A bagpipe chanter, designed to overblow as the old pipes did. The pad is bag pressure, steadiest in the gold band; the overblown notes are squeezed into the top band of the pad, and they slur into each other.
-- **Block 8, 23 pouces (both tunings):** **Grande cornemuse bourbonnaise, 23 pouces (C)**: all 7 fingers down = B♭3, lift R4 for the tonic C4, then one finger at a time up to B4; C5 = thumb off with L2 down for balance; D5 = the D4 fingering with the thumb pinched (lifted a little); E5 and F5 = the E4 and F4 fingerings. B♭4 is the fork thumb + L2 + L3.
-- **Block 9, 16 pouces (both tunings):** **Cornemuse bourbonnaise, 16 pouces (G)**: a G chanter. F4, tonic G4 … F#5 one finger at a time, F5 the fork thumb + L2 + L3, G5 = thumb off with L2 down for balance; A5 and B5 = the A4 and B4 fingerings with the thumb pinched, C6 = the C5 fingering. It comes in its traditional tuning (just intervals against the drones) and **equal tempered**, to play with fixed-pitch instruments (there B5 needs no pinch).
-- **Block 10, all cornemuses:** **Drones**: the grand bourdon (C2, or G2 on the 16 pouces) is a single reed on the measured bass drone, and the petit bourdon sounds an octave up; both sound by default. They sound steadily while you play, whatever the squeeze, and carry on for a second after the chanter stops, to fill a breath, then die away. Loudness 0.5 is the balance of a recorded Blanc cornemuse. Each drone has its own slider (0 turns it off) with a **Mute** button at its start; they set the mix only, and MIDI out follows the chanter only.
+- **Instrument link:** (instrument name): how to play it, on sohl.com (opens in a new tab)
+- **Bands, whistles:** Breath: the green band is this fingering's first register, the gold band its second.
+- **Bands, duduks and cornemuses:** Breath: the reed sounds in the green band, and the pitch is steadiest in the gold band.
+- **Bands, three-hole pipes and willow flutes:** Breath: each band is one note of this fingering, gentlest at the bottom.
+- **Guide link:** The full guide, with pictures: Playing Virtual Woodwinds (opens in a new tab)
 
 ## MIDI out panel
 
-- **Heading:** MIDI out
+- **Heading:** MIDI out (under development)
+- **Note under the heading:** **Under development:** MIDI out works but is still being tested and may change.
+- **Button that shows or hides the rest of the panel (hidden at first):** Show MIDI out · Hide MIDI out
 - **Enable button, off:** Enable MIDI
 - **Enable button, on:** MIDI on
 - **Mute button, off:** Mute audio

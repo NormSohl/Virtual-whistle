@@ -218,6 +218,10 @@ class VwDuduk {
     this.forks = Object.entries(p.lipFork || {}).map(([k, row]) => [Array.from(k, (c) => c === 'o'), row]);
     this.sampleRate = sampleRate; this.dam = null; this.damAmp = 0; this.damB = 0; this.damOn = false; this.dry = 0;
     this.damHold = 0; this.damHoldN = Math.round(VW_DAM_HOLD_S * sampleRate);
+    // Breath smoothed per model sample (Norm 2026-12-12, pops when swelling on the duduk): the page sets breath once
+    // per audio block, and each step of mouth pressure kicks the reed. Two one-poles in series (VW_DUDUK_SMOOTH_S
+    // each) make the pressure curve smooth, slope included; the cornemuse's bag already does this for its reeds.
+    this.kB = 1 - Math.exp(-1 / (VW_DUDUK_SMOOTH_S * sampleRate)); this.sB1 = 0; this.sB2 = 0; this.dB1 = 0; this.dB2 = 0;
   }
   forkRow() {
     const o = this.m.open;
@@ -230,15 +234,14 @@ class VwDuduk {
   }
   setOpenness(i, o, force) { this.m.setOpenness(i, o, force); }
   setBreath(b) {
-    this.modelBreath = this.breathFn(b); this.m.setBreath(this.modelBreath);
+    this.modelBreath = this.breathFn(b);   // the target; process() eases the model's breath toward it
     if (this.dam) {   // the dam player: steady breath at the steadiest pitch, ramped in/out over ~70 ms of blocks
       // Norm 2026-12-04, as the cornemuse drones: no dam until the melody sounds, and it plays on until the
       // melody has been quiet for VW_DAM_HOLD_S (counted in process()), then dies away.
       if (this.modelBreath >= VW_DAM_START) this.damHold = this.damHoldN;
       const t = this.damOn && this.damHold > 0 ? VW_DAM_BREATH : 0, d = t - this.damB;
       this.damB += Math.abs(d) <= 0.02 ? d : Math.sign(d) * 0.02;
-      this.dam.m.setBreath(this.damB);
-      if (!this.damOn && this.damB === 0) this.dam = null;
+      if (!this.damOn && this.damB === 0 && this.dam.dB2 < 1e-4) this.dam = null;
     }
   }
   setWallLoss() {}
@@ -284,17 +287,26 @@ class VwDuduk {
     this.m.setEmbouchure(op, fr);
   }
   process() {
+    const k = this.kB;
+    this.sB1 += k * (this.modelBreath - this.sB1); this.sB2 += k * (this.sB1 - this.sB2);
+    if (this.modelBreath === 0 && this.sB2 < 1e-7) { this.sB1 = 0; this.sB2 = 0; }   // back to exact silence
+    this.m.setBreath(this.sB2);
     const y = this.m.process();
     this.dry = y;                                      // the melody duduk alone, for the pitch tracker
     if (!this.dam) return y;
     if (this.damHold > 0 && this.modelBreath < VW_DAM_START) this.damHold--;
-    return y + this.damAmp * this.dam.m.process();
+    const d = this.dam;
+    d.dB1 += k * (this.damB - d.dB1); d.dB2 += k * (d.dB1 - d.dB2);
+    d.m.setBreath(d.dB2);
+    return y + this.damAmp * d.m.process();
   }
 }
 // The dam's breath: mid-way in the steadiest band (0.44-0.60 of the closing pressure).
 const VW_DAM_BREATH = 0.52;
 // The melody sounds from about a third of the closing pressure; the dam holds 1 s after it stops (as the drones).
 const VW_DAM_START = 0.31, VW_DAM_HOLD_S = 1.0;
+// Breath smoothing, each of two one-poles (about 2 ms to settle in all): see VwDuduk's constructor.
+const VW_DUDUK_SMOOTH_S = 0.001;
 // Chart pattern -> the model's ten hole openings: thumb x covered / h back hole open / o both open; L1..R4
 // 1 = closed; the lower back hole (bell) closed.
 function vwDudukPatternOpen(pat) {

@@ -1,0 +1,34 @@
+#!/bin/bash
+# Build the iPad app from a commit of ipad-native, with Norm's private instruments (kept off GitHub, on the NAS)
+# added to its page, and install it on his iPad. Run on the Mac:
+#   bash install-with-private.sh <commit> <instrument folder>
+# Moves ~/projects/Virtual-whistle-ipad to that commit (fast-forward only), keeping Norm's local signing line in
+# Package.swift. The private files go into the app's page only while it builds; afterwards the page is put back.
+set -uo pipefail
+COMMIT=${1:-}; FROM=${2:-}
+W="$HOME/projects/Virtual-whistle-ipad"; A="$W/ios/VirtualWoodwinds.swiftpm"; P="$A/Resources/play.html"
+stop() { echo "$1 Nothing was installed. Tell Claude."; exit 1; }
+[[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || stop "Give the commit's full 40-character hash."
+[ -d "$FROM" ] || stop "No folder $FROM (is the NAS mounted?)."
+[ -d "$A" ] || stop "App folder not found."
+[ -x "$HOME/bin/woodwinds-ipad.sh" ] || stop "$HOME/bin/woodwinds-ipad.sh is missing or not executable."
+cd "$W" || stop "Could not open $W."
+KEEP="$(mktemp -d)"
+cp -p "$A/Package.swift" "$KEEP/Package.swift" || stop "Could not keep a copy of Package.swift."
+grep -q 'teamIdentifier: "342G7AUKSH"' "$KEEP/Package.swift" || stop "The signing line is not in Package.swift."
+echo "Getting $COMMIT ..."
+git fetch -q origin ipad-native || stop "Could not fetch from GitHub."
+git cat-file -e "$COMMIT^{commit}" 2>/dev/null || stop "Commit $COMMIT is not on GitHub's ipad-native."
+git checkout -q -- ios/VirtualWoodwinds.swiftpm/Package.swift
+if ! git merge -q --ff-only "$COMMIT"; then
+  cp -p "$KEEP/Package.swift" "$A/Package.swift"
+  stop "The Mac's copy has other changes, so it could not move to $COMMIT."
+fi
+cp -p "$KEEP/Package.swift" "$A/Package.swift"
+echo "Checked out: $(git rev-parse --short HEAD), signing line kept."
+cp -p "$P" "$KEEP/play.html"
+back() { cp -p "$KEEP/play.html" "$P"; echo "Page put back."; }
+trap back EXIT
+echo "Private instruments added to the app's page:"
+node tools/web/page-with-instruments.js "$KEEP/play.html" "$P" "$FROM" || stop "A private instrument file did not pass its check."
+"$HOME/bin/woodwinds-ipad.sh"
