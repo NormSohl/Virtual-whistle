@@ -113,3 +113,11 @@ only files its engine can play; when an instrument's new version needs a newer a
 Another file replaces the bundled one with the same id only if it, and every drone it names, passes `vwCheckInstrument`
 (format, schema, engine model and version, numbers, bore, hole spacing at 88.2 kHz, controls) and its engine builds;
 otherwise the bundled one stays and the reason is returned. A new id joins the end of the menu.
+
+## Instruments kept off GitHub
+
+Norm's private instrument files (the shawms and saxophones, on his NAS) never go in this repo. They reach a player
+as extra files: `node tools/web/page-with-instruments.js <play.html> <out.html> <folder ...>` writes the page with
+them added after any the app downloaded, checked as a download would be. `tools/web/publish-page.sh` uses it to put
+the web page on woodwind.sohl.com, and `tools/ipad/install-with-private.sh` to build the iPad app; both run on the Mac.
+Anyone who opens the published page can read those files, as with every instrument there.

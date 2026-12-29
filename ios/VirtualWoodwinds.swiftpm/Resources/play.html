@@ -173,6 +173,9 @@ button.key:focus-visible, .btn:focus-visible { outline: 3px solid var(--covered)
 .note { color: var(--muted); font-size: 0.9rem; line-height: 1.45; max-width: 65ch; }
 .note b { color: var(--ink); font-weight: 600; }
 .note a, .sub a { color: var(--covered); text-underline-offset: 2px; }
+/* Norm 2026-12-29: parts not yet signed off say so, in the warning colour, and stay usable. */
+.dev-tag { color: var(--warn); font-weight: 600; }
+.setup .inst-dev { grid-column: 1 / -1; margin: -8px 0 0; }
 .note a:hover, .sub a:hover { color: var(--ink); }
 .btn.on { background: var(--covered); border-color: var(--covered); color: var(--panel); }
 .field.drone-part { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; color: var(--muted); min-width: 0; }
@@ -234,6 +237,7 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
     <div class="setup-grid">
       <label class="field inst"><select id="instSel" aria-labelledby="instTitle"></select></label>
       <!-- Norm 2026-12-17: each instrument links to its page on sohl.com, here with its settings, not in the menu -->
+      <p class="note inst-dev" id="instDev" hidden><span class="dev-tag">Under development:</span> this instrument is still being tested and may change.</p>
       <p class="note inst-page" id="instPage" hidden>About this instrument, with a great album and how to learn it: <a id="instPageLink" href="https://www.sohl.com/2026/11/30/playing-virtual-woodwind/" target="_blank" rel="noopener">read its page on sohl.com</a> <span id="pageWhere">(opens in a new tab)</span></p>
       <!-- Norm 2026-12-04: the WARBL's lip setting under the instrument; the lip slider is with the notes and breath -->
       <div class="field lip-only">
@@ -314,7 +318,11 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
   </div>
 
   <section class="panel" aria-labelledby="midiOutTitle">
-    <h2 class="panel-title" id="midiOutTitle">MIDI out</h2>
+    <h2 class="panel-title" id="midiOutTitle">MIDI out <span class="dev-tag">(under development)</span></h2>   <!-- Norm 2026-12-29 -->
+    <p class="note"><span class="dev-tag">Under development:</span> MIDI out works but is still being tested and may change.</p>
+    <!-- Norm 2026-12-29: MIDI out stays hidden until asked for; the choice is kept in this browser or app -->
+    <button class="btn ghost small" id="midiOutShow" type="button" aria-expanded="false" aria-controls="midiOutBody">Show MIDI out</button>
+    <div id="midiOutBody" hidden>
     <div class="midi-grid">
       <button class="btn ghost" id="midiOutBtn" type="button" aria-pressed="false">Enable MIDI</button>
       <button class="btn ghost" id="muteBtn" type="button" aria-pressed="false">Mute audio</button>
@@ -354,6 +362,7 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
     <p class="note"><b>How it plays:</b> This app decouples note on and off from the melody, using pitch bend MIDI messages for pitch and a note on, note off MIDI message based on the octave of the lowest playable note. The note starts when the model starts sounding and stops when it stops (or when you stop blowing). Everything in between, slurs and octave jumps included, is pitch bend taken from the pitch the model is actually sounding, so set the synth's bend range to match <b>Bend range</b> (the page also sends it as RPN 0).</p>
     <p class="note"><b>Pitch bend:</b> The smallest pitch bend range to make this work is ±12 semitones, which is available on most MIDI 1.0 synths. Some instruments have ranges beyond 12 notes, and when using a pitch bend range of 12, upper notes may be cut off. MIDI MPE extends the range to ±24 or 48, and if your synth can receive it the app supports it. Pitch is determined by a simulation of the acoustics of the actual instrument, so the whistle, for example, is as sharp as the real Generation D. On a Mac, send to the IAC Driver (turn it on in Audio MIDI Setup) to reach a synth on the same computer. Windows is supposed to have similar functionality "real soon now".</p>
     <p class="note"><b>Sensors:</b> The WARBL supports position sensors. These may be exposed in instruments to control features like lip pressure on a reed.</p>
+    </div>
   </section>
 </div>
 
@@ -3341,12 +3350,22 @@ const instSel = document.getElementById('instSel');
 // menu has one level of headings. A folder opens where its first instrument comes in menu order; an instrument with no
 // folder stays at the top level, where it comes.
 const VW_FOLDER_SEP = ' › ';
+// Instruments Norm has played and signed off (Norm 2026-12-29: "mark all new instruments as well, until I sign off").
+// Every other instrument, bundled or downloaded, says "under development" in the menu and the Instrument panel and
+// stays playable. To sign one off, add its file id (its file name without .json) to this list.
+const VW_SIGNED_OFF = ['generation-d', 'generation-d-low-c', 'tabor-pipe-d-potter', 'tabor-pipe-d-kennedy',
+  'tabor-pipe-d-kennedy-authentic', 'galoubet-a-fabre', 'galoubet-a-fabre-authentic', 'willow-flute-d', 'willow-flute-c',
+  'duduk-a', 'duduk-a-extended', 'cornemuse-23-c', 'cornemuse-23-c-equal', 'cornemuse-16-g', 'cornemuse-16-g-equal'];
+function vwUnderDevelopment(k) {
+  const id = Object.keys(VW_PAGE_KEYS).find((f) => VW_PAGE_KEYS[f] === k) || k;
+  return !VW_SIGNED_OFF.includes(id);
+}
 function buildInstrumentMenu() {
   instSel.textContent = '';
   const groups = new Map();
   const all = Object.entries(VW_INSTRUMENTS), isNew = ([k]) => news.fresh.includes(k);
   for (const [k, v] of all.filter(isNew).concat(all.filter((x) => !isNew(x)))) {   // new ones first, in a folder of their own
-    const o = document.createElement('option'); o.value = k; o.textContent = v.name;
+    const o = document.createElement('option'); o.value = k; o.textContent = v.name + (vwUnderDevelopment(k) ? ' (under development)' : '');
     const path = news.fresh.includes(k) ? 'New' : (v.folder || []).join(VW_FOLDER_SEP);
     if (!path) { instSel.appendChild(o); continue; }
     let g = groups.get(path);
@@ -3385,6 +3404,7 @@ function showNews() {
   ks.slice(0, NEWS_ROWS).forEach((k, i) => {
     const v = VW_INSTRUMENTS[k], row = el('div', 'new-row'), text = el('div', 'new-text');
     text.append(el('span', 'new-tag', 'New instrument: '), el('b', '', v.name));
+    if (vwUnderDevelopment(k)) text.append(' ', el('span', 'dev-tag', '(under development)'));
     if (v.news || v.page) {
       const line = el('div', 'new-line', v.news ? v.news + ' ' : '');
       if (v.page) { const a = el('a', '', 'About it, on sohl.com'); a.href = v.page; a.target = '_blank'; a.rel = 'noopener'; line.append(a); }
@@ -3423,6 +3443,7 @@ let builtFor = null;
 function applyInstrument() {
   instSel.value = inst;
   showInstrumentPage();
+  document.getElementById('instDev').hidden = !vwUnderDevelopment(inst);
   document.body.classList.toggle('reed', isReed());
   // On the duduks the lip bends the note; on the shawms it firms the reed, which helps the note overblow.
   const firms = VW_INSTRUMENTS[inst].lipKind === 'register';
@@ -3812,6 +3833,15 @@ addEventListener('pagehide', () => {
 });
 
 // ---------------------------------------------------------------- MIDI out
+// Hidden behind Show MIDI out until asked for (Norm 2026-12-29); hiding it doesn't turn MIDI out off.
+const MIDI_SHOW_KEY = 'vw.midiOutShown', midiOutShow = document.getElementById('midiOutShow'), midiOutBody = document.getElementById('midiOutBody');
+function showMidiPanel(on) {
+  midiOutBody.hidden = !on; midiOutShow.setAttribute('aria-expanded', String(on));
+  midiOutShow.textContent = on ? 'Hide MIDI out' : 'Show MIDI out';
+  try { localStorage.setItem(MIDI_SHOW_KEY, on ? '1' : '0'); } catch (e) {}
+}
+midiOutShow.addEventListener('click', () => showMidiPanel(midiOutBody.hidden));
+showMidiPanel((() => { try { return localStorage.getItem(MIDI_SHOW_KEY) === '1'; } catch (e) { return false; } })());
 // The model plays; MIDI follows what it sounds. A tracker on the model's own audio (web/pitch-tracker.js)
 // gives a gate (sounding or not) and the pitch it is sounding. One note, D6, is held while the gate is on;
 // the pitch goes out as 14-bit pitch bend over the chosen range: Norm's standard +-12 semitones covers D5 (low D,

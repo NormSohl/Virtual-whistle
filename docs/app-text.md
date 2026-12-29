@@ -62,6 +62,8 @@ When you're done, save it (or commit it on GitHub) and tell me; I'll put the cha
 - **23 pouces, equal:** Grande cornemuse bourbonnaise, 23 pouces (C), equal tempered
 - **16 pouces:** Cornemuse bourbonnaise, 16 pouces (G)
 - **16 pouces, equal:** Cornemuse bourbonnaise, 16 pouces (G), equal tempered
+- **After the name of an instrument not yet signed off:** (under development)
+- **Note under the menu, for such an instrument:** **Under development:** this instrument is still being tested and may change.
 
 ### Lip from the WARBL (duduks only)
 
@@ -115,6 +117,7 @@ When you're done, save it (or commit it on GitHub) and tell me; I'll put the cha
 ## New instrument announcement (top of the page)
 
 - **Row:** New instrument: (name), then the instrument's own line and a link, About it, on sohl.com
+- **After the name, if not yet signed off:** (under development)
 - **Buttons:** Try it, Close
 - **More than three:** And (number) more, under New in the instrument menu.
 - **Menu folder:** New
@@ -133,7 +136,9 @@ The playing notes are on sohl.com, one section per instrument.
 
 ## MIDI out panel
 
-- **Heading:** MIDI out
+- **Heading:** MIDI out (under development)
+- **Note under the heading:** **Under development:** MIDI out works but is still being tested and may change.
+- **Button that shows or hides the rest of the panel (hidden at first):** Show MIDI out · Hide MIDI out
 - **Enable button, off:** Enable MIDI
 - **Enable button, on:** MIDI on
 - **Mute button, off:** Mute audio

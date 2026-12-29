@@ -68,6 +68,14 @@ await load([file]); r = await look();
 say(r.bar && r.group === 'New', 'not tried yet: still announced the next time', r);
 await ev("[...document.querySelectorAll('#newBar button')].find((b) => b.textContent === 'Try it').click()"); r = await look();
 say(r.inst === file.id && r.sel === file.id && r.bar === null && r.group === 'Whistles' && r.n === n + 1, 'Try it picks it; the announcement goes and it moves to its own folder', r);
+// Under development until Norm signs off (Norm 2026-12-29): a new instrument says so in the menu and the panel; signed-off ones don't.
+r = await ev(`(() => { const t = (k) => [...instSel.options].find((o) => o.value === k).textContent;
+  return { newLabel: t(${JSON.stringify(file.id)}), oldLabel: t('generationD'), note: !document.getElementById('instDev').hidden,
+    midi: document.getElementById('midiOutTitle').textContent }; })()`);
+say(r.newLabel === file.meta.name + ' (under development)' && r.oldLabel === 'Generation D' && r.note && r.midi.includes('(under development)'),
+  'a new instrument and MIDI out say "under development"; a signed-off instrument does not', r);
+await ev("pickInstrument('generationD')");
+say(await ev("document.getElementById('instDev').hidden"), 'the panel note goes for a signed-off instrument');
 const tuned = JSON.parse(JSON.stringify(file)); tuned.version = '2099.01.01'; tuned.holes[0].dia_mm += 0.1;
 await load([tuned]); r = await look();
 say(r.bar === null && r.group === 'Whistles' && r.inst === file.id, 'a new version of it is not announced', r);
