@@ -11,6 +11,16 @@
 #vwPicker .vp-row { display: flex; gap: 12px; overflow-x: auto; overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch; padding: 3px; min-width: 0; }
 #vwPicker .vp-row > * { flex: 0 0 auto; }
+/* faint arrows at a row's edges while there is more that way; grey with a white chevron reads on white and on black */
+#vwPicker .vp-scroll { position: relative; min-width: 0; }
+#vwPicker .vp-arrow { position: absolute; top: 50%; transform: translateY(-50%); z-index: 2; width: 44px; height: 72px;
+  display: flex; align-items: center; justify-content: center; padding: 0; border-radius: 12px;
+  background: rgba(110, 118, 114, 0.42); border: 1px solid rgba(255, 255, 255, 0.28); }
+#vwPicker .vp-arrow[hidden] { display: none; }
+#vwPicker .vp-left { left: 4px; }
+#vwPicker .vp-right { right: 4px; }
+#vwPicker .vp-arrow svg { width: 30px; height: 30px; fill: none; stroke: #fff; stroke-width: 2.5; stroke-linecap: round;
+  stroke-linejoin: round; filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.55)); }
 /* The pictures are transparent (make_pictures.py): on a soft white in light mode, on black in dark mode (Norm,
    2026-12-30). Their heights are set here and their widths follow, so nothing is padded out or shrunk. */
 #vwPicker .vp-pic { display: flex; justify-content: center; flex: 0 0 auto; border-radius: 9px; overflow: hidden;

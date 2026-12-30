@@ -155,6 +155,31 @@
     return { card, words };
   }
 
+  // A row with faint arrows at its edges, each shown only while there is more that way (Norm, 2026-12-30: "We need an
+  // indication of off screen items"). A tap moves the row along by most of its width.
+  function withArrows(row) {
+    const box = el('div', 'vp-scroll');
+    const arrow = (side, label, step, line) => {
+      const b = button('vp-arrow vp-' + side, '', () => row.scrollBy({ left: step * row.clientWidth * 0.8, behavior: 'smooth' }));
+      b.setAttribute('aria-label', label);
+      b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + line + '"/></svg>';
+      b.hidden = true;
+      return b;
+    };
+    const left = arrow('left', 'Show what is to the left', -1, 'M15 4l-8 8 8 8');
+    const right = arrow('right', 'Show what is to the right', 1, 'M9 4l8 8-8 8');
+    const update = () => {
+      left.hidden = row.scrollLeft <= 4;
+      right.hidden = row.scrollLeft >= row.scrollWidth - row.clientWidth - 4;
+    };
+    row.addEventListener('scroll', update, { passive: true });
+    row.addEventListener('load', update, true);          // a row widens as its pictures arrive
+    box.append(row, left, right);
+    return { box, update };
+  }
+  const arrowChecks = () => root.querySelectorAll('.vp-row').forEach((r) => r.dispatchEvent(new window.Event('scroll')));
+  window.addEventListener('resize', arrowChecks);
+
   const root = el('section');
   root.id = 'vwPicker';
   root.setAttribute('aria-label', 'Choose an instrument');
@@ -299,7 +324,8 @@
       describe(words, c.id, info);
       row.append(card);
     }
-    inner.append(top, row);
+    const families = withArrows(top), cards = withArrows(row);
+    inner.append(families.box, cards.box);
     top.classList.toggle('vp-peek', peekWas);
     if (peekWas !== peek) {                // start from what was on screen, so that it slides
       void top.offsetHeight;
@@ -313,6 +339,7 @@
     else if (sel) top.scrollLeft = Math.max(0, sel.offsetLeft - top.offsetLeft - (top.clientWidth - sel.clientWidth) / 2);
     if (keepScroll === true) row.scrollLeft = at[1];
     else if (on && on.offsetLeft - row.offsetLeft + on.clientWidth > row.clientWidth) row.scrollLeft = on.offsetLeft - row.offsetLeft;
+    families.update(); cards.update();
   }
 
   const bar = document.getElementById('newBar');

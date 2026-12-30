@@ -6281,6 +6281,16 @@ if (typeof module !== 'undefined') module.exports = { VW_SENSORS, VW_ENGINE_VERS
 #vwPicker .vp-row { display: flex; gap: 12px; overflow-x: auto; overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch; padding: 3px; min-width: 0; }
 #vwPicker .vp-row > * { flex: 0 0 auto; }
+/* faint arrows at a row's edges while there is more that way; grey with a white chevron reads on white and on black */
+#vwPicker .vp-scroll { position: relative; min-width: 0; }
+#vwPicker .vp-arrow { position: absolute; top: 50%; transform: translateY(-50%); z-index: 2; width: 44px; height: 72px;
+  display: flex; align-items: center; justify-content: center; padding: 0; border-radius: 12px;
+  background: rgba(110, 118, 114, 0.42); border: 1px solid rgba(255, 255, 255, 0.28); }
+#vwPicker .vp-arrow[hidden] { display: none; }
+#vwPicker .vp-left { left: 4px; }
+#vwPicker .vp-right { right: 4px; }
+#vwPicker .vp-arrow svg { width: 30px; height: 30px; fill: none; stroke: #fff; stroke-width: 2.5; stroke-linecap: round;
+  stroke-linejoin: round; filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.55)); }
 /* The pictures are transparent (make_pictures.py): on a soft white in light mode, on black in dark mode (Norm,
    2026-12-30). Their heights are set here and their widths follow, so nothing is padded out or shrunk. */
 #vwPicker .vp-pic { display: flex; justify-content: center; flex: 0 0 auto; border-radius: 9px; overflow: hidden;
@@ -6525,6 +6535,31 @@ const PICTURES = {"cornemuse-tile":"data:image/webp;base64,UklGRh6jAQBXRUJQVlA4W
     return { card, words };
   }
 
+  // A row with faint arrows at its edges, each shown only while there is more that way (Norm, 2026-12-30: "We need an
+  // indication of off screen items"). A tap moves the row along by most of its width.
+  function withArrows(row) {
+    const box = el('div', 'vp-scroll');
+    const arrow = (side, label, step, line) => {
+      const b = button('vp-arrow vp-' + side, '', () => row.scrollBy({ left: step * row.clientWidth * 0.8, behavior: 'smooth' }));
+      b.setAttribute('aria-label', label);
+      b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + line + '"/></svg>';
+      b.hidden = true;
+      return b;
+    };
+    const left = arrow('left', 'Show what is to the left', -1, 'M15 4l-8 8 8 8');
+    const right = arrow('right', 'Show what is to the right', 1, 'M9 4l8 8-8 8');
+    const update = () => {
+      left.hidden = row.scrollLeft <= 4;
+      right.hidden = row.scrollLeft >= row.scrollWidth - row.clientWidth - 4;
+    };
+    row.addEventListener('scroll', update, { passive: true });
+    row.addEventListener('load', update, true);          // a row widens as its pictures arrive
+    box.append(row, left, right);
+    return { box, update };
+  }
+  const arrowChecks = () => root.querySelectorAll('.vp-row').forEach((r) => r.dispatchEvent(new window.Event('scroll')));
+  window.addEventListener('resize', arrowChecks);
+
   const root = el('section');
   root.id = 'vwPicker';
   root.setAttribute('aria-label', 'Choose an instrument');
@@ -6669,7 +6704,8 @@ const PICTURES = {"cornemuse-tile":"data:image/webp;base64,UklGRh6jAQBXRUJQVlA4W
       describe(words, c.id, info);
       row.append(card);
     }
-    inner.append(top, row);
+    const families = withArrows(top), cards = withArrows(row);
+    inner.append(families.box, cards.box);
     top.classList.toggle('vp-peek', peekWas);
     if (peekWas !== peek) {                // start from what was on screen, so that it slides
       void top.offsetHeight;
@@ -6683,6 +6719,7 @@ const PICTURES = {"cornemuse-tile":"data:image/webp;base64,UklGRh6jAQBXRUJQVlA4W
     else if (sel) top.scrollLeft = Math.max(0, sel.offsetLeft - top.offsetLeft - (top.clientWidth - sel.clientWidth) / 2);
     if (keepScroll === true) row.scrollLeft = at[1];
     else if (on && on.offsetLeft - row.offsetLeft + on.clientWidth > row.clientWidth) row.scrollLeft = on.offsetLeft - row.offsetLeft;
+    families.update(); cards.update();
   }
 
   const bar = document.getElementById('newBar');

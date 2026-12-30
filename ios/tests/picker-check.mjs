@@ -170,6 +170,23 @@ const [inLight, inDark] = [await willowSrc(false), await willowSrc(true)];
 checks['dark mode lightens the willow flutes'] = inDark[0] !== inLight[0] && inDark[1] !== inLight[1]
   && inDark.every((s) => s.startsWith('data:image/webp'));
 checks['rows are not snapped'] = !readFileSync(path.join(here, '..', 'picker', 'picker.css'), 'utf8').includes('scroll-snap');
+// arrows: only where there is more that way; a tap moves the row along
+{
+  const win = await load(appPage);
+  const row = all(win, '.vp-fams')[0], [left, right] = [...row.parentNode.querySelectorAll('.vp-arrow')];
+  const shown = () => [!left.hidden, !right.hidden].join();
+  checks['no arrows when a row fits'] = shown() === 'false,false';
+  Object.defineProperty(row, 'scrollWidth', { value: 2000 });
+  Object.defineProperty(row, 'clientWidth', { value: 1000 });
+  const at = (x) => { Object.defineProperty(row, 'scrollLeft', { value: x, configurable: true }); row.dispatchEvent(new win.Event('scroll')); return shown(); };
+  checks['arrows follow the row'] = at(0) === 'false,true' && at(500) === 'true,true' && at(1000) === 'true,false';
+  const moves = [];
+  row.scrollBy = (o) => moves.push(o.left);
+  left.click(); right.click();
+  checks['a tap on an arrow moves the row along'] = moves.join() === '-800,800';
+  checks['the instrument row has arrows too'] = all(win, '.vp-cards')[0].parentNode.querySelectorAll('.vp-arrow').length === 2;
+  win.close();
+}
 checks['public page has no picker'] = !readFileSync(path.join(root, 'web', 'play.html'), 'utf8').includes('vwPicker');
 checks['no page errors'] = errors.length === 0;
 if (errors.length) console.log('errors:', errors.slice(0, 5));
