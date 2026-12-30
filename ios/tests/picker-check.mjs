@@ -48,6 +48,12 @@ checks['pipes: still one family selected'] = all(w, '.vp-fam[aria-pressed="true"
 checks['Kennedy shows both pictures and both captions'] = card(w, 'Kennedy “Bampton” pipe').querySelectorAll('img').length === 2
   && card(w, 'Kennedy “Bampton” pipe').textContent.includes('thought destroyed in 1940');
 checks['Potter: no picture, no caption'] = !card(w, 'Ivory tabor pipe in D, by Potter').querySelector('img, p');
+checks['every picture named by the picker is there'] = (() => {
+  for (const b of all(w, '.vp-fam')) { b.click(); if (all(w, '.vp-cards .vp-nopic').length > (all(w, 'h3').some((h) => h.textContent.includes('Potter')) ? 1 : 0)) return false; }
+  const missing = all(w, '.vp-fam .vp-nopic').length;
+  family(w, 'Three-hole pipes');
+  return missing === 0;
+})();
 byText([...card(w, 'Galoubet in A').querySelectorAll('button')], 'Source').click();
 checks['source opens'] = card(w, 'Galoubet in A').textContent.includes('Norman Sohl, personal collection');
 byText([...card(w, 'Kennedy “Bampton” pipe').querySelectorAll('.vp-play button')], 'authentic').click();
@@ -61,8 +67,9 @@ checks['stays folded and keeps the instrument after a restart'] = all(w, '.vp-ba
 all(w, '.vp-bar button')[0].click();
 checks['Change opens on the playing family'] = byText(all(w, '.vp-fam[aria-pressed="true"]'), 'Three-hole') !== undefined
   && all(w, '.vp-card.vp-on').length === 1;
-all(w, '.vp-head button')[0].click();
+w.document.getElementById('vwHide').click();
 checks['Hide folds again'] = all(w, '.vp-bar').length === 1;
+checks['Hide button gone when folded'] = w.document.getElementById('vwHide').hidden;
 checks['menu and new-instrument list hidden'] = w.document.body.classList.contains('vw-picker');
 w.close();
 

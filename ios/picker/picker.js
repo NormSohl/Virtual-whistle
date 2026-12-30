@@ -132,21 +132,32 @@
     if (openSources.has(key)) for (const t of text) card.append(el('p', 'vp-src', t));
   }
   function describe(card, key, info) {
-    card.append(el('h3', '', info.title));
     if (info.text) card.append(el('p', '', info.text));
     if (info.more) card.append(el('p', 'vp-sub', info.more.title), el('p', '', info.more.text));
     const sources = [info.source, info.more && info.more.source].filter(Boolean);
     if (sources.length) source(card, key, sources);
   }
-  function pictures(card, names, alt) {
-    const row = el('div', 'vp-pics');
-    for (const n of names) row.append(picture(n, alt));
-    card.append(row);
+  // A card: its pictures, and beside them a column for the words and buttons.
+  function makeCard(names, alt) {
+    const card = el('article', 'vp-card');
+    if (names) {
+      const row = el('div', 'vp-pics');
+      for (const n of names) row.append(picture(n, alt));
+      card.append(row);
+    }
+    const words = el('div', 'vp-words');
+    card.append(words);
+    return { card, words };
   }
 
   const root = el('section');
   root.id = 'vwPicker';
   root.setAttribute('aria-label', 'Choose an instrument');
+  // Hide sits with the page's own buttons at the top, so it takes no height from the rows.
+  const hide = button('btn ghost', 'Hide', () => { open = false; save(); render(); });
+  hide.id = 'vwHide';
+  hide.setAttribute('aria-expanded', 'true');
+  document.querySelector('header .setup-btns').append(hide);
 
   function pick(k) {
     open = false; save();
@@ -161,12 +172,13 @@
     const famScroll = root.querySelector('.vp-fams'), cardScroll = root.querySelector('.vp-cards');
     const at = [famScroll ? famScroll.scrollLeft : null, cardScroll ? cardScroll.scrollLeft : 0];
     root.textContent = '';
+    hide.hidden = !open;
 
     if (!open) {
       const card = nowFam.cards.find((c) => c.versions.some((x) => x.k === inst));
       const info = CARDS[card.id] || {}, me = card.versions.find((x) => x.k === inst);
       const bar = el('div', 'vp-bar');
-      for (const n of info.pics ? info.pics.slice(0, 2) : info.nopic ? [] : [nowFam.pic]) if (n) bar.append(picture(n, ''));
+      for (const n of info.pics ? info.pics.slice(0, 2) : info.nopic ? [] : [nowFam.pic && nowFam.pic + '-tile']) if (n) bar.append(picture(n, ''));
       const text = el('div', 'vp-bartext');
       const version = card.versions.length > 1 ? versionLabel(me.v, me.id, false).replace(/^Play( · )?/, '') : '';
       text.append(el('small', '', nowFam.label), el('b', '', (info.title || plainName(me.v.name)) + (version ? ' · ' + version : '')));
@@ -180,17 +192,12 @@
 
     const fam = fams.find((f) => f.id === shown) || nowFam;
     shown = fam.id;
-    const head = el('div', 'vp-head');
-    const hide = button('vp-btn', 'Hide', () => { open = false; save(); render(); });
-    hide.setAttribute('aria-expanded', 'true');
-    head.append(hide);
-
     const top = el('div', 'vp-row vp-fams');
     top.setAttribute('role', 'group'); top.setAttribute('aria-label', 'Instrument families');
     for (const f of fams) {
       const b = button('vp-fam', '', () => { shown = f.id; render(true); });
       b.setAttribute('aria-pressed', f.id === fam.id);
-      b.append(picture(f.pic, ''), el('span', '', f.label));
+      b.append(picture(f.pic && f.pic + '-tile', ''), el('span', '', f.label));
       if (f.cards.some((c) => isNew(c.versions))) b.append(el('span', 'vp-tag vp-new', 'New'));
       top.append(b);
     }
@@ -199,20 +206,17 @@
     row.setAttribute('role', 'group'); row.setAttribute('aria-label', fam.label);
     const about = ABOUT[fam.id];
     if (about) {
-      const card = el('article', 'vp-card');
-      pictures(card, about.pics, about.title);
-      describe(card, 'about-' + fam.id, about);
+      const { card, words } = makeCard(about.pics, about.title);
+      words.append(el('h3', '', about.title));
+      describe(words, 'about-' + fam.id, about);
       row.append(card);
     }
     for (const c of fam.cards) {
       const info = CARDS[c.id] || {};
-      const card = el('article', 'vp-card');
+      const { card, words } = makeCard(info.pics || (info.nopic ? [null] : null), info.title);
       if (c.versions.some((x) => x.k === inst)) card.classList.add('vp-on');
-      if (info.pics) pictures(card, info.pics, info.title);
-      else if (info.nopic) pictures(card, [null]);
-      else card.classList.add('vp-narrow');
-      describe(card, c.id, { ...info, title: info.title || plainName(c.versions[0].v.name) });
-      card.append(tags(c.versions));
+      words.append(el('h3', '', info.title || plainName(c.versions[0].v.name)));
+      // the buttons come before the words, so they are in view without scrolling down
       const play = el('div', 'vp-play');
       for (const x of c.versions) {
         const b = button('', versionLabel(x.v, x.id, c.versions.length === 1), () => pick(x.k));
@@ -220,10 +224,11 @@
         b.setAttribute('aria-label', 'Play ' + x.v.name);
         play.append(b);
       }
-      card.append(play);
+      words.append(play, tags(c.versions));
+      describe(words, c.id, info);
       row.append(card);
     }
-    root.append(head, top, row);
+    root.append(top, row);
 
     // Keep the rows where they were; on opening, bring the chosen family and instrument into view.
     const sel = top.querySelector('[aria-pressed="true"]'), on = row.querySelector('.vp-on');
