@@ -54,6 +54,7 @@ const FOLDERS = {
   'willow-flute-d': ['Overtone flutes'], 'willow-flute-c': ['Overtone flutes'],
   'duduk-a': ['Duduks'], 'duduk-a-extended': ['Duduks'],
   'cornemuse-23-c': ['Cornemuses bourbonnaises', '23 pouces (C)'], 'cornemuse-23-c-equal': ['Cornemuses bourbonnaises', '23 pouces (C)'],
+  'cornemuse-23-c-authentic': ['Cornemuses bourbonnaises', '23 pouces (C)'],
   'cornemuse-16-g': ['Cornemuses bourbonnaises', '16 pouces (G)'], 'cornemuse-16-g-equal': ['Cornemuses bourbonnaises', '16 pouces (G)'],
 };
 // Each playable instrument's page on sohl.com (meta.page, schema 0.2.4): its folder's page, at the instrument's own
@@ -73,6 +74,7 @@ const PAGES = {
   'willow-flute-d': 'overtone-flutes/#willow-flute-in-d-seljefl%C3%B8yte', 'willow-flute-c': 'overtone-flutes/#willow-flute-in-c-seljefl%C3%B8yte',
   'duduk-a': 'duduks/#duduk-a', 'duduk-a-extended': 'duduks/#duduk-a-extended',
   'cornemuse-23-c': 'cornemuses/#23-pouces-c', 'cornemuse-23-c-equal': 'cornemuses/#23-pouces-c',
+  'cornemuse-23-c-authentic': 'cornemuses/#23-pouces-c',
   'cornemuse-16-g': 'cornemuses/#16-pouces-g', 'cornemuse-16-g-equal': 'cornemuses/#16-pouces-g',
 };
 const write = (o) => {
@@ -265,14 +267,14 @@ write(drone('drone-grand-g2', E.VW_DRONE_G, 'Grand bourdon (G2)'));
 write(drone('drone-petit-c3', E.VW_DRONE_CP, 'Petit bourdon (C3)'));
 write(drone('drone-petit-g3', E.VW_DRONE_GP, 'Petit bourdon (G3)'));
 
-function cornemuse(id, name, d, key, tuning, isG, trimDb, thumbHalf, bandsMap) {
+function cornemuse(id, name, d, key, tuning, isG, trimDb, thumbHalf, description) {
   const r = Object.assign({}, D, d.reed);
   const holeIds = ['Th', 'L1', 'L2', 'L3', 'R1', 'R2', 'R3', 'R4'];
   const holes = d.holePos.map((x, i) => ({ id: i < d.fingerHoles ? holeIds[i] : 'vent' + (i - d.fingerHoles + 1), pos_mm: x, dia_mm: d.holeDia[i], chimney_mm: d.holeWall[i], side: i === 0 ? 'back' : 'front' }));
   const map = holes.map((h, i) => (i < d.fingerHoles ? { hole: h.id, sensor: SENS[i], curve: [[0, 0], [1, 1]] } : { hole: h.id, fixed: 1 }));
   const I = E.VW_INSTRUMENTS[key];
   const cr = I.breathMap;
-  return Object.assign(head(id, '2026.12.04', 'vw.chanter/1', { name, family: 'cornemuse', tuning, description: isG ? 'The 16 pouces (G) on a cone-shaped reed staple; A5, B5 and C6 overblown.' : 'The 23 pouces (C) on a cone-shaped reed staple; D5, E5 and F5 overblown.' }), {
+  return Object.assign(head(id, '2026.12.04', 'vw.chanter/1', { name, family: 'cornemuse', tuning, description: description || (isG ? 'The 16 pouces (G) on a cone-shaped reed staple; A5, B5 and C6 overblown.' : 'The 23 pouces (C) on a cone-shaped reed staple; D5, E5 and F5 overblown.') }), {
     air: { temp_c: d.tempC, dispersion: 0.991, wall_loss: 1 },
     bore: { origin: 'reed tip', profile_mm: d.profX.map((x, i) => [x, d.profD[i]]), max_step_mm: d.maxStep },
     holes,
@@ -294,6 +296,8 @@ function cornemuse(id, name, d, key, tuning, isG, trimDb, thumbHalf, bandsMap) {
 }
 write(cornemuse('cornemuse-23-c', 'Grande cornemuse bourbonnaise, 23 pouces (C)', E.VW_CORNEMUSE_C_STAPLE, 'cornemuseCOctave', 'just (against the drones)', false, 3.0, 0.6));
 write(cornemuse('cornemuse-23-c-equal', 'Grande cornemuse bourbonnaise, 23 pouces (C), equal tempered', E.VW_CORNEMUSE_C_STAPLE_EQUAL, 'cornemuseCOctaveEqual', 'equal', false, -0.9, 0.6));
+write(cornemuse('cornemuse-23-c-authentic', 'Grande cornemuse bourbonnaise, 23 pouces (C), authentic', E.VW_CORNEMUSE_C_STAPLE_AUTHENTIC, 'cornemuseCOctaveAuthentic', 'just (against the drones)', false, 3.0, 0.6,
+  'As the 23 pouces (C), with the low note about 3/4 tone under the tonic and a forked minor sixth.'));
 write(cornemuse('cornemuse-16-g', 'Cornemuse bourbonnaise, 16 pouces (G)', E.VW_CORNEMUSE_G_STAPLE, 'cornemuseGStaple', 'just (against the drones)', true, 8.7, 0.8));
 write(cornemuse('cornemuse-16-g-equal', 'Cornemuse bourbonnaise, 16 pouces (G), equal tempered', E.VW_CORNEMUSE_G_STAPLE_EQUAL, 'cornemuseGStapleEqual', 'equal', true, 5.7, 0.8));
 

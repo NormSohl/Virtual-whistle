@@ -14,7 +14,7 @@ from analysis.pitch import cents, pitch_track
 
 ROOT = Path(__file__).resolve().parent.parent
 ENGINE = ROOT / "ios/VirtualWoodwinds.swiftpm/VWEngine"
-KEYS = ["duduk", "dudukX", "cornemuseCOctave", "cornemuseCOctaveEqual", "cornemuseGStaple", "cornemuseGStapleEqual"]
+KEYS = ["duduk", "dudukX", "cornemuseCOctave", "cornemuseCOctaveEqual", "cornemuseCOctaveAuthentic", "cornemuseGStaple", "cornemuseGStapleEqual"]
 
 
 @pytest.fixture(scope="module")
