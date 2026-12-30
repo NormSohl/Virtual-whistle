@@ -6272,7 +6272,7 @@ if (typeof module !== 'undefined') module.exports = { VW_SENSORS, VW_ENGINE_VERS
 #vwPicker { display: flex; flex-direction: column; flex: 0 0 auto; min-width: 0; }
 #vwPicker .vp-inner { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 /* Each row is three quarters of the screen's height (Norm, 2026-12-30: "Top row is not 3/4 screen size, it should be").
-   Picking a family cuts the family row to its top quarter and scrolls it to the top of the screen, so that the
+   Picking a family cuts the family row to about its top quarter and scrolls it up under the top bar, so that the
    instrument row is all in view under it. */
 #vwPicker { --vp-fam: max(75vh, 500px); --vp-card: max(75vh, 500px); }
 #vwPicker button { font-family: var(--display); color: var(--ink); cursor: pointer; }
@@ -6288,7 +6288,7 @@ if (typeof module !== 'undefined') module.exports = { VW_SENSORS, VW_ENGINE_VERS
    only the top quarter is left. */
 #vwPicker .vp-fams { height: calc(var(--vp-fam) + 6px); align-items: flex-start; overflow-y: hidden;
   transition: height 380ms cubic-bezier(0.4, 0, 0.2, 1); }
-#vwPicker .vp-fams.vp-peek { height: calc(var(--vp-fam) / 4 + 6px); }
+#vwPicker .vp-fams.vp-peek { height: calc(var(--vp-fam) / 4 - 4px); }   /* a little under, to leave room for the top bar */
 #vwPicker .vp-fam { height: var(--vp-fam); min-width: 140px; background: var(--panel); border: 2px solid var(--line); border-radius: 12px;
   padding: 0; display: flex; flex-direction: column; align-items: stretch; overflow: hidden; font-size: 1.1rem; font-weight: 600; text-align: center; }
 #vwPicker .vp-fam[aria-pressed="true"] { border-color: var(--covered); border-width: 4px; font-weight: 700; }
@@ -6337,6 +6337,27 @@ if (typeof module !== 'undefined') module.exports = { VW_SENSORS, VW_ENGINE_VERS
   #vwPicker .vp-pics .vp-pic, #vwPicker .vp-pics img { height: 280px; }
   #vwPicker .vp-words { width: 100%; max-width: 80vw; }
 }
+/* The top bar: the name, and the status labels that are also the buttons. It stays at the top while the page scrolls.
+   One line: a long WARBL or MIDI status is cut short, so the bar never grows over the rows. */
+#vwTop { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 2px 0; background: var(--bg); }
+#vwTop h1 { flex: 0 0 auto; }
+#vwTop .chips { flex: 0 1 auto; min-width: 0; flex-wrap: nowrap; align-items: center; justify-content: flex-end; }
+#vwTop .chips > * { flex: 0 0 auto; display: block; box-sizing: border-box; min-height: 36px; line-height: 26px; padding: 4px 14px;
+  white-space: nowrap; }
+#vwTop .chips > [hidden] { display: none; }
+#vwTop #midiChip, #vwTop #midiOutChip { flex: 0 1 auto; min-width: 9em; overflow: hidden; text-overflow: ellipsis; }
+/* the ones that can be tapped look like buttons; a dot fills, and the button with it, when its thing is on */
+#vwTop button { cursor: pointer; color: var(--ink); border-color: var(--muted); font-weight: 500; }
+#vwTop button.on { background: var(--covered); border-color: var(--covered); color: var(--bg); }
+#vwTop button.err { color: var(--warn); border-color: var(--warn); }
+#vwTop button:not(#vwHide)::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px;
+  border-radius: 50%; border: 1.5px solid currentColor; }
+#vwTop button.on:not(#vwHide)::before { background: currentColor; }
+#vwTop button:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
+@media (max-width: 700px) { #vwTop, #vwTop .chips { flex-wrap: wrap; } }
+body.vw-picker header { margin-top: -8px; }
+body.vw-picker #startBtn, body.vw-picker #midiBtn { display: none !important; }   /* their labels are the buttons */
 /* The picker replaces the menu and the new-instrument announcements (new ones are marked on their cards). */
 body.vw-picker #newBar, body.vw-picker label.field.inst { display: none !important; }
 </style>
@@ -6499,11 +6520,27 @@ const PICTURES = {"cornemuse-tile":"data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAA
   const root = el('section');
   root.id = 'vwPicker';
   root.setAttribute('aria-label', 'Choose an instrument');
-  // Hide sits with the page's own buttons at the top, so it takes no height from the rows.
-  const hide = button('btn ghost', 'Hide', () => fold(false));
+  // One bar at the top, which stays while the page scrolls: the name, and the status labels, which are the buttons now
+  // (Norm, 2026-12-30: "the status bar and the buttons repeat data about connection and sound", "and tap midi to
+  // enable"). Each label presses the page's own button, so sound, the WARBL and MIDI out behave as before.
+  const topBar = el('div');
+  topBar.id = 'vwTop';
+  const chips = document.querySelector('header .chips');
+  topBar.append(document.querySelector('header h1'), chips);
+  document.querySelector('.wrap').prepend(topBar);
+  for (const [chipId, buttonId] of [['audioChip', 'startBtn'], ['midiChip', 'midiBtn'], ['midiOutChip', 'midiOutBtn']]) {
+    const label = document.getElementById(chipId);
+    const b = button(label.className, label.textContent, () => document.getElementById(buttonId).click());
+    b.id = chipId;            // the page goes on writing its status into it
+    label.replaceWith(b);
+  }
+  const note = document.getElementById('midiNote');   // the app's WARBL hint names the button that is gone
+  note.innerHTML = note.innerHTML.replace('tap Connect WARBL', 'tap “WARBL not connected” at the top');
+  // Hide is in the bar too, so it takes no height from the rows.
+  const hide = button('chip', 'Hide', () => fold(false));
   hide.id = 'vwHide';
   hide.setAttribute('aria-expanded', 'true');
-  document.querySelector('header .setup-btns').append(hide);
+  chips.append(hide);
 
   // Folding and unfolding slide (Norm, 2026-12-30): the rows go up into the bar and come down out of it, and the
   // page below moves with them. No motion where the iPad's Reduce Motion is on.
@@ -6583,8 +6620,8 @@ const PICTURES = {"cornemuse-tile":"data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAA
         if (peek) peek = false;            // the strip brings the families back
         else { shown = f.id; peek = true; }
         render(true);
-        // picked: the strip goes to the top of the screen, past the header, and the instruments are all in view
-        const top = peek ? Math.max(0, root.getBoundingClientRect().top + window.scrollY - 8) : 0;
+        // picked: the strip goes up under the top bar, past the text, and the instruments are all in view
+        const top = peek ? Math.max(0, root.getBoundingClientRect().top + window.scrollY - topBar.offsetHeight) : 0;
         window.scrollTo({ top, behavior: 'smooth' });
       });
       b.setAttribute('aria-pressed', f.id === fam.id);

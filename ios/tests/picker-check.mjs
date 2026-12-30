@@ -53,8 +53,9 @@ checks['families in full at first'] = !peeking(w);
 const scrolls = [];
 w.scrollTo = (o) => scrolls.push(o.top);
 w.document.getElementById('vwPicker').getBoundingClientRect = () => ({ top: 130 });
+Object.defineProperty(w.document.getElementById('vwTop'), 'offsetHeight', { value: 40 });
 family(w, 'Duduks');
-checks['picking a family scrolls the strip to the top of the screen'] = scrolls.at(-1) === 122;
+checks['picking a family scrolls the strip up under the top bar'] = scrolls.at(-1) === 90;
 checks['picking a family moves the instruments up'] = peeking(w);
 byText(all(w, '.vp-fam'), 'Whistles').click();
 checks['the strip scrolls back to the header'] = scrolls.at(-1) === 0;
@@ -79,6 +80,17 @@ byText([...card(w, 'Kennedy “Bampton” pipe').querySelectorAll('.vp-play butt
 checks['play picks the version'] = w.eval('inst') === 'taborPipeKennedyMeasured' && w.document.getElementById('instSel').value === 'taborPipeKennedyMeasured';
 checks['rows fold on play'] = all(w, '.vp-fam').length === 0 && all(w, '.vp-bar').length === 1
   && all(w, '.vp-bar')[0].textContent.includes('Kennedy “Bampton” pipe · authentic');
+// the status labels are the buttons: each presses the page's own one (stopped here, so no sound or MIDI starts)
+const pressed = [];
+w.document.addEventListener('click', (e) => {
+  if (['startBtn', 'midiBtn', 'midiOutBtn'].includes(e.target.id)) { pressed.push(e.target.id); e.stopPropagation(); }
+}, true);
+for (const id of ['audioChip', 'midiChip', 'midiOutChip']) w.document.querySelector('#vwTop button#' + id).click();
+checks['status labels press sound, WARBL and MIDI out'] = pressed.join() === 'startBtn,midiBtn,midiOutBtn';
+w.eval("showMidiOut()");
+checks['the page still writes into the labels'] = w.document.getElementById('midiOutChip').textContent === 'MIDI out off';
+checks['name, labels and Hide share the top bar'] = !!w.document.querySelector('.wrap > #vwTop:first-child h1')
+  && all(w, '.vp-fam').length === 0 && !!w.document.querySelector('#vwTop .chips #vwHide');
 const kept = stored(w);
 w.close();
 w = await load(appPage, kept);

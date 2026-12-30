@@ -155,11 +155,27 @@
   const root = el('section');
   root.id = 'vwPicker';
   root.setAttribute('aria-label', 'Choose an instrument');
-  // Hide sits with the page's own buttons at the top, so it takes no height from the rows.
-  const hide = button('btn ghost', 'Hide', () => fold(false));
+  // One bar at the top, which stays while the page scrolls: the name, and the status labels, which are the buttons now
+  // (Norm, 2026-12-30: "the status bar and the buttons repeat data about connection and sound", "and tap midi to
+  // enable"). Each label presses the page's own button, so sound, the WARBL and MIDI out behave as before.
+  const topBar = el('div');
+  topBar.id = 'vwTop';
+  const chips = document.querySelector('header .chips');
+  topBar.append(document.querySelector('header h1'), chips);
+  document.querySelector('.wrap').prepend(topBar);
+  for (const [chipId, buttonId] of [['audioChip', 'startBtn'], ['midiChip', 'midiBtn'], ['midiOutChip', 'midiOutBtn']]) {
+    const label = document.getElementById(chipId);
+    const b = button(label.className, label.textContent, () => document.getElementById(buttonId).click());
+    b.id = chipId;            // the page goes on writing its status into it
+    label.replaceWith(b);
+  }
+  const note = document.getElementById('midiNote');   // the app's WARBL hint names the button that is gone
+  note.innerHTML = note.innerHTML.replace('tap Connect WARBL', 'tap “WARBL not connected” at the top');
+  // Hide is in the bar too, so it takes no height from the rows.
+  const hide = button('chip', 'Hide', () => fold(false));
   hide.id = 'vwHide';
   hide.setAttribute('aria-expanded', 'true');
-  document.querySelector('header .setup-btns').append(hide);
+  chips.append(hide);
 
   // Folding and unfolding slide (Norm, 2026-12-30): the rows go up into the bar and come down out of it, and the
   // page below moves with them. No motion where the iPad's Reduce Motion is on.
@@ -239,8 +255,8 @@
         if (peek) peek = false;            // the strip brings the families back
         else { shown = f.id; peek = true; }
         render(true);
-        // picked: the strip goes to the top of the screen, past the header, and the instruments are all in view
-        const top = peek ? Math.max(0, root.getBoundingClientRect().top + window.scrollY - 8) : 0;
+        // picked: the strip goes up under the top bar, past the text, and the instruments are all in view
+        const top = peek ? Math.max(0, root.getBoundingClientRect().top + window.scrollY - topBar.offsetHeight) : 0;
         window.scrollTo({ top, behavior: 'smooth' });
       });
       b.setAttribute('aria-pressed', f.id === fam.id);
