@@ -294,6 +294,31 @@ checks['rows are not snapped'] = !readFileSync(path.join(here, '..', 'picker', '
 }
 checks['public page has no picker'] = !readFileSync(path.join(root, 'web', 'play.html'), 'utf8').includes('vwPicker');
 checks['no page errors'] = errors.length === 0;
+// ---- the upper octave, said per instrument (Norm, 2026-12-30: "mention breath for second octave")
+{
+  const h = await load(appPage);
+  const how = (name) => {   // open the family's first instrument, read the folded bar, go back
+    family(h, name);
+    all(h, '.vp-play button')[0].click();
+    const lines = all(h, '.vp-bar p.vp-how').map((p) => p.textContent).join(' ');
+    all(h, '.vp-bar button')[0].click();
+    return lines;
+  };
+  checks['whistle: blow harder for the second octave'] = how('Whistles').includes('keep the same fingering and blow harder');
+  checks['three-hole pipe: blow harder, a fifth then the octave'] = how('Three-hole pipes').includes('a fifth and the next is the octave');
+  checks['willow flute: all from breath, no finger holes'] = how('Willow flutes').includes('there are no finger holes');
+  checks['duduk: no second octave'] = how('Duduks').includes('No second octave');
+  const horn = how('Cornemuses');
+  checks['cornemuse: the top band, thumb pinched'] = horn.includes('D5, E5 and F5 come from blowing hard') && horn.includes('For D5, also pinch');
+  // saxophones and shawms are injected at install from private files, so stand-ins here
+  h.eval("window.__d = VW_INSTRUMENTS.duduk; Object.assign(window.__d, { lipKind: 'register' })");
+  checks['shawm kind: blow harder, firm lip'] = how('Duduks').includes('A firmer lip gets you there sooner');
+  h.eval("Object.assign(window.__d, { lipKind: 'sax', native: () => 'kind sax\\nsax 2 2 0 0.1\\n' })");
+  checks['sax kind: thumb lifted'] = how('Duduks').includes('Second octave: lift your thumb.');
+  h.eval("window.__d.native = () => 'kind sax\\nsax 2 2 1 0.1\\n'");
+  checks['sax kind: thumb covered on an older file'] = how('Duduks').includes('Second octave: cover the thumb hole.');
+}
+
 if (errors.length) console.log('errors:', errors.slice(0, 5));
 let ok = true;
 for (const [k, v] of Object.entries(checks)) { console.log((v ? 'PASS ' : 'FAIL ') + k); ok = ok && !!v; }

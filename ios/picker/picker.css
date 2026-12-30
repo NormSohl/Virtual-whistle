@@ -83,6 +83,8 @@
 #vwPicker .vp-band { position: absolute; left: 0; right: 0; }
 #vwPicker .vp-band.r1 { background: color-mix(in srgb, var(--reg1) 38%, transparent); }
 #vwPicker .vp-band.r2 { background: color-mix(in srgb, var(--reg2) 44%, transparent); }
+/* the cornemuses' overblow band, which the page leaves unpainted: the second octave is up there */
+#vwPicker .vp-band.r3, #pad .band.r3 { background: color-mix(in srgb, var(--warn) 30%, transparent); }
 #vwPicker .vp-fill { position: absolute; left: 0; right: 0; bottom: 0; height: 0;
   background: color-mix(in srgb, var(--ink) 32%, transparent); box-shadow: 0 -3px 0 var(--ink); }
 #vwPicker .vp-bartext { flex: 1 1 220px; min-width: 0; }

@@ -262,6 +262,31 @@
       };
     }
   }
+  // The page's paragraph on the breath pad, then how this instrument reaches its upper octave (Norm, 2026-12-30: "We
+  // should mention breath for second octave in playing instructions"). It differs by how each model does it: breath on
+  // whistles, pipes, willow flutes, shawms and cornemuses; the thumb on saxophones; none on the duduk.
+  const listed = (names) => names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names.join('');
+  function howToPlay() {
+    const v = VW_INSTRUMENTS[inst], pads = document.getElementById('howBands').textContent;
+    if (v.reed) {
+      if (v.lipKind === 'sax') {   // the file says which way the thumb works; its native spec carries it
+        let covered = false;
+        try { covered = /^sax \S+ \S+ 1 /m.test(v.native()); } catch (e) {}
+        return [pads, 'Second octave: ' + (covered ? 'cover the thumb hole' : 'lift your thumb') + '. Blowing harder won\u2019t do it.'];
+      }
+      if (v.lipKind === 'register') return [pads, 'Second octave: blow harder. A firmer lip gets you there sooner.'];
+      if (v.lip) return [pads, 'No second octave: the higher notes all come from your fingers, and blowing harder only sharpens them a little.'];
+      const top = ((v.breathMap && v.breathMap.bands) || []).map((b) => /^overblows: (.+)$/.exec(b[2])).find(Boolean);
+      if (!top) return [pads];
+      const notes = top[1].split(', ');
+      const pinch = (v.chart || []).filter(([n, p]) => notes.includes(n) && p[0] === 'h').map(([n]) => n);
+      return [pads, 'Second octave: ' + listed(notes) + ' come from blowing hard, into the top band.'
+        + (pinch.length ? ' For ' + listed(pinch) + ', also pinch the thumb hole half open.' : '')];
+    }
+    if (v.foot) return [pads, 'Higher octaves: there are no finger holes, so blow harder to climb. Cover or uncover the end for the notes in between.'];
+    if (v.sensors) return [pads, 'Second octave: keep the fingering and blow harder. On most fingerings the first jump is a fifth and the next is the octave.'];
+    return ['Breath: the green band is the first octave. For the second, keep the same fingering and blow harder, into the gold band.'];
+  }
   // A live breath bar in the folded bar, beside how to play (Norm, 2026-12-30: "If we are going to give breath
   // instructions in how to play, we need to add a breath bar"). It copies the breath pad's bands and level, which the
   // page keeps up to date from the WARBL or the pad.
@@ -354,8 +379,8 @@
       // Label button back"), so the controls in the bar can be touched freely
       const change = button('vp-btn', 'Back', () => { shown = nowFam.id; peek = peekWas = false; fold(true); });
       change.setAttribute('aria-expanded', 'false');
-      // how to play it (Norm, 2026-12-30): the page's own paragraph on the breath pad, and the link
-      text.append(el('p', 'vp-how', document.getElementById('howBands').textContent));
+      // how to play it (Norm, 2026-12-30): the breath pad, the upper octave, and the link
+      for (const line of howToPlay()) text.append(el('p', 'vp-how', line));
       pageLink(text, card, 'About it and how to play');
       meter = makeMeter();
       bar.append(meter, text, change, controls);
