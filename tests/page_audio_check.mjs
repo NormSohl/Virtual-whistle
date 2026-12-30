@@ -69,7 +69,8 @@ for (const k of insts) {
     scrollTo(0, 0); await new Promise((r) => requestAnimationFrame(() => r()));
     const headerTop = document.querySelector('header').getBoundingClientRect().top;   // 2026-12-04: a body class made the page unscrollable
     return { inst: ${JSON.stringify(k)}, selected: inst, rms: Math.sqrt(s / b.length), peak, nonfinite: bad, headerTop,
-      how: [...document.querySelectorAll('.note.how')].filter((n) => n.offsetParent).map((n) => n.textContent) };
+      how: [...document.querySelectorAll('.note.how')].filter((n) => n.offsetParent).map((n) => n.textContent),
+      howLink: document.getElementById('howLink').href };
   })()`));
 }
 // Drones box (Norm 2026-12-04): a slider per cornemuse drone, each with a Mute button at its start, as the page sends

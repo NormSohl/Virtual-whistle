@@ -15,8 +15,8 @@ struct PlayView: UIViewRepresentable {
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
         let content = WKUserContentController()
-        content.addUserScript(WKUserScript(source: MIDIShim.source, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         content.add(WeakHandler(bridge), name: "vwmidi")
+        content.add(WeakHandler(bridge.native), name: "vwaudio")   // native sound (NativeAudio.swift)
         config.userContentController = content
 
         let web = WKWebView(frame: .zero, configuration: config)
@@ -25,10 +25,21 @@ struct PlayView: UIViewRepresentable {
         web.isOpaque = false
         web.backgroundColor = .systemBackground
         web.scrollView.contentInsetAdjustmentBehavior = .never
+        web.scrollView.decelerationRate = .normal                     // the page glides as other iPad apps do
         if #available(iOS 16.4, *) { web.isInspectable = true }       // Safari on a Mac can inspect it
         bridge.webView = web
+        bridge.native.webView = web
 
         Self.loadPage(into: web)
+        // Instrument data from the server (InstrumentStore.swift): checked at every launch, after the page has
+        // started from what was already kept. New files are used when the page next loads.
+        Task { @MainActor [weak web] in
+            if let updated = await InstrumentStore.refresh(), let web {
+                let date = (try? JSONSerialization.data(withJSONObject: [updated], options: [.fragmentsAllowed]))
+                    .flatMap { String(data: $0, encoding: .utf8) } ?? "[\"\"]"
+                _ = try? await web.evaluateJavaScript("window.__vwInstrumentsChanged && window.__vwInstrumentsChanged({ updated: \(date)[0] })")
+            }
+        }
         return web
     }
 
@@ -39,6 +50,13 @@ struct PlayView: UIViewRepresentable {
     static let pageOrigin = URL(string: "https://woodwind.sohl.com/ipad-app/")!
 
     @MainActor static func loadPage(into web: WKWebView) {
+        // The scripts the page gets before it runs, fresh for every load: the Web MIDI shim, and the instrument
+        // files kept from the server (read again here, so a reload picks up files downloaded since launch).
+        let content = web.configuration.userContentController
+        content.removeAllUserScripts()
+        content.addUserScript(WKUserScript(source: MIDIShim.source, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        let data = InstrumentStore.pageScript()
+        if !data.isEmpty { content.addUserScript(WKUserScript(source: data, injectionTime: .atDocumentStart, forMainFrameOnly: true)) }
         if let page = bundledPage(), let html = try? String(contentsOf: page, encoding: .utf8) {
             web.loadHTMLString(html, baseURL: pageOrigin)
         } else {
@@ -76,6 +94,7 @@ final class WeakHandler: NSObject, WKScriptMessageHandler {
 @MainActor
 final class MIDIBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
     weak var webView: WKWebView?
+    let native = NativeAudio()
     private let engine = MIDIEngine()
     private var opened = false
 
@@ -87,6 +106,8 @@ final class MIDIBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate, 
         engine.onPortsChanged = { [weak self] in
             MainActor.assumeIsolated { self?.pushPorts() }
         }
+        let warbl = native.warbl   // fed on CoreMIDI's thread, before the page sees the message
+        engine.tap = { source, msg in warbl.feed(source: source, msg) }
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
@@ -96,6 +117,8 @@ final class MIDIBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate, 
             opened = true
             if !engine.start() { NSLog("[vwmidi] CoreMIDI did not start") }
             pushPorts()
+        case "reloadPage":   // the page's "Use them now" after new instrument data arrived
+            if let web = webView { opened = false; PlayView.loadPage(into: web) }
         case "send":
             guard let id = body["id"] as? String, let data = body["data"] as? [NSNumber] else { return }
             engine.send(data.map { UInt8(truncatingIfNeeded: $0.intValue) }, to: id)

@@ -86,6 +86,20 @@ public:
 
     float closingPressure() const { return p_.stiffness * p_.opening; }
 
+    // The lips on the reed while it plays (the shawms, 2026-12-23): opening (m), resonance (Hz), q, cavity (seconds
+    // of travel). The closing pressure stays: lips that narrow the slit stiffen the reed as much.
+    void setLips(float opening, float freqHz, float q, float travelSeconds) {
+        const float kH = closingPressure();
+        p_.opening = opening;
+        p_.stiffness = kH / opening;
+        p_.freqHz = freqHz;
+        p_.q = q;
+        w_ = 2.0 * 3.141592653589793 * double(freqHz);
+        coeffs(w_, k1_, k2_, kp_);
+        zc_ = travelSeconds;
+        alpha_ = 1.f / (1.f + 2.f * fs_ * zc_);
+    }
+
     void coeffs(double w, float& k1, float& k2, float& kp, double stiffness = 0.0) const {
         const double A = double(fs_) * fs_ / (w * w), B = double(fs_) / (2.0 * p_.q * w);
         const double c0 = A + B;
@@ -162,8 +176,8 @@ private:
     float zc_ = 0, alpha_ = 1, pc1_ = 0, dc1_ = 0;
 };
 
-constexpr int kChanterMaxHoles = 12;
-constexpr int kChanterMaxProfile = 16;
+constexpr int kChanterMaxHoles = 16;
+constexpr int kChanterMaxProfile = 40;
 constexpr int kChanterMaxSeg = 96;
 
 struct ChanterGeometry {
@@ -177,6 +191,10 @@ struct ChanterGeometry {
     std::array<float, kChanterMaxHoles> holePos{};    // m from the top of the bore, in bore order
     std::array<float, kChanterMaxHoles> holeRadius{};
     std::array<float, kChanterMaxHoles> chimney{};
+    // Join the two segments at a node with no hole where the bore is the same on both sides (it scatters
+    // nothing), as the page's VwChanter does (2026-12-04, for CPU): the drones' cylindrical joints become a few
+    // long segments. Off by default, so offline renders keep the grid they were tuned on.
+    bool mergeCylinders = false;
 };
 
 struct ChanterSettings {
@@ -230,6 +248,23 @@ public:
         }
         if (hi != nh_) return false;
         nodes[nn++] = L;
+        if (g.mergeCylinders) {   // web/chanter-model.js, the same test in the same order
+            bool isHole[kChanterMaxSeg + 1] = {};
+            for (int i = 0; i < nh_; ++i) isHole[holeNode_[i]] = true;
+            int keep[kChanterMaxSeg + 1], nk = 0;
+            keep[nk++] = 0;
+            for (int k = 1; k < nn - 1; ++k) {
+                const int prev = keep[nk - 1];
+                const float rL = radiusAt(0.5f * (nodes[k - 1] + nodes[k])), rR = radiusAt(0.5f * (nodes[k] + nodes[k + 1]));
+                if (isHole[k] || rL != rR || radiusAt(0.5f * (nodes[prev] + nodes[k + 1])) != rR) keep[nk++] = k;
+            }
+            keep[nk++] = nn - 1;
+            int remap[kChanterMaxSeg + 1] = {};
+            for (int j = 0; j < nk; ++j) remap[keep[j]] = j;
+            for (int i = 0; i < nh_; ++i) holeNode_[i] = remap[holeNode_[i]];
+            for (int j = 0; j < nk; ++j) nodes[j] = nodes[keep[j]];
+            nn = nk;
+        }
         ns_ = nn - 1;
         for (int k = 0; k < ns_; ++k) {
             segLen_[k] = nodes[k + 1] - nodes[k];
@@ -246,6 +281,7 @@ public:
         footFilt_.reset();
         out_ = DcBlock();
         lastU_ = breath_ = 0.f;
+        damp_ = 1.f;
         noise_ = 22222u;
         if (s.wallLoss > 0.f)
             for (int k = 0; k < ns_; ++k) {
@@ -275,8 +311,13 @@ public:
         flowMode_ = on;
         flowIn_ = u;
     }
+    void setLips(float opening, float freqHz, float q, float volume) {   // volume in m^3, as reedVolume
+        reed_.setLips(opening, freqHz, q, volume / (kPi * radius_[0] * radius_[0] * c_));
+    }
+    float openness(int hole) const { return hole >= 0 && hole < nh_ ? open_[hole] : 0.f; }
     // Bag pressure as a fraction of the reed's closing pressure k H.
     void setBreath(float b) { breath_ = b < 0.f ? 0.f : b; }
+    void setDamp(float d) { damp_ = d; }   // 1 = none; scales the waves at both ends of the bore
     void setOpenness(int hole, float o, bool force = false) {
         if (hole < 0 || hole >= nh_) return;
         o = o < 0.f ? 0.f : (o > 1.f ? 1.f : o);
@@ -305,7 +346,7 @@ public:
         } else {
             float pm = breath_ * reed_.closingPressure();
             if (s_.noise > 0.f) pm *= 1.f + s_.noise * white();
-            right_[0].write(reed_.process(pm, lOut[0]));
+            right_[0].write(reed_.process(pm, lOut[0]) * damp_);
         }
         float uOut = 0.f;
         int hole = 0;
@@ -324,7 +365,7 @@ public:
         }
         const float aFoot = rOut[ns_ - 1];
         const float refl = footFilt_.process(aFoot);
-        left_[ns_ - 1].write(refl);
+        left_[ns_ - 1].write(refl * damp_);
         uOut += (aFoot - refl) * Y_[ns_ - 1] / Y_[0];
         const float y = out_.process(uOut - lastU_);
         lastU_ = uOut;
@@ -364,7 +405,7 @@ private:
     std::array<float, kChanterMaxHoles> open_{};
     Biquad footFilt_;
     DcBlock out_;
-    float lastU_ = 0.f, breath_ = 0.f;
+    float lastU_ = 0.f, breath_ = 0.f, damp_ = 1.f;
     bool valid_ = false;
     uint32_t noise_ = 22222u;
 };

@@ -1,0 +1,281 @@
+import AVFoundation
+import VWEngine
+import WebKit
+
+/// Native sound for the whistles: the C++ model (VWEngine) played by AVAudioEngine with a short IO buffer,
+/// instead of the page's AudioWorklet and WebKit's longer buffers. What is left is the output device's own
+/// delay, which iOS reports per route (the built-in speakers about 11 ms on Norm's iPad Pro, Dec 13).
+///
+/// The page stays the instrument's face: it reads the WARBL (through MIDIBridge), draws the fingering and
+/// sends what the model should play here as "vwaudio" messages:
+///   {op: "flue", params: {...}, holes: [[pos, radius, chimney], ...], rawGain, wall, wallScale}  instrument
+///   {op: "off"}                         no native instrument (the page plays this one itself)
+///   {op: "ctl", holes: [...], breath}   fingers (openness, model order) and breath
+///   {op: "room", t60, wet, pre}         room reverb (t60 0: dry)
+///   {op: "mute", on} / {op: "run", on}
+/// and gets back window.__vwNative({sampleRate, ioBuffer, output, route, active, error}) for its Engine and Delay
+/// lines; route names the output (Speaker, USB audio, headphones, Bluetooth) so the delay can be compared by route.
+@MainActor
+final class NativeAudio: NSObject, WKScriptMessageHandler {
+    weak var webView: WKWebView?
+
+    /// The IO buffer asked for, in frames at 48 kHz: 32 (default; clean on Norm's iPad Pro, Dec 13) or 64, the
+    /// page's choice ("buffer" op). iOS rounds to what the hardware allows; the Delay line shows what it granted.
+    private var bufferFrames = 32.0
+
+    /// The WARBL read in the app (dsp/warbl.hpp). Lives as long as the app, so CoreMIDI's thread can feed it.
+    nonisolated let warbl = WarblHandle()
+    private var ticks = 0
+
+    private let audio = AVAudioEngine()
+    private var source: AVAudioSourceNode?
+    private var engine: OpaquePointer?
+    private var sampleRate = 0.0
+    private var lastSpec: [String: Any]?
+    private var lastRoom: [String: Any]?
+    private var lastLip: Float = 0
+    private var lastDrone: [String: Any]?   // the page's droneCfg() (nil: drones off)
+    private var wantRun = false
+    private var muted = false
+    private var measurement = false   // the page's "iOS sound processing" test switch
+    private var collector: Timer?
+    private var error: String?
+
+    override init() {
+        super.init()
+        NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: audio, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.configurationChanged() }
+        }
+        NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
+            let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+            let ended = raw.flatMap { AVAudioSession.InterruptionType(rawValue: $0) } == .ended
+            MainActor.assumeIsolated { if ended { self?.configurationChanged() } }
+        }
+        // Plugging in headphones or a USB interface changes the output delay: tell the page.
+        NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.report() }
+        }
+    }
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard let body = message.body as? [String: Any], let op = body["op"] as? String else { return }
+        switch op {
+        case "ctl":
+            guard let e = engine else { return }
+            if let holes = body["holes"] as? [NSNumber] {
+                for (i, o) in holes.enumerated() { vw_engine_set_hole(e, Int32(i), o.floatValue) }
+            }
+            if let b = body["breath"] as? NSNumber { vw_engine_set_breath(e, b.floatValue) }
+            // Reeds: lip (duduks) and the drones (dam or bourdons), the page's settings as they stand.
+            if let l = body["lip"] as? NSNumber { lastLip = l.floatValue; vw_engine_set_lip(e, lastLip) }
+            lastDrone = body["drone"] as? [String: Any]
+            applyDrone(e)
+            // Timing: a WARBL stream sample by its number, or a touch by the page's send time (ms since 1970).
+            let seq = (body["seq"] as? NSNumber)?.int32Value ?? -1
+            var pageMs = 0.0
+            if seq < 0, let t = (body["t"] as? NSNumber)?.doubleValue { pageMs = Date().timeIntervalSince1970 * 1000 - t }
+            vw_warbl_mark_page(warbl.ptr, seq, pageMs)
+        case "warbl":
+            vw_warbl_config(warbl.ptr, (body["on"] as? Bool ?? false) ? 1 : 0,
+                            (body["gain"] as? NSNumber)?.doubleValue ?? 0.75,
+                            (body["gate"] as? NSNumber)?.doubleValue ?? 8,
+                            (body["max"] as? NSNumber)?.doubleValue ?? 1.25)
+            if body["reset"] as? Bool ?? false { vw_warbl_reset(warbl.ptr) }
+        case "buffer":
+            let f = (body["frames"] as? NSNumber)?.doubleValue ?? 32
+            bufferFrames = f == 64 ? 64 : 32
+            try? AVAudioSession.sharedInstance().setPreferredIOBufferDuration(bufferFrames / 48000.0)
+            report()
+        case "mode":
+            measurement = (body["mode"] as? String) == "measurement"
+            applyMode()
+            report()
+        case "flue", "reed":
+            lastSpec = body
+            prepare()
+            loadSpec()
+        case "off":
+            lastSpec = nil
+            if let e = engine { vw_engine_clear(e) }
+            report()
+        case "room":
+            lastRoom = body
+            prepare()
+            loadRoom()
+        case "mute":
+            muted = body["on"] as? Bool ?? false
+            if let e = engine { vw_engine_set_mute(e, muted ? 1 : 0) }
+        case "run":
+            wantRun = body["on"] as? Bool ?? false
+            if wantRun { prepare(); start() } else { audio.pause() }
+            report()
+        default:
+            break
+        }
+    }
+
+    // MARK: engine
+
+    /// Creates the C++ engine and the source node at the session's sample rate (once, or again after the
+    /// rate changed, e.g. new headphones).
+    private func prepare() {
+        let session = AVAudioSession.sharedInstance()
+        try? session.setPreferredIOBufferDuration(bufferFrames / 48000.0)
+        let rate = audio.outputNode.outputFormat(forBus: 0).sampleRate > 0
+            ? audio.outputNode.outputFormat(forBus: 0).sampleRate : session.sampleRate
+        if engine != nil, rate == sampleRate { return }
+
+        let wasRunning = audio.isRunning
+        audio.stop()
+        if let s = source { audio.detach(s); source = nil }
+        if let old = engine { vw_engine_destroy(old); engine = nil }
+
+        sampleRate = rate
+        guard let e = vw_engine_create(rate) else { error = "engine did not start"; return }
+        engine = e
+        vw_engine_attach_warbl(e, warbl.ptr)
+        let format = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 2)!
+        let node = Self.makeSource(engine: e, format: format)
+        source = node
+        audio.attach(node)
+        audio.connect(node, to: audio.mainMixerNode, format: format)
+        if collector == nil {
+            collector = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated { self?.tick() }
+            }
+        }
+        vw_engine_set_mute(e, muted ? 1 : 0)
+        loadSpec()
+        loadRoom()
+        if wasRunning || wantRun { start() }
+    }
+
+    /// The render block runs on the audio thread: it only calls vw_engine_render (no allocation, no locks).
+    /// Made outside the main actor so the block carries no main-thread isolation.
+    nonisolated private static func makeSource(engine e: OpaquePointer, format: AVAudioFormat) -> AVAudioSourceNode {
+        AVAudioSourceNode(format: format) { _, _, frames, buffers -> OSStatus in
+            let abl = UnsafeMutableAudioBufferListPointer(buffers)
+            guard abl.count >= 2, let l = abl[0].mData?.assumingMemoryBound(to: Float.self),
+                  let r = abl[1].mData?.assumingMemoryBound(to: Float.self) else { return noErr }
+            vw_engine_render(e, l, r, Int32(frames))
+            return noErr
+        }
+    }
+
+    /// Measurement mode asks iOS to keep its own processing of the sound to a minimum. A test: WebKit shares
+    /// this audio session and may set it back, so it is applied again whenever the audio starts, and the
+    /// page's Delay line shows which mode iOS actually has.
+    private func applyMode() {
+        let session = AVAudioSession.sharedInstance()
+        let want: AVAudioSession.Mode = measurement ? .measurement : .default
+        if session.mode == want && (!measurement || session.category == .playback) { return }   // Normal: leave WebKit's session as it is
+        do {
+            try session.setCategory(.playback, mode: want, options: [])
+        } catch let err {
+            NSLog("[vwaudio] mode \(want.rawValue) refused: \(err.localizedDescription)")
+        }
+    }
+
+    private func start() {
+        guard !audio.isRunning else { return }
+        applyMode()
+        do {
+            try AVAudioSession.sharedInstance().setActive(true)
+            try audio.start()
+            error = nil
+        } catch let err {
+            error = "audio did not start: \(err.localizedDescription)"
+        }
+    }
+
+    private func configurationChanged() {
+        guard wantRun else { return }
+        prepare()
+        start()
+        report()
+    }
+
+    private func applyDrone(_ e: OpaquePointer) {
+        let d = lastDrone
+        let num = { (k: String) in (d?[k] as? NSNumber)?.doubleValue ?? 0 }
+        let on: Int32 = (d?["on"] as? Bool ?? false) ? 1 : 0
+        if let note = d?["note"] as? String {
+            vw_engine_set_drone(e, on, num("level"), num("petitLevel"), note)
+        } else {
+            vw_engine_set_drone(e, on, num("level"), num("petitLevel"), nil)
+        }
+    }
+
+    private func loadSpec() {
+        guard let e = engine, let spec = lastSpec else { return }
+        vw_engine_set_lip(e, lastLip)
+        applyDrone(e)
+        if let text = spec["text"] as? String {   // a reed instrument (vwNativeText in the page)
+            let ok = vw_engine_load(e, text)
+            error = ok == 1 ? nil : "the native engine refused this instrument"
+            report()
+            return
+        }
+        vw_engine_flue_begin(e)
+        for (k, v) in spec["params"] as? [String: NSNumber] ?? [:] { vw_engine_flue_param(e, k, v.doubleValue) }
+        for (i, h) in (spec["holes"] as? [[NSNumber]] ?? []).enumerated() where h.count >= 3 {
+            vw_engine_flue_hole(e, Int32(i), h[0].doubleValue, h[1].doubleValue, h[2].doubleValue)
+        }
+        let ok = vw_engine_flue_commit(e, (spec["rawGain"] as? NSNumber)?.doubleValue ?? 1,
+                                       Int32((spec["wall"] as? NSNumber)?.intValue ?? 0),
+                                       (spec["wallScale"] as? NSNumber)?.doubleValue ?? 1)
+        error = ok == 1 ? nil : "the native engine refused this instrument"
+        report()
+    }
+
+    private func loadRoom() {
+        guard let e = engine, let r = lastRoom else { return }
+        let num = { (k: String) in (r[k] as? NSNumber)?.doubleValue ?? 0 }
+        _ = vw_engine_set_room(e, num("t60"), num("wet"), num("pre"))
+    }
+
+    /// Every 0.25 s: free what the audio thread let go; every second, tell the page the delays.
+    private func tick() {
+        if let e = engine { vw_engine_collect(e) }
+        ticks += 1
+        if ticks % 4 == 0, wantRun { report() }
+    }
+
+    /// Tells the page what is playing and the delay of this output path.
+    private func report() {
+        guard let web = webView else { return }
+        let session = AVAudioSession.sharedInstance()
+        var info: [String: Any] = [
+            "sampleRate": sampleRate,
+            "ioBuffer": session.ioBufferDuration,
+            "output": session.outputLatency,
+            "route": session.currentRoute.outputs.map { $0.portName }.joined(separator: " + "),
+            "bufferFrames": bufferFrames,
+            "mode": session.mode == .measurement ? "measurement" : "default",
+            "running": audio.isRunning,
+            "active": lastSpec != nil && error == nil,
+        ]
+        if let error { info["error"] = error }
+        var st = vw_warbl_stats()
+        vw_warbl_stats_read(warbl.ptr, &st)
+        info["warbl"] = ["samples": Int(st.samples), "measured": Int(st.measured), "meanMs": st.meanMs,
+                         "maxMs": st.maxMs, "byApp": st.byApp == 1, "calibrated": st.calibrated == 1]
+        guard let json = try? JSONSerialization.data(withJSONObject: info),
+              let text = String(data: json, encoding: .utf8) else { return }
+        web.evaluateJavaScript("window.__vwNative && window.__vwNative(\(text))", completionHandler: nil)
+    }
+}
+
+/// The app's one vw_warbl, shared with CoreMIDI's thread (MIDIEngine.tap). Never freed: the MIDI and audio
+/// threads may use it at any time.
+final class WarblHandle: @unchecked Sendable {
+    let ptr: OpaquePointer = vw_warbl_create()!   // a C struct the size of a few atomics; never nil
+
+    /// CoreMIDI's thread: one whole message from input `source`.
+    func feed(source: Int32, _ bytes: [UInt8]) {
+        bytes.withUnsafeBufferPointer { b in
+            guard let p = b.baseAddress else { return }
+            vw_warbl_feed(ptr, source, p, Int32(b.count))
+        }
+    }
+}

@@ -25,7 +25,7 @@ const tpl = fs.readFileSync(path.join(repo, 'web/play.template.html'), 'utf8');
 const DUDUK_BREATH = vm.runInNewContext('(' + tpl.match(/const DUDUK_BREATH = (\{[\s\S]*?\});/)[1] + ')', { vwDudukBreath: E0.vwDudukBreath, vwDudukPageBreath: E0.vwDudukPageBreath });
 const keys0 = Object.keys(E0.VW_INSTRUMENTS), keys1 = Object.keys(E1.VW_INSTRUMENTS);
 say(same(keys0, keys1), `menu: ${keys1.join(', ')}`);
-const FIELDS = ['name', 'holes', 'reed', 'lip', 'bell', 'chart', 'thumbLinear', 'thumbHalf', 'drones', 'droneDefault', 'droneParts', 'droneLevel', 'droneMax'];
+const FIELDS = ['name', 'holes', 'sensors', 'pipeChart', 'ownVoice', 'rawGain', 'reed', 'lip', 'bell', 'chart', 'thumbLinear', 'thumbHalf', 'drones', 'droneDefault', 'droneParts', 'droneLevel', 'droneMax'];
 const grid = []; for (let i = 0; i <= 14000; i++) grid.push(i / 10000); grid.push(0.05, 0.0499999, 0.0500001, 1.25, 1.2500001, 1.3, -0.1);
 for (const key of keys0) {
   const A = E0.VW_INSTRUMENTS[key], B = E1.VW_INSTRUMENTS[key];
@@ -79,6 +79,16 @@ for (const [id, f] of Object.entries(files)) {
   const key = E1.VW_PAGE_KEYS[id] || id, folder = E1.vwFolder(f), ix = index.instruments.find((e) => e.id === id);
   const ok = folder.length > 0 && same(folder, f.meta.folder) && same(E1.VW_INSTRUMENTS[key].folder, folder) && ix && same(ix.folder, f.meta.folder);
   say(ok, `${id}: folder ${JSON.stringify(f.meta.folder)}${ok ? ' (file, page entry and index agree)' : ' -- missing, rejected or not the same in the page entry or index'}`);
+}
+
+// 3c. Pages (meta.page, schema 0.2.4): every playable file links to its page on sohl.com, the loader keeps it, the
+// page entry carries it, and the index lists the same one.
+for (const [id, f] of Object.entries(files)) {
+  if (f.meta.role === 'component') continue;
+  const key = E1.VW_PAGE_KEYS[id] || id, page = E1.vwPage(f), ix = index.instruments.find((e) => e.id === id);
+  const ok = /^https:\/\/www\.sohl\.com\/2026\/11\/30\/playing-virtual-woodwind\/[a-z-]+\/#/.test(page || '') && page === f.meta.page
+    && E1.VW_INSTRUMENTS[key].page === page && ix && ix.page === page;
+  say(ok, `${id}: page ${f.meta.page}${ok ? ' (file, page entry and index agree)' : ' -- missing, rejected or not the same in the page entry or index'}`);
 }
 
 // 4. Render: hand-written entry vs file, the same control script, every sample compared (bit-identical expected).

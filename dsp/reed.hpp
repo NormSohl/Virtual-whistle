@@ -216,6 +216,7 @@ public:
         designToneHole(holeFilt_[hole], o, g_.boreRadius, g_.holeRadius[hole], g_.chimney[hole], c_, s_.radiation,
                        s_.sampleRate);
     }
+    float openness(int hole) const { return hole >= 0 && hole < nh_ ? open_[hole] : 0.f; }
     const ReedExciter& reed() const { return reed_; }
     float speedOfSound() const { return c_; }
     float closingPressure() const { return reed_.closingPressure(); }

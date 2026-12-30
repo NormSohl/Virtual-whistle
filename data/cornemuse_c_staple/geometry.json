@@ -124,6 +124,14 @@
       "just_cents": 702
     },
     {
+      "note": "Ab",
+      "pattern": "xxoxoooo",
+      "semitones": 8,
+      "just_cents": 814,
+      "fork": true,
+      "_note": "Forked minor sixth: thumb and the upper hand's first and third fingers (Norm 2026-12-29). Sounds as built, no hole is tuned for it (about 800 c)."
+    },
+    {
       "note": "A",
       "pattern": "xxoooooo",
       "semitones": 9,

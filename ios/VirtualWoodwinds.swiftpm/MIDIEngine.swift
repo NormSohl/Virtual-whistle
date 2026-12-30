@@ -11,6 +11,9 @@ final class MIDIEngine {
     var onMessages: (([(String, [UInt8])]) -> Void)?
     /// Called on the main queue when devices come or go.
     var onPortsChanged: (() -> Void)?
+    /// Called on CoreMIDI's thread with (source unique ID, message) as each whole message arrives, before the
+    /// hop to the main queue: the WARBL read in the app (NativeAudio.warbl). Set before start().
+    var tap: ((Int32, [UInt8]) -> Void)?
 
     private var client = MIDIClientRef()
     private var inPort = MIDIPortRef()
@@ -139,7 +142,7 @@ final class MIDIEngine {
             let n = Int(packet.pointee.length)
             let bytes = UnsafeRawPointer(packet).advanced(by: dataOffset).assumingMemoryBound(to: UInt8.self)
             for k in 0..<n {
-                if let msg = parser.feed(bytes[k]) { out.append((id, msg)) }
+                if let msg = parser.feed(bytes[k]) { tap?(uid, msg); out.append((id, msg)) }
             }
             packet = MIDIPacketNext(packet)
         }

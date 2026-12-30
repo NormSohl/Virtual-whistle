@@ -153,6 +153,18 @@ int main(int argc, char** argv) {
     s.maxPressurePa = float(get("max_pressure_pa", s.maxPressurePa));
     s.wallLoss = float(get("wall_loss", s.wallLoss));
     s.wallReleaseOnly = get("wall_release_only", 0) != 0;
+    s.breathPower = float(get("breath_power", s.breathPower));
+    s.outputPressure = get("output_pressure", 0) != 0;
+    s.fingerLoss = float(get("finger_loss", s.fingerLoss));
+    s.breathOffset = float(get("breath_offset", s.breathOffset));
+    s.breathStart = float(get("breath_start", s.breathStart));
+    s.breathFrom = float(get("breath_from", s.breathFrom));
+    s.breathLin = float(get("breath_lin", s.breathLin));
+    s.breathQuad = float(get("breath_quad", s.breathQuad));
+    s.jetOnset = float(get("jet_onset", s.jetOnset));
+    s.jetPolesOnDeflection = int(get("jet_poles_on_deflection", s.jetPolesOnDeflection));
+    s.jetPostRatio = float(get("jet_post_ratio", s.jetPostRatio));
+    s.outputFlow = get("output_flow", 0) != 0;
 
     int nCols = 0;
     auto rows = readControl(argv[2], nCols);

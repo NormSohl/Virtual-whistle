@@ -50,7 +50,8 @@ PIPES = [("cornemuse_c", "just", "VW_CORNEMUSE_C"), ("cornemuse_c", "equal", "VW
          ("cornemuse_g", "just", "VW_CORNEMUSE_G"), ("cornemuse_g", "equal", "VW_CORNEMUSE_G_EQUAL"),
          ("cornemuse_c_octave", "just", "VW_CORNEMUSE_C_OCTAVE"),
          ("cornemuse_g_staple", "just", "VW_CORNEMUSE_G_STAPLE"),
-         ("cornemuse_c_staple", "just", "VW_CORNEMUSE_C_STAPLE")]
+         ("cornemuse_c_staple", "just", "VW_CORNEMUSE_C_STAPLE"),
+         ("cornemuse_c_staple_authentic", "just", "VW_CORNEMUSE_C_STAPLE_AUTHENTIC")]
 
 
 @pytest.fixture(params=PIPES, ids=[p[2] for p in PIPES])
@@ -269,7 +270,7 @@ for (const [k, I] of Object.entries(VW_INSTRUMENTS)) {
 }
 out(JSON.stringify(r));
 """))
-    assert len(out) == 4, out
+    assert len(out) == 5, out
     for k, (default, db) in out.items():
         assert default == 0.5, k
         assert abs(db + 17) < 1, f"{k}: grand bourdon {db:+.1f} dB vs chanter at the default"
