@@ -52,6 +52,12 @@
     'shawm-bass': { title: 'Bass shawm', pics: ['shawm-bass'], text: 'About 183 cm.',
       source: 'Source: Praetorius (1620), plate XI, with finger holes after Nuremberg, no. MI 97.' },
   };
+  // Each card and the folded bar link to the instrument's page on sohl.com (Norm, 2026-12-30: the Instrument panel
+  // "can be replaced by putting the instrument link in the instrument selection block. And the link should be in all
+  // regular instrument blocks too"). The instrument files name their pages; these are for ones that may not.
+  const SITE = 'https://www.sohl.com/2026/11/30/playing-virtual-woodwind/';
+  const PAGES = { 'shawm-treble': SITE + 'shawms/#treble-shawm', 'shawm-alto': SITE + 'shawms/#alto-shawm',
+    'shawm-tenor': SITE + 'shawms/#tenor-shawm', 'shawm-bass': SITE + 'shawms/#bass-shawm' };
   const ORDER = ['generation-d', 'generation-d-low-c', 'tabor-pipe-d-kennedy', 'galoubet-a-fabre', 'tabor-pipe-d-potter',
     'shawm-treble', 'shawm-alto', 'shawm-tenor', 'shawm-bass', 'shawm-great-bass',
     'sax-c-soprano', 'sax-bb-soprano', 'sax-alto', 'sax-tenor', 'sax-baritone',
@@ -127,6 +133,16 @@
     const dev = versions.filter((x) => vwUnderDevelopment(x.k)).length;
     if (dev) row.append(el('span', 'vp-tag', dev === versions.length ? 'Under development' : 'Some versions under development'));
     return row;
+  }
+  // none for an instrument without a page (the saxophones)
+  function pageLink(into, c) {
+    const playing = c.versions.find((x) => x.k === inst), named = playing && playing.v.page ? playing : c.versions.find((x) => x.v.page);
+    const url = PAGES[c.id] || (named && named.v.page);
+    if (!url) return;
+    const a = el('a', 'vp-page', 'About it, on sohl.com ›');
+    a.href = url; a.target = '_blank'; a.rel = 'noopener';          // the app opens it in Safari
+    a.addEventListener('click', (e) => { e.stopPropagation(); stat('instrument-page', { instrument: (named || c.versions[0]).k }); });
+    into.append(a);
   }
   function source(card, key, text) {
     const b = button('vp-srcbtn', openSources.has(key) ? 'Hide source' : 'Source ›', () => {
@@ -272,7 +288,9 @@
       bar.addEventListener('click', reopen);
       const change = button('vp-btn', 'Change', (e) => { e.stopPropagation(); reopen(); });
       change.setAttribute('aria-expanded', 'false');
-      bar.append(text, change);
+      bar.append(text);
+      pageLink(bar, card);
+      bar.append(change);
       inner.append(bar);
       return;
     }
@@ -321,6 +339,7 @@
         play.append(b);
       }
       words.append(play, tags(c.versions));
+      pageLink(words, c);
       describe(words, c.id, info);
       row.append(card);
     }
@@ -345,7 +364,58 @@
   const bar = document.getElementById('newBar');
   bar.parentNode.insertBefore(root, bar);
   document.body.classList.add('vw-picker');
-  instSel.addEventListener('change', () => { if (!folding) render(); });
+  // The old Instrument panel keeps only what is played with: the drones, and the duduk's lip settings. It shows for
+  // the instruments that have them, under a name that says so.
+  const setupTitle = document.getElementById('instTitle');
+  const nameSetup = () => {
+    const has = document.body.classList;
+    setupTitle.textContent = !has.contains('has-lip') ? 'Drones' : has.contains('drones') ? 'Drones and lip' : 'Lip';
+  };
+  instSel.addEventListener('change', () => { nameSetup(); if (!folding) render(); });
+  nameSetup();
+  // Settings and Mouse control fold away like MIDI out (Norm, 2026-12-30), closed until asked for; the choice is kept.
+  function foldable(panel, name, key, onShow) {
+    const title = panel.querySelector('.panel-title'), body = el('div', 'vp-body');
+    body.append(...[...panel.children].filter((c) => c !== title));
+    const show = (on) => {
+      body.hidden = !on; toggle.setAttribute('aria-expanded', on);
+      toggle.textContent = (on ? 'Hide ' : 'Show ') + name;
+      try { localStorage.setItem(key, on ? '1' : '0'); } catch (e) {}
+      if (on && onShow) onShow();
+    };
+    const toggle = button('btn ghost small vp-toggle', '', () => show(body.hidden));
+    panel.append(toggle, body);
+    let kept = null;
+    try { kept = localStorage.getItem(key); } catch (e) {}
+    show(kept === '1');
+    return show;
+  }
+  foldable(document.getElementById('playTitle').parentNode, 'mouse control', 'vw.mouseShown', () => drawBands());   // the pad's labels are placed by their size
+  const settingsPanel = document.getElementById('effortSel').closest('.panel');
+  const showSettings = foldable(settingsPanel, 'settings', 'vw.settingsShown');
+  // The delay, in the bar (Norm, 2026-12-30: "Add latency figure to the status bar"): the total of the page's own Delay
+  // line, named for what it covers, and "≥" while a part of it isn't known. Nothing until there is a figure. A tap
+  // shows the parts, in Settings.
+  const delay = button('chip', '', () => {
+    showSettings(true);
+    window.scrollTo({ top: Math.max(0, settingsPanel.getBoundingClientRect().top + window.scrollY - topBar.offsetHeight - 8), behavior: 'smooth' });
+  });
+  delay.id = 'vwDelay';
+  delay.hidden = true;
+  chips.insertBefore(delay, hide);
+  const line = document.getElementById('latencyOut'), sound = document.getElementById('audioChip');
+  const showDelay = () => {
+    const t = line.textContent, m = /^\u2248 ([\d.]+) ms/.exec(t);
+    delay.hidden = !m || !sound.classList.contains('on');
+    if (!m) return;
+    const from = /= WARBL [\d.]/.test(t) ? 'WARBL to sound' : 'App to sound';   // touch: the screen's own delay isn't timed
+    const least = /app \u2265|not reported/.test(t);
+    delay.textContent = from + (least ? ' \u2265 ' + Math.floor(+m[1]) : ' \u2248 ' + Math.round(+m[1])) + ' ms';
+  };
+  new window.MutationObserver(showDelay).observe(line, { childList: true, characterData: true, subtree: true });
+  new window.MutationObserver(showDelay).observe(sound, { attributes: true, attributeFilter: ['class'] });
+  showDelay();
   if (darkMode && darkMode.addEventListener) darkMode.addEventListener('change', () => render(true));
   render();
+  window.dispatchEvent(new window.Event('resize'));   // the WARBL drawing's box changes its width: place its sensors again
 })();

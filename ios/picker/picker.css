@@ -58,6 +58,9 @@
 #vwPicker p { margin: 0; font-size: 0.95rem; line-height: 1.35; }
 #vwPicker p.vp-sub { font-weight: 700; margin-top: 4px; }
 #vwPicker .vp-src { color: var(--muted); font-size: 0.85rem; }
+#vwPicker .vp-page { align-self: flex-start; display: inline-block; padding: 8px 0; color: var(--covered);
+  font-size: 1rem; font-weight: 600; text-underline-offset: 2px; }
+#vwPicker .vp-bar .vp-page { align-self: center; flex: 0 0 auto; padding: 12px 4px; }
 #vwPicker .vp-srcbtn { align-self: flex-start; background: none; border: 0; padding: 6px 0; color: var(--covered); font-size: 0.95rem; font-weight: 600; }
 #vwPicker .vp-play { display: flex; flex-direction: column; gap: 8px; }
 #vwPicker .vp-play button { min-height: 46px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); font-size: 1.05rem; font-weight: 600; }
@@ -96,12 +99,24 @@
 #vwTop button { cursor: pointer; color: var(--ink); border-color: var(--muted); font-weight: 500; }
 #vwTop button.on { background: var(--covered); border-color: var(--covered); color: var(--bg); }
 #vwTop button.err { color: var(--warn); border-color: var(--warn); }
-#vwTop button:not(#vwHide)::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px;
+#vwTop button:not(#vwHide):not(#vwDelay)::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px;
   border-radius: 50%; border: 1.5px solid currentColor; }
-#vwTop button.on:not(#vwHide)::before { background: currentColor; }
+#vwTop button.on:not(#vwHide):not(#vwDelay)::before { background: currentColor; }
 #vwTop button:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
 @media (max-width: 700px) { #vwTop, #vwTop .chips { flex-wrap: wrap; } }
 body.vw-picker header { margin-top: -8px; }
 body.vw-picker #startBtn, body.vw-picker #midiBtn { display: none !important; }   /* their labels are the buttons */
+/* The WARBL drawing in its own shaded box, with more room (Norm, 2026-12-30). */
+body.vw-picker .whistle { height: 184px; box-sizing: border-box; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 14px; padding: 0 20px; }
+/* The Instrument panel: only its drones and lip settings are left, so it shows only where there are some. */
+body.vw-picker .panel.setup { display: none; }
+body.vw-picker.drones .panel.setup, body.vw-picker.has-lip .panel.setup { display: flex; }
+body.vw-picker #instPage, body.vw-picker #instDev { display: none !important; }
+/* Settings and Mouse control fold like MIDI out. */
+body.vw-picker .vp-body { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+body.vw-picker .vp-body[hidden] { display: none; }
+body.vw-picker .vp-toggle { align-self: flex-start; }
+body.vw-picker .bench { align-items: start; }
 /* The picker replaces the menu and the new-instrument announcements (new ones are marked on their cards). */
 body.vw-picker #newBar, body.vw-picker label.field.inst { display: none !important; }

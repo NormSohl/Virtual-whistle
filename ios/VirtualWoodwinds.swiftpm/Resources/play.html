@@ -6328,6 +6328,9 @@ if (typeof module !== 'undefined') module.exports = { VW_SENSORS, VW_ENGINE_VERS
 #vwPicker p { margin: 0; font-size: 0.95rem; line-height: 1.35; }
 #vwPicker p.vp-sub { font-weight: 700; margin-top: 4px; }
 #vwPicker .vp-src { color: var(--muted); font-size: 0.85rem; }
+#vwPicker .vp-page { align-self: flex-start; display: inline-block; padding: 8px 0; color: var(--covered);
+  font-size: 1rem; font-weight: 600; text-underline-offset: 2px; }
+#vwPicker .vp-bar .vp-page { align-self: center; flex: 0 0 auto; padding: 12px 4px; }
 #vwPicker .vp-srcbtn { align-self: flex-start; background: none; border: 0; padding: 6px 0; color: var(--covered); font-size: 0.95rem; font-weight: 600; }
 #vwPicker .vp-play { display: flex; flex-direction: column; gap: 8px; }
 #vwPicker .vp-play button { min-height: 46px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); font-size: 1.05rem; font-weight: 600; }
@@ -6366,13 +6369,25 @@ if (typeof module !== 'undefined') module.exports = { VW_SENSORS, VW_ENGINE_VERS
 #vwTop button { cursor: pointer; color: var(--ink); border-color: var(--muted); font-weight: 500; }
 #vwTop button.on { background: var(--covered); border-color: var(--covered); color: var(--bg); }
 #vwTop button.err { color: var(--warn); border-color: var(--warn); }
-#vwTop button:not(#vwHide)::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px;
+#vwTop button:not(#vwHide):not(#vwDelay)::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px;
   border-radius: 50%; border: 1.5px solid currentColor; }
-#vwTop button.on:not(#vwHide)::before { background: currentColor; }
+#vwTop button.on:not(#vwHide):not(#vwDelay)::before { background: currentColor; }
 #vwTop button:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
 @media (max-width: 700px) { #vwTop, #vwTop .chips { flex-wrap: wrap; } }
 body.vw-picker header { margin-top: -8px; }
 body.vw-picker #startBtn, body.vw-picker #midiBtn { display: none !important; }   /* their labels are the buttons */
+/* The WARBL drawing in its own shaded box, with more room (Norm, 2026-12-30). */
+body.vw-picker .whistle { height: 184px; box-sizing: border-box; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 14px; padding: 0 20px; }
+/* The Instrument panel: only its drones and lip settings are left, so it shows only where there are some. */
+body.vw-picker .panel.setup { display: none; }
+body.vw-picker.drones .panel.setup, body.vw-picker.has-lip .panel.setup { display: flex; }
+body.vw-picker #instPage, body.vw-picker #instDev { display: none !important; }
+/* Settings and Mouse control fold like MIDI out. */
+body.vw-picker .vp-body { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+body.vw-picker .vp-body[hidden] { display: none; }
+body.vw-picker .vp-toggle { align-self: flex-start; }
+body.vw-picker .bench { align-items: start; }
 /* The picker replaces the menu and the new-instrument announcements (new ones are marked on their cards). */
 body.vw-picker #newBar, body.vw-picker label.field.inst { display: none !important; }
 </style>
@@ -6432,6 +6447,12 @@ const PICTURES = {"cornemuse-tile":"data:image/webp;base64,UklGRh6jAQBXRUJQVlA4W
     'shawm-bass': { title: 'Bass shawm', pics: ['shawm-bass'], text: 'About 183 cm.',
       source: 'Source: Praetorius (1620), plate XI, with finger holes after Nuremberg, no. MI 97.' },
   };
+  // Each card and the folded bar link to the instrument's page on sohl.com (Norm, 2026-12-30: the Instrument panel
+  // "can be replaced by putting the instrument link in the instrument selection block. And the link should be in all
+  // regular instrument blocks too"). The instrument files name their pages; these are for ones that may not.
+  const SITE = 'https://www.sohl.com/2026/11/30/playing-virtual-woodwind/';
+  const PAGES = { 'shawm-treble': SITE + 'shawms/#treble-shawm', 'shawm-alto': SITE + 'shawms/#alto-shawm',
+    'shawm-tenor': SITE + 'shawms/#tenor-shawm', 'shawm-bass': SITE + 'shawms/#bass-shawm' };
   const ORDER = ['generation-d', 'generation-d-low-c', 'tabor-pipe-d-kennedy', 'galoubet-a-fabre', 'tabor-pipe-d-potter',
     'shawm-treble', 'shawm-alto', 'shawm-tenor', 'shawm-bass', 'shawm-great-bass',
     'sax-c-soprano', 'sax-bb-soprano', 'sax-alto', 'sax-tenor', 'sax-baritone',
@@ -6507,6 +6528,16 @@ const PICTURES = {"cornemuse-tile":"data:image/webp;base64,UklGRh6jAQBXRUJQVlA4W
     const dev = versions.filter((x) => vwUnderDevelopment(x.k)).length;
     if (dev) row.append(el('span', 'vp-tag', dev === versions.length ? 'Under development' : 'Some versions under development'));
     return row;
+  }
+  // none for an instrument without a page (the saxophones)
+  function pageLink(into, c) {
+    const playing = c.versions.find((x) => x.k === inst), named = playing && playing.v.page ? playing : c.versions.find((x) => x.v.page);
+    const url = PAGES[c.id] || (named && named.v.page);
+    if (!url) return;
+    const a = el('a', 'vp-page', 'About it, on sohl.com ›');
+    a.href = url; a.target = '_blank'; a.rel = 'noopener';          // the app opens it in Safari
+    a.addEventListener('click', (e) => { e.stopPropagation(); stat('instrument-page', { instrument: (named || c.versions[0]).k }); });
+    into.append(a);
   }
   function source(card, key, text) {
     const b = button('vp-srcbtn', openSources.has(key) ? 'Hide source' : 'Source ›', () => {
@@ -6652,7 +6683,9 @@ const PICTURES = {"cornemuse-tile":"data:image/webp;base64,UklGRh6jAQBXRUJQVlA4W
       bar.addEventListener('click', reopen);
       const change = button('vp-btn', 'Change', (e) => { e.stopPropagation(); reopen(); });
       change.setAttribute('aria-expanded', 'false');
-      bar.append(text, change);
+      bar.append(text);
+      pageLink(bar, card);
+      bar.append(change);
       inner.append(bar);
       return;
     }
@@ -6701,6 +6734,7 @@ const PICTURES = {"cornemuse-tile":"data:image/webp;base64,UklGRh6jAQBXRUJQVlA4W
         play.append(b);
       }
       words.append(play, tags(c.versions));
+      pageLink(words, c);
       describe(words, c.id, info);
       row.append(card);
     }
@@ -6725,8 +6759,59 @@ const PICTURES = {"cornemuse-tile":"data:image/webp;base64,UklGRh6jAQBXRUJQVlA4W
   const bar = document.getElementById('newBar');
   bar.parentNode.insertBefore(root, bar);
   document.body.classList.add('vw-picker');
-  instSel.addEventListener('change', () => { if (!folding) render(); });
+  // The old Instrument panel keeps only what is played with: the drones, and the duduk's lip settings. It shows for
+  // the instruments that have them, under a name that says so.
+  const setupTitle = document.getElementById('instTitle');
+  const nameSetup = () => {
+    const has = document.body.classList;
+    setupTitle.textContent = !has.contains('has-lip') ? 'Drones' : has.contains('drones') ? 'Drones and lip' : 'Lip';
+  };
+  instSel.addEventListener('change', () => { nameSetup(); if (!folding) render(); });
+  nameSetup();
+  // Settings and Mouse control fold away like MIDI out (Norm, 2026-12-30), closed until asked for; the choice is kept.
+  function foldable(panel, name, key, onShow) {
+    const title = panel.querySelector('.panel-title'), body = el('div', 'vp-body');
+    body.append(...[...panel.children].filter((c) => c !== title));
+    const show = (on) => {
+      body.hidden = !on; toggle.setAttribute('aria-expanded', on);
+      toggle.textContent = (on ? 'Hide ' : 'Show ') + name;
+      try { localStorage.setItem(key, on ? '1' : '0'); } catch (e) {}
+      if (on && onShow) onShow();
+    };
+    const toggle = button('btn ghost small vp-toggle', '', () => show(body.hidden));
+    panel.append(toggle, body);
+    let kept = null;
+    try { kept = localStorage.getItem(key); } catch (e) {}
+    show(kept === '1');
+    return show;
+  }
+  foldable(document.getElementById('playTitle').parentNode, 'mouse control', 'vw.mouseShown', () => drawBands());   // the pad's labels are placed by their size
+  const settingsPanel = document.getElementById('effortSel').closest('.panel');
+  const showSettings = foldable(settingsPanel, 'settings', 'vw.settingsShown');
+  // The delay, in the bar (Norm, 2026-12-30: "Add latency figure to the status bar"): the total of the page's own Delay
+  // line, named for what it covers, and "≥" while a part of it isn't known. Nothing until there is a figure. A tap
+  // shows the parts, in Settings.
+  const delay = button('chip', '', () => {
+    showSettings(true);
+    window.scrollTo({ top: Math.max(0, settingsPanel.getBoundingClientRect().top + window.scrollY - topBar.offsetHeight - 8), behavior: 'smooth' });
+  });
+  delay.id = 'vwDelay';
+  delay.hidden = true;
+  chips.insertBefore(delay, hide);
+  const line = document.getElementById('latencyOut'), sound = document.getElementById('audioChip');
+  const showDelay = () => {
+    const t = line.textContent, m = /^\u2248 ([\d.]+) ms/.exec(t);
+    delay.hidden = !m || !sound.classList.contains('on');
+    if (!m) return;
+    const from = /= WARBL [\d.]/.test(t) ? 'WARBL to sound' : 'App to sound';   // touch: the screen's own delay isn't timed
+    const least = /app \u2265|not reported/.test(t);
+    delay.textContent = from + (least ? ' \u2265 ' + Math.floor(+m[1]) : ' \u2248 ' + Math.round(+m[1])) + ' ms';
+  };
+  new window.MutationObserver(showDelay).observe(line, { childList: true, characterData: true, subtree: true });
+  new window.MutationObserver(showDelay).observe(sound, { attributes: true, attributeFilter: ['class'] });
+  showDelay();
   if (darkMode && darkMode.addEventListener) darkMode.addEventListener('change', () => render(true));
   render();
+  window.dispatchEvent(new window.Event('resize'));   // the WARBL drawing's box changes its width: place its sensors again
 })();
 </script>

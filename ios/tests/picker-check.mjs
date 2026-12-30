@@ -153,8 +153,12 @@ try {
   checks['treble versions'] = [...card(w, 'Treble shawm').querySelectorAll('.vp-play button')].map((b) => b.textContent).join('|')
     === 'Play · A 440|Play · A 466|Play · breath ramp, A 440';
   checks['under development marked'] = card(w, 'Alto shawm').textContent.includes('Under development');
+  family(w, 'Shawms');
+  checks['shawm cards link to the shawm page'] = all(w, '.vp-card').every((c) => (c.querySelector('a.vp-page') || {}).href
+    ?.includes('/playing-virtual-woodwind/shawms/#'));
   family(w, 'Saxophones');
   checks['sax: no picture until one is approved'] = !all(w, '.vp-cards img').length;
+  checks['sax: no page, no link'] = !all(w, '.vp-cards a.vp-page').length;
   w.close();
 } finally { rmSync(tmp, { recursive: true, force: true }); }
 
@@ -185,6 +189,66 @@ checks['rows are not snapped'] = !readFileSync(path.join(here, '..', 'picker', '
   left.click(); right.click();
   checks['a tap on an arrow moves the row along'] = moves.join() === '-800,800';
   checks['the instrument row has arrows too'] = all(win, '.vp-cards')[0].parentNode.querySelectorAll('.vp-arrow').length === 2;
+  win.close();
+}
+// the instrument's page: on every instrument card and on the folded bar; the old panel only for drones and lip
+{
+  const win = await load(appPage);
+  const links = () => all(win, '.vp-card').map((c) => !!c.querySelector('a.vp-page')).join();
+  const families = ['Whistles', 'Three-hole pipes', 'Cornemuses', 'Duduks', 'Willow flutes'];
+  checks['every instrument card links to its page'] = families.every((f) => {
+    family(win, f);
+    const own = all(win, '.vp-card').filter((c) => c.querySelector('.vp-play'));
+    return own.length && own.every((c) => c.querySelector('a.vp-page')?.href.startsWith('https://www.sohl.com/'));
+  });
+  const title = () => win.document.getElementById('instTitle').textContent, panel = () => win.document.body.classList;
+  family(win, 'Cornemuses');
+  all(win, '.vp-play button')[0].click();
+  checks['cornemuse keeps its drones panel'] = title() === 'Drones' && panel().contains('drones');
+  const bar = all(win, '.vp-bar')[0], link = bar.querySelector('a.vp-page');
+  link.addEventListener('click', (e) => e.preventDefault());
+  link.click();
+  checks['the bar links to the page without reopening the rows'] = link.href.includes('/cornemuses/#') && all(win, '.vp-bar').length === 1;
+  all(win, '.vp-bar button')[0].click();
+  family(win, 'Duduks');
+  all(win, '.vp-play button')[0].click();
+  checks['duduk keeps its lip and drone settings'] = title() === 'Drones and lip';
+  win.close();
+}
+// Settings and Mouse control fold like MIDI out, and the choice is kept
+{
+  let win = await load(appPage);
+  const panel = (w2, id) => w2.document.getElementById(id).closest('.panel');
+  const state = (w2) => ['pad', 'effortSel'].map((id) => !panel(w2, id).querySelector('.vp-body').hidden).join();
+  checks['Settings and Mouse control start closed'] = state(win) === 'false,false';
+  panel(win, 'pad').querySelector('.vp-toggle').click();
+  checks['Mouse control opens on its button'] = state(win) === 'true,false'
+    && panel(win, 'pad').querySelector('.vp-toggle').textContent === 'Hide mouse control';
+  panel(win, 'effortSel').querySelector('.vp-toggle').click();
+  const kept2 = stored(win);
+  win.close();
+  win = await load(appPage, kept2);
+  checks['the panels stay as they were left'] = state(win) === 'true,true';
+  win.close();
+}
+// the delay in the bar: only with sound on, named for what it covers
+{
+  const win = await load(appPage);
+  const chip = win.document.getElementById('vwDelay'), line = win.document.getElementById('latencyOut');
+  const tickOver = () => new Promise((r) => setTimeout(r, 20));
+  checks['no delay shown before there is one'] = chip.hidden;
+  win.document.getElementById('audioChip').className = 'chip on';
+  line.textContent = '\u2248 11.6 ms = WARBL 1.0 + app 3.1 + iPad 7.5 (Speaker)\nApp: buffer 0.7 ms';
+  await tickOver();
+  checks['delay with the WARBL'] = !chip.hidden && chip.textContent === 'WARBL to sound \u2248 12 ms';
+  line.textContent = '\u2248 8.8 ms = touch not timed + app \u2265 1.3 + iPad 7.5 (Speaker)\nApp: buffer 1.3 ms';
+  await tickOver();
+  checks['delay by touch, part unknown'] = chip.textContent === 'App to sound \u2265 8 ms';
+  chip.click();
+  checks['a tap on the delay opens Settings'] = !line.closest('.vp-body').hidden;
+  win.document.getElementById('audioChip').className = 'chip';
+  await tickOver();
+  checks['no delay with sound off'] = chip.hidden;
   win.close();
 }
 checks['public page has no picker'] = !readFileSync(path.join(root, 'web', 'play.html'), 'utf8').includes('vwPicker');
