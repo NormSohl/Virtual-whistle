@@ -5,7 +5,7 @@
 const fs = require('fs'), path = require('path'), vm = require('vm');
 module.exports = function loadEngine(repo, filesDir) {
   const web = path.join(repo, 'web');
-  const src = ['whistle-model.js', 'reed-model.js', 'chanter-model.js', 'pitch-tracker.js']
+  const src = ['whistle-model.js', 'reed-model.js', 'chanter-model.js', 'pitch-tracker.js', 'midi-keys.js']
     .map((f) => fs.readFileSync(path.join(web, f), 'utf8')).join('\n');
   // Top-level const/class bindings are not context properties, so re-export the ones the tools need.
   const names = ['VW_GENERATION_D_SETTINGS', 'VW_GENERATION_D_RAW_PEAK', 'VW_INSTRUMENTS', 'VW_DEFAULT_SETTINGS', 'VW_PRESETS', 'VwWhistle', 'vwGenerationD', 'vwGenerationDLowC', 'vwMakeVariant',

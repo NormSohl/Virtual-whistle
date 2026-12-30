@@ -656,7 +656,7 @@ function update() {
   const reg = REG[chartKey(p)];
   let name = NAME[chartKey(p)] || '–';
   if (reg && breath > 0 && reg[1] && breath >= reg[1][0] && name !== "D'") name = name + "'";
-  document.getElementById('noteOut').textContent = name;
+  document.getElementById('noteOut').textContent = keyDrive ? keyName : name;
   keyEls.forEach(([b, kp]) => b.classList.toggle('active', kp === chartKey(p) && (kp.length === 7 || nHoles() === 6 || holes[6] < 0.5)));
   drawBands();
   send();
@@ -703,6 +703,8 @@ class WhistleProc extends AudioWorkletProcessor {
     this.tHoles = [0,0,0,0,0,0,1,0,0,0,0,0]; this.cHoles = [0,0,0,0,0,0,1,0,0,0,0,0];   // up to 12 holes (duduk: 10)
     this.tBreath = 0; this.cBreath = 0; this.lip = 0;
     this.tFoot = 1; this.cFoot = 1;   // the foot's openness (willow flute; 1 = open, every other instrument)
+    // Plain MIDI keys (web/midi-keys.js) bend the sound by reading it faster or slower; 1 = straight through.
+    this.ratio = 1; this.shift = new VwShift(); this.kS = 1 - Math.exp(-1 / (0.003 * sampleRate)); this.fSteps = null;
     this.gain = 0.0006;   // raw model peaks ~1100 at full second-octave breath
     // Whistles: soft notes lifted (Norm 2026-12-12: the low octave was too weak beside the reeds). A slow level
     // follower adds up to LIFT_MAX dB below LIFT_T dBFS (2:1), none for tails and near-silence; reeds unchanged.
@@ -726,14 +728,42 @@ class WhistleProc extends AudioWorkletProcessor {
         for (let i = 0; i < v.w.nh; i++) v.w.setOpenness(i, this.cHoles[i], true);
         if (this.cFoot < 1 && v.w.setFootCover) v.w.setFootCover(1 - this.cFoot, true);
         this.w = v.w; this.gain = 0.0006 * v.rawGain; this.lift = !VW_INSTRUMENTS[e.data.inst].reed;
+        this.ratio = 1; this.shift = new VwShift();
         if (this.w.setDrone) this.w.setDrone(this.droneCfg || null);
         this.tr = new VwPitchTracker(sampleRate, VW_INSTRUMENTS[e.data.inst].tracker || {});
         return;
       }
-      this.tHoles = e.data.holes; this.tBreath = e.data.breath; this.lip = e.data.lip || 0;
+      this.tHoles = e.data.holes; this.tBreath = e.data.breath; this.lip = e.data.lip || 0; this.ratio = e.data.ratio || 1;
       this.tFoot = e.data.foot === undefined ? 1 : e.data.foot;
       this.droneCfg = e.data.drone || null; if (this.w.setDrone) this.w.setDrone(this.droneCfg);
     };
+  }
+  // The model's next output sample: sv as heard (lifted, soft limited), sd the instrument alone for MIDI out.
+  sample() {
+    const fSteps = this.fSteps;
+    let acc = 0, dry = 0;
+    for (let j = 0; j < this.factor; j++) {
+      for (let i = 0; i < this.w.nh; i++) {
+        const t = this.tHoles[i];
+        if (t === undefined) continue;   // old instrument's message, fewer holes (see 'wall' above)
+        const d = t - this.cHoles[i];
+        if (d !== 0) { this.cHoles[i] = vwFingerStep(this.cHoles[i], this.tHoles[i], fSteps); this.w.setOpenness(i, this.cHoles[i]); }
+      }
+      if (this.tFoot !== this.cFoot && this.w.setFootCover) { this.cFoot = vwFingerStep(this.cFoot, this.tFoot, fSteps); this.w.setFootCover(1 - this.cFoot); }
+      const v = this.w.process();
+      acc += v; dry += this.w.dry === undefined ? v : this.w.dry;   // drones: the tracker hears the chanter only
+    }
+    this.sd = this.gain * dry / this.factor;
+    let v = this.gain * acc / this.factor;
+    if (this.lift) {
+      const m = v * v; this.env += (m > this.env ? this.kA : this.kR) * (m - this.env);
+      const L = 10 * Math.log10(this.env + 1e-20);
+      let g = L < VW_LIFT_T ? Math.min(VW_LIFT_MAX, 0.5 * (VW_LIFT_T - L)) : 0;
+      g *= Math.min(1, Math.max(0, (L + 60) / 15));   // fades out between -45 and -60 dBFS
+      this.lg += this.kG * (g - this.lg);
+      v *= Math.pow(10, this.lg / 20);
+    }
+    this.sv = Math.tanh(v);   // soft limit
   }
   process(inputs, outputs) {
     const out = outputs[0][0];
@@ -742,7 +772,8 @@ class WhistleProc extends AudioWorkletProcessor {
     // Fingers follow within 2 ms (vwFingerStep: the 15 % nearest closed takes 4 ms); breath ~8 ms.
     // Fingers ramp per model sample (a hole's filter changes fastest just before it closes, and
     // block-sized steps there click); breath per block.
-    const fSteps = vwFingerSteps(sampleRate * this.factor), bStep = n / (0.008 * sampleRate);
+    this.fSteps = vwFingerSteps(sampleRate * this.factor);
+    const bStep = n / (0.008 * sampleRate);
     const db = this.tBreath - this.cBreath;
     // Up: scaled to the target so second-octave attacks are as quick as low ones. Down: scaled to the
     // current level, so any release takes ~8 ms (a tongue stop) instead of sliding through the low register.
@@ -751,29 +782,9 @@ class WhistleProc extends AudioWorkletProcessor {
     this.w.setBreath(this.cBreath);
     if (this.w.setLip) this.w.setLip(this.lip);
     for (let k = 0; k < n; k++) {
-      let acc = 0, dry = 0;
-      for (let j = 0; j < this.factor; j++) {
-        for (let i = 0; i < this.w.nh; i++) {
-          const t = this.tHoles[i];
-          if (t === undefined) continue;   // old instrument's message, fewer holes (see 'wall' above)
-          const d = t - this.cHoles[i];
-          if (d !== 0) { this.cHoles[i] = vwFingerStep(this.cHoles[i], this.tHoles[i], fSteps); this.w.setOpenness(i, this.cHoles[i]); }
-        }
-        if (this.tFoot !== this.cFoot && this.w.setFootCover) { this.cFoot = vwFingerStep(this.cFoot, this.tFoot, fSteps); this.w.setFootCover(1 - this.cFoot); }
-        const v = this.w.process();
-        acc += v; dry += this.w.dry === undefined ? v : this.w.dry;   // drones: the tracker hears the chanter only
-      }
-      this.lin[k] = this.gain * dry / this.factor;
-      let v = this.gain * acc / this.factor;
-      if (this.lift) {
-        const m = v * v; this.env += (m > this.env ? this.kA : this.kR) * (m - this.env);
-        const L = 10 * Math.log10(this.env + 1e-20);
-        let g = L < VW_LIFT_T ? Math.min(VW_LIFT_MAX, 0.5 * (VW_LIFT_T - L)) : 0;
-        g *= Math.min(1, Math.max(0, (L + 60) / 15));   // fades out between -45 and -60 dBFS
-        this.lg += this.kG * (g - this.lg);
-        v *= Math.pow(10, this.lg / 20);
-      }
-      this.y[k] = Math.tanh(v);   // soft limit
+      this.shift.step(this, this.ratio, this.kS);
+      this.lin[k] = this.shift.dry;
+      this.y[k] = this.shift.wet;
       out[k] = this.mute ? 0 : this.y[k];
     }
     if (this.track) {
@@ -794,13 +805,13 @@ registerProcessor('whistle', WhistleProc);
 `;
 
 // The model wants openness (1 - cover), in its own hole order.
-function message() { return { holes: isReed() ? dudukOpen() : isPipe() ? pipeOpen() : holes.map((h) => 1 - h), breath, lip, drone: droneCfg(), foot: 1 - footCover() }; }
+function message() { return { holes: isReed() ? dudukOpen() : isPipe() ? pipeOpen() : holes.map((h) => 1 - h), breath, lip, drone: droneCfg(), foot: 1 - footCover(), ratio: keyDrive ? keyRatio : 1 }; }
 // seq: the WARBL stream sample this comes from (the app times the page's path by it); otherwise the send
 // time, for touch.
 function send(seq) {
   const m = message();
   if (node) node.port.postMessage(m); if (sp) sp.target = m;
-  if (nativeOn()) nativePost(Object.assign({ op: 'ctl', holes: hasFoot() ? m.holes.concat([m.foot]) : m.holes, breath: m.breath, lip: m.lip || 0, drone: m.drone }, seq === undefined ? { t: Date.now() } : { seq }));
+  if (nativeOn()) nativePost(Object.assign({ op: 'ctl', holes: hasFoot() ? m.holes.concat([m.foot]) : m.holes, breath: m.breath, lip: m.lip || 0, drone: m.drone, ratio: m.ratio }, seq === undefined ? { t: Date.now() } : { seq }));
 }
 
 // ---------------------------------------------------------------- Instrument data (iPad app)
@@ -1004,6 +1015,7 @@ async function start() {
     const cur = { holes: [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0], breath: 0, foot: 1 };
     sp.cur = cur;
     sp.tracker = new VwPitchTracker(ctx.sampleRate, VW_INSTRUMENTS[inst].tracker || {});
+    const spShift = new VwShift(), spKs = 1 - Math.exp(-1 / (0.003 * ctx.sampleRate));
     let spFrame = 0;
     sp.onaudioprocess = (ev) => {
       const L = ev.outputBuffer.getChannelData(0), R = ev.outputBuffer.getChannelData(1);
@@ -1015,7 +1027,7 @@ async function start() {
         const d = sp.target.breath - cur.breath; cur.breath += Math.abs(d) <= s ? d : Math.sign(d) * s; w.setBreath(cur.breath);
         if (w.setLip) w.setLip(sp.target.lip);
         if (w.setDrone) w.setDrone(sp.target.drone || null);
-        for (let k = b; k < b + 32; k++) {
+        const src = { sv: 0, sd: 0, sample: () => {
           let a = 0, dry = 0;
           for (let j = 0; j < factor; j++) {
             for (let i = 0; i < w.nh; i++) { if (sp.target.holes[i] === undefined) continue; const dh = sp.target.holes[i] - cur.holes[i]; if (dh !== 0) { cur.holes[i] = vwFingerStep(cur.holes[i], sp.target.holes[i], f); w.setOpenness(i, cur.holes[i]); } }
@@ -1023,8 +1035,12 @@ async function start() {
             if (tf !== cur.foot && w.setFootCover) { cur.foot = vwFingerStep(cur.foot, tf, f); w.setFootCover(1 - cur.foot); }
             const v = w.process(); a += v; dry += w.dry === undefined ? v : w.dry;
           }
-          sp.lin[k] = gain * dry / factor;
-          const y = Math.tanh(gain * a / factor); sp.y[k] = y;
+          src.sd = gain * dry / factor; src.sv = Math.tanh(gain * a / factor);
+        } };
+        for (let k = b; k < b + 32; k++) {
+          spShift.step(src, sp.target.ratio || 1, spKs);
+          sp.lin[k] = spShift.dry;
+          const y = spShift.wet; sp.y[k] = y;
           L[k] = R[k] = muted ? 0 : y;
         }
       }
@@ -1313,6 +1329,8 @@ droneSel.addEventListener('change', () => { droneState.sel = droneSel.value; sav
 instSel.addEventListener('change', () => {
   if (rec) toggleRecord();   // a take keeps one instrument (and one CSV column count)
   inst = instSel.value;
+  if (keyDrive) breath = 0;
+  keysReset();
   try { localStorage.setItem(INST_KEY, inst); } catch (e) {}
   stat('instrument', { instrument: inst });
   newsPicked(inst);
@@ -1476,13 +1494,15 @@ async function connectMidi() {
       clearInterval(keepalive);
       keepalive = setInterval(ask, 1000);                       // the WARBL stops 3 s after the last renewal
     }
-    chip.textContent = 'WARBL: waiting'; chip.className = 'chip';
+    // With no port named for a WARBL, say which controller is connected instead.
+    keysLabel = ins.some(isWarblName) ? '' : 'MIDI: ' + ins.map((i) => i.name).join(', ');
+    chip.textContent = keysLabel || 'WARBL: waiting'; chip.className = keysLabel ? 'chip on' : 'chip';
     setTimeout(() => {
       if (rawSeen || !warblOn) return;   // got the stream, or disconnected meanwhile
       stopStream();
       warblOuts().forEach((o) => o.send([0xB6, 102, 126]));    // older firmware: Config Tool mode
-      chip.textContent = 'WARBL: no sensor stream (on/off holes; firmware 4.8+ streams)'; chip.className = 'chip on';
-      stat('warbl-connect', { input: 'on-off' });
+      chip.textContent = keysLabel || 'WARBL: no sensor stream (on/off holes; firmware 4.8+ streams)'; chip.className = 'chip on';
+      stat('warbl-connect', { input: keysLabel ? 'keys' : 'on-off' });
     }, 600);
     if (!ctx || ctx.state === 'suspended') start();
   } catch (e) { chip.textContent = 'MIDI blocked'; chip.className = 'chip err'; stat('warbl-connect', { input: 'blocked' }); }
@@ -1528,6 +1548,7 @@ function onStreamMessage(d, type) {
   }
   if (!rawSeen) {
     rawSeen = true;
+    keysReset();
     const chip = document.getElementById('midiChip'); chip.textContent = 'WARBL: sensor stream'; chip.className = 'chip on';
     clearInterval(rawTimer); rawTimer = setInterval(showRawStats, 1000);
     stat('warbl-connect', { input: 'sensor-stream' });
@@ -1544,19 +1565,53 @@ function onStreamMessage(d, type) {
   send(fresh.seq);                                     // to the audio engine every frame
   scheduleUi();                                        // screen at display rate
 }
+// ---------------------------------------------------------------- Plain MIDI controllers (web/midi-keys.js)
+// Norm 2026-12-30: for players without a WARBL. Keys play the whistles only, and never while a WARBL is streaming.
+const keys = new VwKeys.Player(REG);
+let keyDrive = false, keyRatio = 1, keyName = '', keysLabel = '';
+const warblPorts = new Set();   // inputs that have sent a WARBL's own messages
+const isWarblName = (p) => /warbl/i.test((p && p.name) || '');
+function keysReset() { keys.reset(); keyDrive = false; keyRatio = 1; }
+// A finger on the page takes the instrument back once no key is held.
+for (const t of ['pointerdown', 'keydown']) window.addEventListener(t, () => { if (!keys.holding()) keyDrive = false; }, { capture: true });
+function applyKeys() {
+  const chip = document.getElementById('midiChip');
+  if (isReed() || isPipe()) { keyDrive = false; chip.textContent = 'MIDI keys play the whistles only'; chip.className = 'chip err'; return; }
+  const s = keys.state(inst);
+  if (!s) return;
+  if (keysLabel && chip.textContent !== keysLabel) { chip.textContent = keysLabel; chip.className = 'chip on'; }
+  s.holes.forEach((c, i) => { holes[i] = c; });
+  keyDrive = true; keyRatio = s.ratio;
+  keyName = NOTE_NAMES[s.note % 12] + (s.note >= 98 ? "''" : s.note >= 86 ? "'" : '');
+  breath = Math.min(MAX_BREATH, s.breath);
+  send();
+  scheduleUi();
+}
+// True when the message is a keyboard's and has been dealt with.
+function keysInput(ev) {
+  const p = ev.target, d = ev.data, st = d[0] & 0xF0;
+  if (rawSeen || isWarblName(p) || warblPorts.has(p && p.id)) return false;
+  if (midiOn && midiOut && p && p.name === midiOut.name) return false;   // MIDI out looped back to us
+  if (st !== 0x90 && st !== 0x80 && st !== 0xE0 && !(st === 0xB0 && [1, 2, 11, 64, 120, 121, 123].includes(d[1]))) return false;
+  if (keys.message(d)) applyKeys();
+  return true;
+}
 function onMidi(ev) {
   const d = ev.data;
   if (d[0] === 0xF0) {
     const type = WS.messageType(d);
     if (type === null) return;
     const id = ev.target && ev.target.id;
+    warblPorts.add(id);
     if (rawInputId === null) rawInputId = id;
     if (id === rawInputId) onStreamMessage(d, type);
     return;
   }
+  if (keysInput(ev)) return;
   if (rawSeen) return;
   const [st, d1, d2] = d;
   if ((st & 0xF0) !== 0xB0 || (st & 0x0F) !== 6) return;   // CCs on channel 7
+  if (d1 >= 114 && d1 <= 118) warblPorts.add(ev.target && ev.target.id);
   if (d1 === 114) msb114 = d2;
   else if (d1 === 115) {
     const covered = (msb114 << 7) | d2;
@@ -1586,6 +1641,7 @@ function disconnectWarbl() {
   midiIns = [];
   clearInterval(rawTimer); rawTimer = null;
   rawSeen = false; rawInputId = null; streamInfo = null; rawStats.lastSeq = -1; rawStats.lastTs = -1;
+  keysReset(); keysLabel = ''; warblPorts.clear();
   breath = 0; send();                                           // no note left hanging from the last breath
   const chip = document.getElementById('midiChip'); chip.textContent = 'WARBL not connected'; chip.className = 'chip'; chip.title = '';
   showWarbl(false);

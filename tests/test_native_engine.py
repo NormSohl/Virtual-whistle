@@ -55,6 +55,23 @@ def test_native_matches_page(harness, tmp_path, inst, block):
     assert np.max(np.abs(nat[tail])) < 0.05
 
 
+def test_native_bends_keys_as_the_page_does(harness, tmp_path):
+    """Plain MIDI keys bend the pitch by reading the model faster or slower: the app's engine as the page's worklet."""
+    subprocess.run(["node", str(ROOT / "tests/native-engine-ref.js"), str(ROOT / "data/instruments/generation-d.json"),
+                    str(tmp_path), str(SR), "128", "keys"], check=True)
+    subprocess.run([str(harness), str(tmp_path / "spec.txt"), str(tmp_path / "control.txt"), str(tmp_path / "nat.raw"),
+                    str(SR), "128", "64"], check=True)
+    ref = np.fromfile(tmp_path / "ref.raw", np.float32)
+    nat = np.fromfile(tmp_path / "nat.raw", np.float32).reshape(-1, 2)[:, 0]
+    assert len(ref) == len(nat)
+    for k, semis in enumerate([0, -1, 0, 2]):
+        s = slice(int((k * 0.95 + 0.35) * SR), int((k * 0.95 + 0.75) * SR))
+        f = [np.nanmedian(pitch_track(y[s], SR, fmin=350, fmax=4000).freqs) for y in (ref, nat)]
+        assert abs(cents(f[1], f[0])) < 0.5, (k, semis, f)
+        lv = [20 * np.log10(np.sqrt(np.mean(y[s] ** 2))) for y in (ref, nat)]
+        assert abs(lv[1] - lv[0]) < 0.2, (k, lv)
+
+
 ROOMS = {"small": (0.45, 0.30, 0.006), "room": (0.8, 0.30, 0.012)}   # web/play.template.html ROOMS
 
 

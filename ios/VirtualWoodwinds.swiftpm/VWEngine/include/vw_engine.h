@@ -54,6 +54,9 @@ void vw_engine_clear(vw_engine* e);
 // Controls, as the page sends them: hole openness 0..1 in model order, breath (fraction of max pressure).
 void vw_engine_set_hole(vw_engine* e, int index, float openness);
 void vw_engine_set_breath(vw_engine* e, float breath);
+// Pitch ratio for plain MIDI keys (the page's VwShift): the instrument's sound is read this much faster or
+// slower. 1 = the model as it is, sample for sample.
+void vw_engine_set_ratio(vw_engine* e, float ratio);
 void vw_engine_set_mute(vw_engine* e, int mute);
 
 // Room reverb, the page's: t60 and pre-delay in seconds, wet level (page: small 0.45/0.30/0.006,

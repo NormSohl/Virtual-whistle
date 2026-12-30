@@ -66,6 +66,8 @@ final class NativeAudio: NSObject, WKScriptMessageHandler {
                 for (i, o) in holes.enumerated() { vw_engine_set_hole(e, Int32(i), o.floatValue) }
             }
             if let b = body["breath"] as? NSNumber { vw_engine_set_breath(e, b.floatValue) }
+            // Plain MIDI keys bend the pitch (web/midi-keys.js); 1 without them.
+            vw_engine_set_ratio(e, (body["ratio"] as? NSNumber)?.floatValue ?? 1)
             // Reeds: lip (duduks) and the drones (dam or bourdons), the page's settings as they stand.
             if let l = body["lip"] as? NSNumber { lastLip = l.floatValue; vw_engine_set_lip(e, lastLip) }
             lastDrone = body["drone"] as? [String: Any]
