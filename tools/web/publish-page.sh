@@ -11,14 +11,23 @@ RAW=https://raw.githubusercontent.com/NormSohl/Virtual-whistle/$COMMIT
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 curl -fsSL -o "$TMP/play.html" "$RAW/web/play.html"
 curl -fsSL -o "$TMP/page-with-instruments.js" "$RAW/tools/web/page-with-instruments.js"
+# The picker's pictures sit beside the page, in pictures/.
+mkdir "$TMP/pictures"
+PICTURES=$(grep -oE '"pictures/[a-z0-9-]+\.webp' "$TMP/play.html" | sed 's#.*/##' | sort -u)
+[ -n "$PICTURES" ] || { echo "Stopped: the page names no pictures"; exit 1; }
+for p in $PICTURES; do curl -fsSL -o "$TMP/pictures/$p" "$RAW/web/picker/img/$p"; done
 for d in "$@"; do [ -d "$d" ] || { echo "Stopped: no folder $d (is the NAS mounted?)"; exit 1; }; done
 echo "Instruments added from outside GitHub:"
 node "$TMP/page-with-instruments.js" "$TMP/play.html" "$TMP/index.html" "$@"
 SUM=$(shasum -a 256 "$TMP/index.html" | cut -c1-16)
 ssh sohl-server "mkdir -p /opt/media/files/whistle/$DATED"
+rsync -a "$TMP/pictures/" "sohl-server:/opt/media/files/whistle/$DATED/pictures/"
+rsync -a "$TMP/pictures/" sohl-server:/opt/media/files/whistle/pictures/     # before the page that needs them
 rsync -a "$TMP/index.html" "sohl-server:/opt/media/files/whistle/$DATED/index.html"
 rsync -a "$TMP/index.html" sohl-server:/opt/media/files/whistle/index.html
 ssh sohl-server 'chmod -R a+rX /opt/media/files/whistle'
 [ "$(curl -fsS https://woodwind.sohl.com/ | shasum -a 256 | cut -c1-16)" = "$SUM" ]
 [ "$(curl -fsS "https://woodwind.sohl.com/$DATED/" | shasum -a 256 | cut -c1-16)" = "$SUM" ]
+FIRST=$(echo "$PICTURES" | head -1)
+[ "$(curl -fsS "https://woodwind.sohl.com/pictures/$FIRST" | shasum -a 256 | cut -c1-16)" = "$(shasum -a 256 "$TMP/pictures/$FIRST" | cut -c1-16)" ]
 echo "Published and live: https://woodwind.sohl.com/ and https://woodwind.sohl.com/$DATED/"

@@ -1,10 +1,10 @@
-// Checks the iPad app's instrument picker (ios/picker, built into the app's page by ios/sync.py) in jsdom (audio
+// Checks the iPad app's instrument picker (web/picker, built into the page by web/build.py and into the app by ios/sync.py) in jsdom (audio
 // stubbed), once with the page's own instruments and once with made-up private shawm and sax files added the way the
 // app build adds them (tools/web/page-with-instruments.js).
 // Run: node ios/tests/picker-check.mjs   (needs the jsdom package; NODE_DEPS=folder that has node_modules/jsdom)
 import { createRequire } from 'module';
 import { execFileSync } from 'child_process';
-import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { tmpdir } from 'os';
 import path from 'path';
@@ -175,7 +175,7 @@ const willowSrc = async (dark) => {
 const [inLight, inDark] = [await willowSrc(false), await willowSrc(true)];
 checks['dark mode lightens the willow flutes'] = inDark[0] !== inLight[0] && inDark[1] !== inLight[1]
   && inDark.every((s) => s.startsWith('data:image/webp'));
-checks['rows are not snapped'] = !readFileSync(path.join(here, '..', 'picker', 'picker.css'), 'utf8').includes('scroll-snap');
+checks['rows are not snapped'] = !readFileSync(path.join(root, 'web', 'picker', 'picker.css'), 'utf8').includes('scroll-snap');
 // arrows: only where there is more that way; a tap moves the row along
 {
   const win = await load(appPage);
@@ -293,7 +293,32 @@ checks['rows are not snapped'] = !readFileSync(path.join(here, '..', 'picker', '
   checks['no delay with sound off'] = chip.hidden;
   win.close();
 }
-checks['public page has no picker'] = !readFileSync(path.join(root, 'web', 'play.html'), 'utf8').includes('vwPicker');
+// ---- the public page: the same picker, its pictures files of their own, and nothing in it that is only for the app
+{
+  const file = path.join(root, 'web', 'play.html'), text = readFileSync(file, 'utf8');
+  const named = [...text.matchAll(/"pictures\/([a-z0-9-]+\.webp)\?v=[0-9a-f]{8}"/g)].map((m) => m[1]);
+  checks['web: its pictures are files, all there'] = named.length > 15 && !text.includes('data:image/webp')
+    && named.every((n) => existsSync(path.join(root, 'web', 'picker', 'img', n)));
+  checks['web: no picture sources, no unapproved instrument'] = !/Source: |Musée|Praetorius|bb-soprano/.test(text.slice(text.indexOf('const PICTURES')));
+  const win = await load(file);
+  checks['web: opens on the family pictures'] = all(win, '.vp-fam').length === 5 && !win.document.body.classList.contains('vw-wait')
+    && all(win, '.vp-fam img').every((i) => i.src.startsWith('https://app.test/pictures/') && i.width > 0 && i.height === 1200);
+  checks['web: no Source button on any card'] = ['Whistles', 'Three-hole pipes', 'Cornemuses', 'Duduks', 'Willow flutes'].every((f) => {
+    family(win, f); return !all(win, '.vp-srcbtn').length && all(win, '.vp-cards img').length; });
+  checks['web: says where to connect a WARBL'] = win.document.getElementById('midiNote').textContent.includes('at the top of this page');
+  family(win, 'Whistles');
+  all(win, '.vp-play button')[0].click();
+  checks['web: folds to the playing bar'] = all(win, '.vp-bar .vp-breath').length === 1 && all(win, '.vp-fam').length === 0;
+  win.close();
+  // should the picker fail, the page is the older one, whole
+  const broken = path.join(tmpdir(), 'vwpick-broken-' + process.pid + '.html');
+  writeFileSync(broken, text.replace('const PICTURES = {', 'throw 0; const PICTURES = {'));
+  const seen = errors.length, old = await load(broken);
+  errors.length = seen;
+  rmSync(broken);
+  checks['web: without the picker the page still works'] = !old.document.body.classList.contains('vw-picker') && !old.document.body.classList.contains('vw-wait');
+  old.close();
+}
 checks['no page errors'] = errors.length === 0;
 // ---- the upper octave, said per instrument (Norm, 2026-12-30: "mention breath for second octave")
 {

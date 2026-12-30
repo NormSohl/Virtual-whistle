@@ -200,8 +200,13 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
 @media (max-width: 720px) { .midi-grid, .midi-grid.motion { grid-template-columns: 1fr 1fr; } .midi-grid .wide { grid-column: 1 / -1; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
+<style>/*__PICKER_CSS__*/</style>
 
 <div class="wrap">
+  <!-- The picker (web/picker) redraws the top of the page once the scripts below have run: until then only the title shows,
+       so the older layout doesn't flash by. Should the picker not start, the page works as it did before. -->
+  <script>document.body.classList.add('vw-picker', 'vw-wait');
+    addEventListener('load', () => { if (!document.getElementById('vwPicker')) document.body.classList.remove('vw-picker', 'vw-wait'); });</script>
   <header>
     <div>
       <h1>Virtual Woodwinds</h1>
@@ -1876,3 +1881,6 @@ applyInstrument();
 setBreath(0);
 </script>
 <script type="text/plain" id="modelSrc">/*__MODEL__*/</script>
+
+<script>
+/*__PICKER__*/</script>
