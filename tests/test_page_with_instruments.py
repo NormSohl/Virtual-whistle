@@ -1,6 +1,7 @@
 """The web page can carry instrument files kept off GitHub (tools/web/page-with-instruments.js), and the page marks
 instruments not yet signed off, and MIDI out, as under development (Norm 2026-12-29)."""
 import json
+import os
 import shutil
 import subprocess
 
@@ -43,3 +44,17 @@ def test_under_development_marks_are_in_the_page():
     ids = [x.strip().strip("'") for x in signed.replace("\n", " ").split(",") if x.strip()]
     for i in ids:                                    # every signed-off id names a real file (no typos)
         assert (ROOT / "data/instruments" / f"{i}.json").exists(), i
+
+
+def test_only_leaves_off_unapproved_files(tmp_path):
+    """publish-page.sh names the instruments approved for the public page; anything else in the folder stays off."""
+    whistle = json.loads((ROOT / "data/instruments/generation-d.json").read_text())
+    priv = tmp_path / "priv"; priv.mkdir()
+    for i in ("yes-one", "not-this"):
+        (priv / f"{i}.json").write_text(json.dumps(dict(whistle, id=i, meta=dict(whistle["meta"], name=i))))
+    out = tmp_path / "index.html"
+    r = subprocess.run(["node", "tools/web/page-with-instruments.js", "web/play.html", str(out), str(priv)], cwd=ROOT,
+                       capture_output=True, text=True, env={**os.environ, "VW_ONLY": "^yes-"})
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "left off: not-this" in r.stdout and "1 instrument file(s) added" in r.stdout
+    assert '"id":"yes-one"' in out.read_text() and '"id":"not-this"' not in out.read_text()
