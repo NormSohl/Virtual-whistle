@@ -71,7 +71,7 @@
 #vwPicker .vp-tag.vp-new { color: var(--reg2); }
 /* the folded bar, "now playing": twice the height it was, with how to play it (Norm, 2026-12-30) */
 #vwPicker .vp-bar { display: flex; align-items: center; gap: 14px; background: var(--panel); border: 1px solid var(--covered);
-  border-radius: 12px; padding: 8px 10px; min-height: 180px; box-sizing: border-box; cursor: pointer; }
+  border-radius: 12px; padding: 8px 10px; min-height: 180px; box-sizing: border-box; flex-wrap: wrap; }
 #vwPicker .vp-bar .vp-pic { height: 160px; border-radius: 6px; }
 #vwPicker .vp-bar img { height: 160px; max-width: 240px; object-fit: contain; }
 #vwPicker .vp-bartext p.vp-how { margin-top: 8px; font-size: 1rem; }
@@ -83,7 +83,7 @@
 #vwPicker .vp-band.r2 { background: color-mix(in srgb, var(--reg2) 44%, transparent); }
 #vwPicker .vp-fill { position: absolute; left: 0; right: 0; bottom: 0; height: 0;
   background: color-mix(in srgb, var(--ink) 32%, transparent); box-shadow: 0 -3px 0 var(--ink); }
-#vwPicker .vp-bartext { flex: 1 1 auto; min-width: 0; }
+#vwPicker .vp-bartext { flex: 1 1 220px; min-width: 0; }
 #vwPicker .vp-bartext small { display: block; color: var(--muted); font-size: 0.85rem; }
 #vwPicker .vp-bartext b { font-size: 1.35rem; line-height: 1.2; }
 #vwPicker .vp-btn { flex: 0 0 auto; min-width: 110px; min-height: 44px; border-radius: 9px; border: 1px solid var(--line);
@@ -120,10 +120,15 @@ body.vw-picker #startBtn, body.vw-picker #midiBtn { display: none !important; } 
 body.vw-picker .vp-warbl { gap: 4px; }
 body.vw-picker .whistle { height: 134px; }
 body.vw-picker .panel.vp-gone { display: none; }
-/* The Instrument panel: only its drones and lip settings are left, so it shows only where there are some. */
+/* The Instrument panel is gone; its lip and drone controls are in the folded bar, along the bottom, where the
+   instrument has them. */
 body.vw-picker .panel.setup { display: none; }
-body.vw-picker.drones .panel.setup, body.vw-picker.has-lip .panel.setup { display: flex; }
-body.vw-picker #instPage, body.vw-picker #instDev { display: none !important; }
+#vwPicker .vp-controls { display: none; flex: 1 1 100%; flex-wrap: wrap; align-items: flex-end; gap: 14px 28px;
+  border-top: 1px solid var(--line); padding-top: 10px; }
+body.drones #vwPicker .vp-controls, body.has-lip #vwPicker .vp-controls { display: flex; }
+#vwPicker .vp-controls > .lip-only { flex: 1 1 420px; flex-wrap: wrap; align-items: flex-end; gap: 8px 20px; font-size: 0.8rem;
+  color: var(--muted); }
+#vwPicker .vp-controls > .drones { flex: 1 1 360px; min-width: 0; }
 /* Settings and Mouse control fold like MIDI out. */
 body.vw-picker .vp-body { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 body.vw-picker .vp-body[hidden] { display: none; }

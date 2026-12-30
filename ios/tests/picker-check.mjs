@@ -96,14 +96,14 @@ w.close();
 w = await load(appPage, kept);
 checks['stays folded and keeps the instrument after a restart'] = all(w, '.vp-bar').length === 1 && w.eval('inst') === 'taborPipeKennedyMeasured';
 all(w, '.vp-bar button')[0].click();
-checks['Change opens on the playing family'] = byText(all(w, '.vp-fam[aria-pressed="true"]'), 'Three-hole') !== undefined
+checks['Back opens on the playing family'] = byText(all(w, '.vp-fam[aria-pressed="true"]'), 'Three-hole') !== undefined
   && all(w, '.vp-card.vp-on').length === 1;
 w.document.getElementById('vwHide').click();
 checks['Hide folds again'] = all(w, '.vp-bar').length === 1;
 checks['Hide button gone when folded'] = w.document.getElementById('vwHide').hidden;
 all(w, '.vp-bartext')[0].click();
-checks['a tap anywhere on the folded bar opens the rows'] = all(w, '.vp-fam').length > 0 && all(w, '.vp-bar').length === 0;
-w.document.getElementById('vwHide').click();
+checks['a tap elsewhere on the folded bar leaves it folded'] = all(w, '.vp-bar').length === 1 && all(w, '.vp-fam').length === 0;
+checks['the button is labelled Back'] = all(w, '.vp-bar button.vp-btn')[0].textContent === 'Back';
 checks['menu and new-instrument list hidden'] = w.document.body.classList.contains('vw-picker');
 w.close();
 
@@ -114,6 +114,7 @@ family(w, 'Three-hole pipes');
 byText([...card(w, 'Galoubet in A').querySelectorAll('.vp-play button')], 'authentic').click();
 checks['fold slides: the old rows stay while they move'] = w.__slides.length === 2 && all(w, '.vp-fam').length === 5
   && w.eval('inst') === 'galoubetFabreMeasured';
+checks['controls stay findable while the rows slide away'] = !!w.document.getElementById('lipSrc') && !!w.document.getElementById('droneSliders');
 finish();
 checks['fold ends on the bar'] = all(w, '.vp-fam').length === 0 && all(w, '.vp-bar').length === 1
   && all(w, '.vp-bartext b')[0].textContent === 'Galoubet in A · authentic' && w.document.getElementById('vwPicker').style.overflow === '';
@@ -201,14 +202,18 @@ checks['rows are not snapped'] = !readFileSync(path.join(here, '..', 'picker', '
     const own = all(win, '.vp-card').filter((c) => c.querySelector('.vp-play'));
     return own.length && own.every((c) => c.querySelector('a.vp-page')?.href.startsWith('https://www.sohl.com/'));
   });
-  const title = () => win.document.getElementById('instTitle').textContent, panel = () => win.document.body.classList;
+  const panel = () => win.document.body.classList;
+  const inBar = (id) => !!all(win, '.vp-bar')[0] && all(win, '.vp-bar')[0].contains(win.document.getElementById(id));
   family(win, 'Cornemuses');
   all(win, '.vp-play button')[0].click();
-  checks['cornemuse keeps its drones panel'] = title() === 'Drones' && panel().contains('drones');
+  checks['cornemuse: drone volume in the bar'] = panel().contains('drones') && inBar('droneSliders')
+    && !!win.document.querySelector('#droneSliders input[type=range]');
+  win.document.querySelector('#droneSliders input[type=range]').click();
+  checks['using a drone slider leaves the bar folded'] = all(win, '.vp-bar').length === 1;
   const bar = all(win, '.vp-bar')[0], link = bar.querySelector('a.vp-page');
   link.addEventListener('click', (e) => e.preventDefault());
   link.click();
-  checks['the bar links to the page without reopening the rows'] = link.href.includes('/cornemuses/#') && all(win, '.vp-bar').length === 1;
+  checks['the bar links to the page and stays folded'] = link.href.includes('/cornemuses/#') && all(win, '.vp-bar').length === 1;
   checks['the bar says how to play it'] = bar.querySelector('p.vp-how').textContent === win.document.getElementById('howBands').textContent
     && bar.querySelector('p.vp-how').textContent.startsWith('Breath:') && link.textContent.includes('how to play');
   const meter = bar.querySelector('.vp-breath'), fill = meter.querySelector('.vp-fill');
@@ -225,9 +230,12 @@ checks['rows are not snapped'] = !readFileSync(path.join(here, '..', 'picker', '
   checks['the WARBL drawing has a titled box'] = win.document.querySelector('.vp-warbl > h2').textContent === 'WARBL'
     && !!win.document.querySelector('.vp-warbl > .whistle #hole1');
   all(win, '.vp-bar button')[0].click();
+  checks['with the rows open the controls wait, still in the page'] = !!win.document.getElementById('lipSrc')
+    && !!win.document.getElementById('droneSliders') && win.document.getElementById('droneSliders').closest('.panel.setup') !== null;
   family(win, 'Duduks');
   all(win, '.vp-play button')[0].click();
-  checks['duduk keeps its lip and drone settings'] = title() === 'Drones and lip';
+  checks['duduk: lip and drone controls in the bar'] = inBar('lipSrc') && inBar('lipCenterBtn') && inBar('droneSliders')
+    && panel().contains('has-lip') && panel().contains('drones');
   win.close();
 }
 // Settings and Mouse control fold like MIDI out, and the choice is kept

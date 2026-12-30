@@ -141,7 +141,7 @@
     if (!url) return;
     const a = el('a', 'vp-page', (label || 'About it') + ', on sohl.com ›');
     a.href = url; a.target = '_blank'; a.rel = 'noopener';          // the app opens it in Safari
-    a.addEventListener('click', (e) => { e.stopPropagation(); stat('instrument-page', { instrument: (named || c.versions[0]).k }); });
+    a.addEventListener('click', () => { stat('instrument-page', { instrument: (named || c.versions[0]).k }); });
     into.append(a);
   }
   function source(card, key, text) {
@@ -245,14 +245,16 @@
       fresh.animate([{ transform: 'translateY(' + (from - to) + 'px)', opacity: 0.2 }, { transform: 'none', opacity: 1 }], SLIDE);
       root.animate([{ height: from + 'px' }, { height: to + 'px' }], SLIDE).onfinish = done;
     } else {        // the old rows go up and fade, then the bar appears in their place
-      root.replaceChildren(old);
+      fresh.style.display = 'none';          // kept in the page: its lip and drone controls must stay findable
+      root.replaceChildren(old, fresh);
       old.querySelectorAll('.vp-row').forEach((r, i) => { r.scrollLeft = scrolls[i]; });
       old.inert = true;
       old.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(' + (to - from) + 'px)', opacity: 0 }],
         { ...SLIDE, fill: 'forwards' });
       root.animate([{ height: from + 'px' }, { height: to + 'px' }], { ...SLIDE, fill: 'forwards' }).onfinish = function () {
         if (now !== drawn) return;
-        root.replaceChildren(fresh);
+        old.remove();
+        fresh.style.display = '';
         this.cancel();
         done();
         fresh.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 140 });
@@ -289,6 +291,14 @@
   new window.MutationObserver(showMeter).observe(pad, { childList: true });
   new window.MutationObserver(showMeter).observe(level, { attributes: true, attributeFilter: ['style'] });
 
+  // The lip and drone controls are in the folded bar (Norm, 2026-12-30: "This could also be where we put controls for
+  // lip and drone volume"). The page's own controls are moved, so they work as before; only instruments that have them
+  // show them. While the rows are open they wait in the old Instrument panel, which the app no longer shows.
+  const lipBox = document.querySelector('.setup .lip-only'), controlsHome = lipBox.parentNode;
+  const controls = el('div', 'vp-controls');
+  controls.append(lipBox, document.getElementById('droneBox'));
+  controlsHome.append(controls);
+
   function pick(k) {
     fold(false, instSel.value === k ? null : () => pickInstrument(k));
   }
@@ -301,6 +311,7 @@
     const inner = el('div', 'vp-inner');
     drawn += 1;
     root.style.overflow = '';
+    controlsHome.append(controls);       // out of the old bar before it goes
     root.replaceChildren(inner);
     hide.hidden = !open;
     meter = null;
@@ -314,16 +325,15 @@
       const version = card.versions.length > 1 ? versionLabel(me.v, me.id, false).replace(/^Play( · )?/, '') : '';
       text.append(el('small', '', nowFam.label), el('b', '', (info.title || plainName(me.v.name)) + (version ? ' · ' + version : '')));
       if (vwUnderDevelopment(inst)) text.append(' ', el('span', 'vp-tag', 'Under development'));
-      // a tap anywhere on the bar opens the rows again (Norm, 2026-12-30); Change stays, to say so
-      const reopen = () => { shown = nowFam.id; peek = peekWas = false; fold(true); };
-      bar.addEventListener('click', reopen);
-      const change = button('vp-btn', 'Change', (e) => { e.stopPropagation(); reopen(); });
+      // only this button opens the rows again (Norm, 2026-12-30: "stop having click anywhere in the box go back.
+      // Label button back"), so the controls in the bar can be touched freely
+      const change = button('vp-btn', 'Back', () => { shown = nowFam.id; peek = peekWas = false; fold(true); });
       change.setAttribute('aria-expanded', 'false');
       // how to play it (Norm, 2026-12-30): the page's own paragraph on the breath pad, and the link
       text.append(el('p', 'vp-how', document.getElementById('howBands').textContent));
       pageLink(text, card, 'About it and how to play');
       meter = makeMeter();
-      bar.append(meter, text, change);
+      bar.append(meter, text, change, controls);
       inner.append(bar);
       showMeter();
       return;
@@ -398,15 +408,7 @@
   const bar = document.getElementById('newBar');
   bar.parentNode.insertBefore(root, bar);
   document.body.classList.add('vw-picker');
-  // The old Instrument panel keeps only what is played with: the drones, and the duduk's lip settings. It shows for
-  // the instruments that have them, under a name that says so.
-  const setupTitle = document.getElementById('instTitle');
-  const nameSetup = () => {
-    const has = document.body.classList;
-    setupTitle.textContent = !has.contains('has-lip') ? 'Drones' : has.contains('drones') ? 'Drones and lip' : 'Lip';
-  };
-  instSel.addEventListener('change', () => { nameSetup(); if (!folding) render(); });
-  nameSetup();
+  instSel.addEventListener('change', () => { if (!folding) render(); });
   // Settings and Mouse control fold away like MIDI out (Norm, 2026-12-30), closed until asked for; the choice is kept.
   function foldable(panel, name, key, onShow) {
     const title = panel.querySelector('.panel-title'), body = el('div', 'vp-body');
