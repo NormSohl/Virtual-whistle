@@ -67,9 +67,10 @@ checks['pipes: three cards'] = all(w, '.vp-card').map((c) => c.querySelector('h3
 checks['pipes: still one family selected'] = all(w, '.vp-fam[aria-pressed="true"]').length === 1;
 checks['Kennedy shows both pictures and both captions'] = card(w, 'Kennedy “Bampton” pipe').querySelectorAll('img').length === 2
   && card(w, 'Kennedy “Bampton” pipe').textContent.includes('thought destroyed in 1940');
-checks['Potter: no picture, no caption'] = !card(w, 'Ivory tabor pipe in D, by Potter').querySelector('img, p');
+checks['Potter: its picture, with no caption or credit'] = card(w, 'Ivory tabor pipe in D, by Potter').querySelectorAll('img').length === 1
+  && !card(w, 'Ivory tabor pipe in D, by Potter').querySelector('p');
 checks['every picture named by the picker is there'] = (() => {
-  for (const b of all(w, '.vp-fam')) { b.click(); if (all(w, '.vp-cards .vp-nopic').length > (all(w, 'h3').some((h) => h.textContent.includes('Potter')) ? 1 : 0)) return false; }
+  for (const b of all(w, '.vp-fam')) { b.click(); if (all(w, '.vp-cards .vp-nopic').length) return false; }
   const missing = all(w, '.vp-fam .vp-nopic').length;
   family(w, 'Three-hole pipes');
   return missing === 0;

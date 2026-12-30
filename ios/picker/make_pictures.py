@@ -8,6 +8,10 @@ for the app only: the published backdrop is taken out (the pictures are transpar
 or black), the empty space between the views is taken out, and the family row gets its own copies without the
 centimetre scale. The darkest instruments also get a lightened copy for black ("Or just lighten them"). The
 instruments themselves are not redrawn, and the published pictures are not touched.
+
+A picture that is not on sohl.com yet is made straight from its finished hero, and only that one is rebuilt:
+    python3 ios/picker/make_pictures.py <sohl-com>/static/images/2026/12/vw pipe-potter=<potter-hero-cm.png>
+(pipe-potter: our own drawing of the Potter pipe, 2026-12-30.)
 """
 import sys
 from pathlib import Path
@@ -18,6 +22,7 @@ from scipy import ndimage
 
 SRC = Path(sys.argv[1])
 OUT = Path(__file__).resolve().parent / "img"
+EXTRA = dict(arg.split("=", 1) for arg in sys.argv[2:])      # name=hero file, for unpublished pictures
 CARDS = ["whistle", "galoubet", "pipe-kennedy", "pipe-manning", "shawm-treble", "shawm-alto", "shawm-tenor",
          "shawm-bass", "cornemuse", "duduk", "willow"]
 TILES = ["whistle", "galoubet", "shawm-family", "cornemuse", "duduk", "willow"]
@@ -29,7 +34,7 @@ SCALE_FROM = {"cornemuse": 0.935}               # the scale bar is right of this
 
 
 def load(name):
-    im = Image.open(SRC / f"{name}-large.jpg").convert("RGB")
+    im = Image.open(EXTRA.get(name) or SRC / f"{name}-large.jpg").convert("RGB")
     k = 1600 / im.height
     return np.array(im.resize((round(im.width * k), 1600), Image.LANCZOS), float)
 
@@ -153,6 +158,10 @@ def main():
         im.save(OUT / f"{name}.webp", quality=86, method=6)
         if name in LIFT:
             lighten(im, LIFT[name]).save(OUT / f"{name}-dark.webp", quality=86, method=6)
+    if EXTRA:
+        for n in EXTRA:
+            save(make(n, CARD_H, True), n)
+        return
     for n in CARDS:
         save(make(n, CARD_H, True), n)
     for n in TILES:

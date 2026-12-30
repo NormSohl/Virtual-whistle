@@ -40,7 +40,7 @@
     'galoubet-a-fabre': { title: 'Galoubet in A', pics: ['galoubet', 'galoubet-mark'],
       text: 'The three-hole pipe of Provence, made by M. Fabre of Barjols. The close-up shows the window and maker’s stamp.',
       source: 'Source: Norman Sohl, personal collection.' },
-    'tabor-pipe-d-potter': { title: 'Ivory tabor pipe in D, by Potter', nopic: true },
+    'tabor-pipe-d-potter': { title: 'Ivory tabor pipe in D, by Potter', pics: ['pipe-potter'] },
     'willow-flute-d': { title: 'Willow flute in D', pics: ['willow'],
       text: 'A 3D model of a Norwegian bark flute (seljefløyte), at the 565 mm length of the D voice.',
       source: 'Source: shape and details after Eivind Groven’s bark flute (785 mm), Ringve, Trondheim, RMT.2024.07.' },
