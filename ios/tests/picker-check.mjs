@@ -211,6 +211,16 @@ checks['rows are not snapped'] = !readFileSync(path.join(here, '..', 'picker', '
   checks['the bar links to the page without reopening the rows'] = link.href.includes('/cornemuses/#') && all(win, '.vp-bar').length === 1;
   checks['the bar says how to play it'] = bar.querySelector('p.vp-how').textContent === win.document.getElementById('howBands').textContent
     && bar.querySelector('p.vp-how').textContent.startsWith('Breath:') && link.textContent.includes('how to play');
+  const meter = bar.querySelector('.vp-breath'), fill = meter.querySelector('.vp-fill');
+  const tickOver = () => new Promise((r) => setTimeout(r, 20));
+  checks['the bar has a breath bar with the pad\u2019s bands'] = meter.querySelectorAll('.vp-band').length > 0
+    && meter.querySelectorAll('.vp-band').length === win.document.querySelectorAll('#pad .band').length;
+  win.eval('setBreath(MAX_BREATH / 2)');
+  await tickOver();
+  const half = fill.style.height;
+  win.eval('setBreath(0)');
+  await tickOver();
+  checks['the breath bar follows the breath'] = half === '50%' && fill.style.height === '0%';
   checks['one How to play, in the bar'] = win.document.getElementById('howBands').closest('.panel').classList.contains('vp-gone');
   checks['the WARBL drawing has a titled box'] = win.document.querySelector('.vp-warbl > h2').textContent === 'WARBL'
     && !!win.document.querySelector('.vp-warbl > .whistle #hole1');

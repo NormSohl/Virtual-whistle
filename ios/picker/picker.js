@@ -259,6 +259,36 @@
       };
     }
   }
+  // A live breath bar in the folded bar, beside how to play (Norm, 2026-12-30: "If we are going to give breath
+  // instructions in how to play, we need to add a breath bar"). It copies the breath pad's bands and level, which the
+  // page keeps up to date from the WARBL or the pad.
+  const pad = document.getElementById('pad'), level = document.getElementById('level');
+  let meter = null;
+  function showMeter() {
+    if (!meter) return;
+    const bands = [...pad.querySelectorAll('.band')], key = bands.map((b) => b.className + b.style.top + b.style.height).join();
+    if (meter.dataset.bands !== key) {            // they change with the instrument, and a pipe's with the fingering
+      meter.dataset.bands = key;
+      meter.querySelector('.vp-bands').replaceChildren(...bands.map((b) => {
+        const c = el('i', b.className.replace('band', 'vp-band'));
+        c.style.top = b.style.top; c.style.height = b.style.height;
+        return c;
+      }));
+    }
+    const blown = Math.max(0, 100 - (parseFloat(level.style.top) || 100));
+    meter.querySelector('.vp-fill').style.height = blown + '%';
+    meter.setAttribute('aria-valuenow', Math.round(blown));
+  }
+  function makeMeter() {
+    const m = el('div', 'vp-breath');
+    m.setAttribute('role', 'meter'); m.setAttribute('aria-label', 'Breath');
+    m.setAttribute('aria-valuemin', 0); m.setAttribute('aria-valuemax', 100);
+    m.append(el('span', 'vp-bands'), el('span', 'vp-fill'));
+    return m;
+  }
+  new window.MutationObserver(showMeter).observe(pad, { childList: true });
+  new window.MutationObserver(showMeter).observe(level, { attributes: true, attributeFilter: ['style'] });
+
   function pick(k) {
     fold(false, instSel.value === k ? null : () => pickInstrument(k));
   }
@@ -273,6 +303,7 @@
     root.style.overflow = '';
     root.replaceChildren(inner);
     hide.hidden = !open;
+    meter = null;
 
     if (!open) {
       const card = nowFam.cards.find((c) => c.versions.some((x) => x.k === inst));
@@ -291,8 +322,10 @@
       // how to play it (Norm, 2026-12-30): the page's own paragraph on the breath pad, and the link
       text.append(el('p', 'vp-how', document.getElementById('howBands').textContent));
       pageLink(text, card, 'About it and how to play');
-      bar.append(text, change);
+      meter = makeMeter();
+      bar.append(meter, text, change);
       inner.append(bar);
+      showMeter();
       return;
     }
 

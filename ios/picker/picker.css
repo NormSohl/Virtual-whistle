@@ -75,6 +75,14 @@
 #vwPicker .vp-bar .vp-pic { height: 160px; border-radius: 6px; }
 #vwPicker .vp-bar img { height: 160px; max-width: 240px; object-fit: contain; }
 #vwPicker .vp-bartext p.vp-how { margin-top: 8px; font-size: 1rem; }
+/* the breath bar: the breath pad's bands, and the breath filling up from the bottom */
+#vwPicker .vp-breath { position: relative; flex: 0 0 48px; height: 160px; overflow: hidden; border-radius: 8px;
+  border: 1px solid var(--line); background: var(--bg); }
+#vwPicker .vp-band { position: absolute; left: 0; right: 0; }
+#vwPicker .vp-band.r1 { background: color-mix(in srgb, var(--reg1) 38%, transparent); }
+#vwPicker .vp-band.r2 { background: color-mix(in srgb, var(--reg2) 44%, transparent); }
+#vwPicker .vp-fill { position: absolute; left: 0; right: 0; bottom: 0; height: 0;
+  background: color-mix(in srgb, var(--ink) 32%, transparent); box-shadow: 0 -3px 0 var(--ink); }
 #vwPicker .vp-bartext { flex: 1 1 auto; min-width: 0; }
 #vwPicker .vp-bartext small { display: block; color: var(--muted); font-size: 0.85rem; }
 #vwPicker .vp-bartext b { font-size: 1.35rem; line-height: 1.2; }
