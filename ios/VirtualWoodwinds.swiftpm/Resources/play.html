@@ -6346,8 +6346,10 @@ if (typeof module !== 'undefined') module.exports = { VW_SENSORS, VW_ENGINE_VERS
 #vwPicker .vp-bar img { height: 160px; max-width: 240px; object-fit: contain; }
 #vwPicker .vp-bartext p.vp-how { margin-top: 8px; font-size: 1rem; }
 /* the breath bar: the breath pad's bands, and the breath filling up from the bottom */
-#vwPicker .vp-breath { position: relative; flex: 0 0 48px; height: 160px; overflow: hidden; border-radius: 8px;
-  border: 1px solid var(--line); background: var(--bg); }
+#vwPicker .vp-blow { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: 0 0 76px; }
+#vwPicker .vp-note { font-size: 1.5rem; line-height: 28px; height: 28px; white-space: nowrap; }
+#vwPicker .vp-breath { position: relative; width: 76px; height: 128px; overflow: hidden; border-radius: 8px;
+  border: 1px solid var(--muted); background: var(--bg); cursor: crosshair; touch-action: none; -webkit-touch-callout: none; }
 #vwPicker .vp-band { position: absolute; left: 0; right: 0; }
 #vwPicker .vp-band.r1 { background: color-mix(in srgb, var(--reg1) 38%, transparent); }
 #vwPicker .vp-band.r2 { background: color-mix(in srgb, var(--reg2) 44%, transparent); }
@@ -6399,7 +6401,8 @@ body.drones #vwPicker .vp-controls, body.has-lip #vwPicker .vp-controls { displa
 #vwPicker .vp-controls > .lip-only { flex: 1 1 420px; flex-wrap: wrap; align-items: flex-end; gap: 8px 20px; font-size: 0.8rem;
   color: var(--muted); }
 #vwPicker .vp-controls > .drones { flex: 1 1 360px; min-width: 0; }
-/* Settings and Mouse control fold like MIDI out. */
+#vwPicker .vp-controls > .lip-play { flex: 1 1 100%; }   /* the lip slider, over the lip's settings */
+/* Settings folds like MIDI out. */
 body.vw-picker .vp-body { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 body.vw-picker .vp-body[hidden] { display: none; }
 body.vw-picker .vp-toggle { align-self: flex-start; }
@@ -6625,7 +6628,8 @@ const PICTURES = {"cornemuse-tile":"data:image/webp;base64,UklGRh6jAQBXRUJQVlA4W
     label.replaceWith(b);
   }
   const note = document.getElementById('midiNote');   // the app's WARBL hint names the button that is gone
-  note.innerHTML = note.innerHTML.replace('tap Connect WARBL', 'tap “WARBL not connected” at the top');
+  note.innerHTML = note.innerHTML.replace('tap Connect WARBL', 'tap “WARBL not connected” at the top')
+    .replace('tap a note (or the holes) and hold the breath pad', 'tap the holes of the WARBL drawing and hold the breath bar');
   // Hide is in the bar too, so it takes no height from the rows.
   const hide = button('chip', 'Hide', () => fold(false));
   hide.id = 'vwHide';
@@ -6690,15 +6694,38 @@ const PICTURES = {"cornemuse-tile":"data:image/webp;base64,UklGRh6jAQBXRUJQVlA4W
     }
     const blown = Math.max(0, 100 - (parseFloat(level.style.top) || 100));
     meter.querySelector('.vp-fill').style.height = blown + '%';
-    meter.setAttribute('aria-valuenow', Math.round(blown));
+    meter.querySelector('.vp-breath').setAttribute('aria-valuenow', Math.round(blown));
   }
+  // It is played as the pad was (Norm, 2026-12-30: "we can remove the old playing controls"): press and hold to
+  // blow, higher is harder. The note sounding is named over it.
+  const noteName = document.getElementById('noteOut');
+  let blowing = null;                        // the finger on the bar
+  const stopBlowing = () => { if (blowing !== null) { blowing = null; setBreath(0); } };
   function makeMeter() {
-    const m = el('div', 'vp-breath');
-    m.setAttribute('role', 'meter'); m.setAttribute('aria-label', 'Breath');
-    m.setAttribute('aria-valuemin', 0); m.setAttribute('aria-valuemax', 100);
+    const box = el('div', 'vp-blow'), note = el('b', 'vp-note', noteName.textContent), m = el('div', 'vp-breath');
+    m.setAttribute('role', 'slider'); m.setAttribute('aria-label', 'Breath: press and hold, higher is harder');
+    m.setAttribute('aria-valuemin', 0); m.setAttribute('aria-valuemax', 100); m.tabIndex = 0;
     m.append(el('span', 'vp-bands'), el('span', 'vp-fill'));
-    return m;
+    const blowAt = (e) => { const r = m.getBoundingClientRect(); setBreath((1 - (e.clientY - r.top) / r.height) * MAX_BREATH); };
+    m.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (!ctx || ctx.state === 'suspended') start();
+      blowing = e.pointerId;
+      try { m.setPointerCapture(e.pointerId); } catch (err) {}   // the finger may slide off the bar
+      blowAt(e);
+    });
+    m.addEventListener('pointermove', (e) => { if (e.pointerId === blowing) blowAt(e); });
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) m.addEventListener(type, (e) => { if (e.pointerId === blowing) stopBlowing(); });
+    m.addEventListener('keydown', (e) => {   // the arrow keys, as on the pad
+      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+      e.preventDefault();
+      pad.dispatchEvent(new window.KeyboardEvent('keydown', { key: e.key }));
+    });
+    box.append(note, m);
+    return box;
   }
+  new window.MutationObserver(() => { const n = root.querySelector('.vp-note'); if (n) n.textContent = noteName.textContent; })
+    .observe(noteName, { childList: true, characterData: true, subtree: true });
   new window.MutationObserver(showMeter).observe(pad, { childList: true });
   new window.MutationObserver(showMeter).observe(level, { attributes: true, attributeFilter: ['style'] });
 
@@ -6707,7 +6734,7 @@ const PICTURES = {"cornemuse-tile":"data:image/webp;base64,UklGRh6jAQBXRUJQVlA4W
   // show them. While the rows are open they wait in the old Instrument panel, which the app no longer shows.
   const lipBox = document.querySelector('.setup .lip-only'), controlsHome = lipBox.parentNode;
   const controls = el('div', 'vp-controls');
-  controls.append(lipBox, document.getElementById('droneBox'));
+  controls.append(document.querySelector('.lip-play'), lipBox, document.getElementById('droneBox'));
   controlsHome.append(controls);
 
   function pick(k) {
@@ -6726,6 +6753,7 @@ const PICTURES = {"cornemuse-tile":"data:image/webp;base64,UklGRh6jAQBXRUJQVlA4W
     root.replaceChildren(inner);
     hide.hidden = !open;
     meter = null;
+    stopBlowing();                           // the bar under the finger is going
 
     if (!open) {
       const card = nowFam.cards.find((c) => c.versions.some((x) => x.k === inst));
@@ -6820,15 +6848,14 @@ const PICTURES = {"cornemuse-tile":"data:image/webp;base64,UklGRh6jAQBXRUJQVlA4W
   bar.parentNode.insertBefore(root, bar);
   document.body.classList.add('vw-picker');
   instSel.addEventListener('change', () => { if (!folding) render(); });
-  // Settings and Mouse control fold away like MIDI out (Norm, 2026-12-30), closed until asked for; the choice is kept.
-  function foldable(panel, name, key, onShow) {
+  // Settings folds away like MIDI out (Norm, 2026-12-30), closed until asked for; the choice is kept.
+  function foldable(panel, name, key) {
     const title = panel.querySelector('.panel-title'), body = el('div', 'vp-body');
     body.append(...[...panel.children].filter((c) => c !== title));
     const show = (on) => {
       body.hidden = !on; toggle.setAttribute('aria-expanded', on);
       toggle.textContent = (on ? 'Hide ' : 'Show ') + name;
       try { localStorage.setItem(key, on ? '1' : '0'); } catch (e) {}
-      if (on && onShow) onShow();
     };
     const toggle = button('btn ghost small vp-toggle', '', () => show(body.hidden));
     panel.append(toggle, body);
@@ -6837,7 +6864,7 @@ const PICTURES = {"cornemuse-tile":"data:image/webp;base64,UklGRh6jAQBXRUJQVlA4W
     show(kept === '1');
     return show;
   }
-  foldable(document.getElementById('playTitle').parentNode, 'mouse control', 'vw.mouseShown', () => drawBands());   // the pad's labels are placed by their size
+  document.getElementById('playTitle').parentNode.classList.add('vp-gone');   // Mouse control: the bar plays now
   // The WARBL drawing gets a box with its name; the How to play panel goes, its paragraph being in the folded bar now.
   const drawing = document.querySelector('.whistle'), warbl = el('section', 'panel vp-warbl');
   const warblTitle = el('h2', 'panel-title', 'WARBL');

@@ -76,8 +76,10 @@
 #vwPicker .vp-bar img { height: 160px; max-width: 240px; object-fit: contain; }
 #vwPicker .vp-bartext p.vp-how { margin-top: 8px; font-size: 1rem; }
 /* the breath bar: the breath pad's bands, and the breath filling up from the bottom */
-#vwPicker .vp-breath { position: relative; flex: 0 0 48px; height: 160px; overflow: hidden; border-radius: 8px;
-  border: 1px solid var(--line); background: var(--bg); }
+#vwPicker .vp-blow { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: 0 0 76px; }
+#vwPicker .vp-note { font-size: 1.5rem; line-height: 28px; height: 28px; white-space: nowrap; }
+#vwPicker .vp-breath { position: relative; width: 76px; height: 128px; overflow: hidden; border-radius: 8px;
+  border: 1px solid var(--muted); background: var(--bg); cursor: crosshair; touch-action: none; -webkit-touch-callout: none; }
 #vwPicker .vp-band { position: absolute; left: 0; right: 0; }
 #vwPicker .vp-band.r1 { background: color-mix(in srgb, var(--reg1) 38%, transparent); }
 #vwPicker .vp-band.r2 { background: color-mix(in srgb, var(--reg2) 44%, transparent); }
@@ -129,7 +131,8 @@ body.drones #vwPicker .vp-controls, body.has-lip #vwPicker .vp-controls { displa
 #vwPicker .vp-controls > .lip-only { flex: 1 1 420px; flex-wrap: wrap; align-items: flex-end; gap: 8px 20px; font-size: 0.8rem;
   color: var(--muted); }
 #vwPicker .vp-controls > .drones { flex: 1 1 360px; min-width: 0; }
-/* Settings and Mouse control fold like MIDI out. */
+#vwPicker .vp-controls > .lip-play { flex: 1 1 100%; }   /* the lip slider, over the lip's settings */
+/* Settings folds like MIDI out. */
 body.vw-picker .vp-body { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 body.vw-picker .vp-body[hidden] { display: none; }
 body.vw-picker .vp-toggle { align-self: flex-start; }

@@ -235,23 +235,41 @@ checks['rows are not snapped'] = !readFileSync(path.join(here, '..', 'picker', '
   family(win, 'Duduks');
   all(win, '.vp-play button')[0].click();
   checks['duduk: lip and drone controls in the bar'] = inBar('lipSrc') && inBar('lipCenterBtn') && inBar('droneSliders')
-    && panel().contains('has-lip') && panel().contains('drones');
+    && inBar('lipIn') && panel().contains('has-lip') && panel().contains('drones');
   win.close();
 }
-// Settings and Mouse control fold like MIDI out, and the choice is kept
+// Settings folds like MIDI out, and the choice is kept; Mouse control is gone
 {
   let win = await load(appPage);
   const panel = (w2, id) => w2.document.getElementById(id).closest('.panel');
-  const state = (w2) => ['pad', 'effortSel'].map((id) => !panel(w2, id).querySelector('.vp-body').hidden).join();
-  checks['Settings and Mouse control start closed'] = state(win) === 'false,false';
-  panel(win, 'pad').querySelector('.vp-toggle').click();
-  checks['Mouse control opens on its button'] = state(win) === 'true,false'
-    && panel(win, 'pad').querySelector('.vp-toggle').textContent === 'Hide mouse control';
+  const open = (w2) => !panel(w2, 'effortSel').querySelector('.vp-body').hidden;
+  checks['Settings starts closed'] = !open(win);
+  checks['Mouse control is gone'] = panel(win, 'pad').classList.contains('vp-gone') && !panel(win, 'pad').querySelector('.vp-toggle');
   panel(win, 'effortSel').querySelector('.vp-toggle').click();
   const kept2 = stored(win);
   win.close();
   win = await load(appPage, kept2);
-  checks['the panels stay as they were left'] = state(win) === 'true,true';
+  checks['Settings stays as it was left'] = open(win);
+  // the breath bar in the folded bar is played as the pad was, with the note named over it
+  family(win, 'Whistles');
+  all(win, '.vp-play button')[0].click();
+  win.eval('start = async () => {}');
+  const meter = all(win, '.vp-breath')[0], fill = meter.querySelector('.vp-fill');
+  meter.getBoundingClientRect = () => ({ top: 0, height: 100 });
+  const pointer = (type, y) => {
+    const e = new win.MouseEvent(type, { clientY: y, bubbles: true });
+    Object.defineProperty(e, 'pointerId', { value: 7 });
+    meter.dispatchEvent(e);
+  };
+  const tickOver = () => new Promise((r) => setTimeout(r, 30));
+  pointer('pointerdown', 25);
+  await tickOver();
+  const blown = [win.eval('breath / MAX_BREATH').toFixed(2), fill.style.height].join();
+  pointer('pointerup', 25);
+  await tickOver();
+  checks['pressing the breath bar blows'] = blown === '0.75,75%' && win.eval('breath') === 0 && fill.style.height === '0%';
+  checks['the note is named over the breath bar'] = all(win, '.vp-note')[0].textContent === win.document.getElementById('noteOut').textContent
+    && all(win, '.vp-note')[0].textContent.length > 0;
   win.close();
 }
 // the delay in the bar: only with sound on, named for what it covers

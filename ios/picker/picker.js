@@ -214,7 +214,8 @@
     label.replaceWith(b);
   }
   const note = document.getElementById('midiNote');   // the app's WARBL hint names the button that is gone
-  note.innerHTML = note.innerHTML.replace('tap Connect WARBL', 'tap “WARBL not connected” at the top');
+  note.innerHTML = note.innerHTML.replace('tap Connect WARBL', 'tap “WARBL not connected” at the top')
+    .replace('tap a note (or the holes) and hold the breath pad', 'tap the holes of the WARBL drawing and hold the breath bar');
   // Hide is in the bar too, so it takes no height from the rows.
   const hide = button('chip', 'Hide', () => fold(false));
   hide.id = 'vwHide';
@@ -279,15 +280,38 @@
     }
     const blown = Math.max(0, 100 - (parseFloat(level.style.top) || 100));
     meter.querySelector('.vp-fill').style.height = blown + '%';
-    meter.setAttribute('aria-valuenow', Math.round(blown));
+    meter.querySelector('.vp-breath').setAttribute('aria-valuenow', Math.round(blown));
   }
+  // It is played as the pad was (Norm, 2026-12-30: "we can remove the old playing controls"): press and hold to
+  // blow, higher is harder. The note sounding is named over it.
+  const noteName = document.getElementById('noteOut');
+  let blowing = null;                        // the finger on the bar
+  const stopBlowing = () => { if (blowing !== null) { blowing = null; setBreath(0); } };
   function makeMeter() {
-    const m = el('div', 'vp-breath');
-    m.setAttribute('role', 'meter'); m.setAttribute('aria-label', 'Breath');
-    m.setAttribute('aria-valuemin', 0); m.setAttribute('aria-valuemax', 100);
+    const box = el('div', 'vp-blow'), note = el('b', 'vp-note', noteName.textContent), m = el('div', 'vp-breath');
+    m.setAttribute('role', 'slider'); m.setAttribute('aria-label', 'Breath: press and hold, higher is harder');
+    m.setAttribute('aria-valuemin', 0); m.setAttribute('aria-valuemax', 100); m.tabIndex = 0;
     m.append(el('span', 'vp-bands'), el('span', 'vp-fill'));
-    return m;
+    const blowAt = (e) => { const r = m.getBoundingClientRect(); setBreath((1 - (e.clientY - r.top) / r.height) * MAX_BREATH); };
+    m.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (!ctx || ctx.state === 'suspended') start();
+      blowing = e.pointerId;
+      try { m.setPointerCapture(e.pointerId); } catch (err) {}   // the finger may slide off the bar
+      blowAt(e);
+    });
+    m.addEventListener('pointermove', (e) => { if (e.pointerId === blowing) blowAt(e); });
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) m.addEventListener(type, (e) => { if (e.pointerId === blowing) stopBlowing(); });
+    m.addEventListener('keydown', (e) => {   // the arrow keys, as on the pad
+      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+      e.preventDefault();
+      pad.dispatchEvent(new window.KeyboardEvent('keydown', { key: e.key }));
+    });
+    box.append(note, m);
+    return box;
   }
+  new window.MutationObserver(() => { const n = root.querySelector('.vp-note'); if (n) n.textContent = noteName.textContent; })
+    .observe(noteName, { childList: true, characterData: true, subtree: true });
   new window.MutationObserver(showMeter).observe(pad, { childList: true });
   new window.MutationObserver(showMeter).observe(level, { attributes: true, attributeFilter: ['style'] });
 
@@ -296,7 +320,7 @@
   // show them. While the rows are open they wait in the old Instrument panel, which the app no longer shows.
   const lipBox = document.querySelector('.setup .lip-only'), controlsHome = lipBox.parentNode;
   const controls = el('div', 'vp-controls');
-  controls.append(lipBox, document.getElementById('droneBox'));
+  controls.append(document.querySelector('.lip-play'), lipBox, document.getElementById('droneBox'));
   controlsHome.append(controls);
 
   function pick(k) {
@@ -315,6 +339,7 @@
     root.replaceChildren(inner);
     hide.hidden = !open;
     meter = null;
+    stopBlowing();                           // the bar under the finger is going
 
     if (!open) {
       const card = nowFam.cards.find((c) => c.versions.some((x) => x.k === inst));
@@ -409,15 +434,14 @@
   bar.parentNode.insertBefore(root, bar);
   document.body.classList.add('vw-picker');
   instSel.addEventListener('change', () => { if (!folding) render(); });
-  // Settings and Mouse control fold away like MIDI out (Norm, 2026-12-30), closed until asked for; the choice is kept.
-  function foldable(panel, name, key, onShow) {
+  // Settings folds away like MIDI out (Norm, 2026-12-30), closed until asked for; the choice is kept.
+  function foldable(panel, name, key) {
     const title = panel.querySelector('.panel-title'), body = el('div', 'vp-body');
     body.append(...[...panel.children].filter((c) => c !== title));
     const show = (on) => {
       body.hidden = !on; toggle.setAttribute('aria-expanded', on);
       toggle.textContent = (on ? 'Hide ' : 'Show ') + name;
       try { localStorage.setItem(key, on ? '1' : '0'); } catch (e) {}
-      if (on && onShow) onShow();
     };
     const toggle = button('btn ghost small vp-toggle', '', () => show(body.hidden));
     panel.append(toggle, body);
@@ -426,7 +450,7 @@
     show(kept === '1');
     return show;
   }
-  foldable(document.getElementById('playTitle').parentNode, 'mouse control', 'vw.mouseShown', () => drawBands());   // the pad's labels are placed by their size
+  document.getElementById('playTitle').parentNode.classList.add('vp-gone');   // Mouse control: the bar plays now
   // The WARBL drawing gets a box with its name; the How to play panel goes, its paragraph being in the folded bar now.
   const drawing = document.querySelector('.whistle'), warbl = el('section', 'panel vp-warbl');
   const warblTitle = el('h2', 'panel-title', 'WARBL');
