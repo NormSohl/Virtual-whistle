@@ -1,7 +1,8 @@
 """Refresh the iPad app's copy of the play page and its Web MIDI shim.
 
 Run after web/build.py whenever the page changes:  python3 web/build.py && python3 ios/sync.py
-- copies web/play.html into the app's Resources (the app plays offline from this copy)
+- copies web/play.html into the app's Resources (the app plays offline from this copy), with the app's own
+  instrument picker (ios/picker: pictures, style, script) added after it; the public page does not have it
 - writes MIDIShim.swift from ios/midi-shim.js (the shim is compiled into the app as a string, so it
   is always there; the shim's source of truth is ios/midi-shim.js)
 - writes EngineInfo.swift (engine version, file format and models) from web/instrument-loader.js, so the app
@@ -31,6 +32,12 @@ google = re.compile(r'<link rel="preconnect" href="https://fonts\.googleapis\.co
                     r'<link rel="stylesheet" href="https://fonts\.googleapis\.com/css2\?[^"]*">')
 page, n = google.subn(lambda m: "<style>/* Fonts built in by ios/sync.py (ios/fonts). Archivo Narrow: Copyright 2019 The Archivo Narrow Project Authors. IBM Plex Mono: Copyright 2017 IBM Corp., Reserved Font Name Plex. Both licensed under the SIL Open Font License 1.1, https://openfontlicense.org */" + css + "</style>", page)
 assert n == 1, "Google Fonts links not found in web/play.html"
+# The app's own instrument picker (ios/picker): its pictures, style and script go after the page's scripts.
+picker = here / "picker"
+pictures = ",".join('"%s":"data:image/jpeg;base64,%s"' % (f.stem, base64.b64encode(f.read_bytes()).decode())
+                    for f in sorted((picker / "img").glob("*.jpg")))
+page += ("\n<style>\n" + (picker / "picker.css").read_text(encoding="utf-8") + "</style>\n<script>\nconst PICTURES = {"
+         + pictures + "};\n" + (picker / "picker.js").read_text(encoding="utf-8") + "</script>\n")
 (app / "Resources" / "play.html").write_text(page, encoding="utf-8")
 shim = (here / "midi-shim.js").read_text()
 assert '"""#' not in shim

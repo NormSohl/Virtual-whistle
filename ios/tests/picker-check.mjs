@@ -1,0 +1,103 @@
+// Checks the iPad app's instrument picker (ios/picker, built into the app's page by ios/sync.py) in jsdom (audio
+// stubbed), once with the page's own instruments and once with made-up private shawm and sax files added the way the
+// app build adds them (tools/web/page-with-instruments.js).
+// Run: node ios/tests/picker-check.mjs   (needs the jsdom package; NODE_DEPS=folder that has node_modules/jsdom)
+import { createRequire } from 'module';
+import { execFileSync } from 'child_process';
+import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'fs';
+import { fileURLToPath } from 'url';
+import { tmpdir } from 'os';
+import path from 'path';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const root = path.join(here, '..', '..');
+const require = createRequire(path.join(process.env.NODE_DEPS || here, 'package.json'));
+const { JSDOM } = require('jsdom');
+const appPage = path.join(root, 'ios', 'VirtualWoodwinds.swiftpm', 'Resources', 'play.html');
+
+const checks = {};
+const errors = [];
+const load = async (file, storage) => {
+  const dom = new JSDOM(readFileSync(file, 'utf8'), {
+    url: 'https://app.test/play.html', runScripts: 'dangerously', pretendToBeVisual: true,
+    beforeParse(window) {
+      window.addEventListener('error', (e) => errors.push(String(e.error || e.message)));
+      for (const [k, v] of Object.entries(storage || {})) window.localStorage.setItem(k, v);
+      window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+      window.scrollTo = () => {};
+      window.URL.createObjectURL = () => 'blob:stub';
+    },
+  });
+  await new Promise((r) => setTimeout(r, 300));
+  return dom.window;
+};
+const all = (w, sel) => [...w.document.querySelectorAll('#vwPicker ' + sel)];
+const byText = (list, text) => list.find((e) => e.textContent.includes(text));
+const family = (w, name) => byText(all(w, '.vp-fam'), name).click();
+const card = (w, title) => all(w, '.vp-card').find((c) => c.querySelector('h3').textContent === title);
+const stored = (w) => Object.fromEntries(Object.keys(w.localStorage).map((k) => [k, w.localStorage.getItem(k)]));
+
+// ---- the page's own instruments
+let w = await load(appPage);
+checks['rows open the first time'] = all(w, '.vp-fam').length === 5 && all(w, '.vp-card').length > 0;
+checks['one family selected'] = all(w, '.vp-fam[aria-pressed="true"]').length === 1;
+family(w, 'Three-hole pipes');
+checks['pipes: three cards'] = all(w, '.vp-card').map((c) => c.querySelector('h3').textContent).join('|')
+  === 'Kennedy “Bampton” pipe|Galoubet in A|Ivory tabor pipe in D, by Potter';
+checks['pipes: still one family selected'] = all(w, '.vp-fam[aria-pressed="true"]').length === 1;
+checks['Kennedy shows both pictures and both captions'] = card(w, 'Kennedy “Bampton” pipe').querySelectorAll('img').length === 2
+  && card(w, 'Kennedy “Bampton” pipe').textContent.includes('thought destroyed in 1940');
+checks['Potter: no picture, no caption'] = !card(w, 'Ivory tabor pipe in D, by Potter').querySelector('img, p');
+byText([...card(w, 'Galoubet in A').querySelectorAll('button')], 'Source').click();
+checks['source opens'] = card(w, 'Galoubet in A').textContent.includes('Norman Sohl, personal collection');
+byText([...card(w, 'Kennedy “Bampton” pipe').querySelectorAll('.vp-play button')], 'authentic').click();
+checks['play picks the version'] = w.eval('inst') === 'taborPipeKennedyMeasured' && w.document.getElementById('instSel').value === 'taborPipeKennedyMeasured';
+checks['rows fold on play'] = all(w, '.vp-fam').length === 0 && all(w, '.vp-bar').length === 1
+  && all(w, '.vp-bar')[0].textContent.includes('Kennedy “Bampton” pipe · authentic');
+const kept = stored(w);
+w.close();
+w = await load(appPage, kept);
+checks['stays folded and keeps the instrument after a restart'] = all(w, '.vp-bar').length === 1 && w.eval('inst') === 'taborPipeKennedyMeasured';
+all(w, '.vp-bar button')[0].click();
+checks['Change opens on the playing family'] = byText(all(w, '.vp-fam[aria-pressed="true"]'), 'Three-hole') !== undefined
+  && all(w, '.vp-card.vp-on').length === 1;
+all(w, '.vp-head button')[0].click();
+checks['Hide folds again'] = all(w, '.vp-bar').length === 1;
+checks['menu and new-instrument list hidden'] = w.document.body.classList.contains('vw-picker');
+w.close();
+
+// ---- with private files added, as at install
+const tmp = mkdtempSync(path.join(tmpdir(), 'vwpick-'));
+try {
+  const base = JSON.parse(readFileSync(path.join(root, 'data', 'instruments', 'duduk-a.json'), 'utf8'));
+  const fake = (id, name, folder) => writeFileSync(path.join(tmp, id + '.json'),
+    JSON.stringify({ ...base, id, meta: { ...base.meta, name, folder: [folder], page: undefined } }));
+  for (const s of ['treble', 'alto', 'tenor', 'bass']) {
+    const n = s[0].toUpperCase() + s.slice(1) + ' shawm';
+    fake('shawm-' + s + '-440', n + ' (A 440)', 'Shawms');
+    fake('shawm-' + s + '-466', n + ', old pitch (A 466)', 'Shawms');
+  }
+  fake('shawm-treble-ramp-440', 'Treble shawm, breath ramp (A 440)', 'Shawms');
+  fake('sax-alto', 'Alto sax', 'Saxophones');
+  const out = path.join(tmp, 'page.out.html');
+  execFileSync('node', [path.join(root, 'tools', 'web', 'page-with-instruments.js'), appPage, out, tmp], { stdio: 'pipe' });
+  w = await load(out);
+  checks['seven families with the private files'] = all(w, '.vp-fam').map((b) => b.querySelector('span:not(.vp-pic):not(.vp-tag)').textContent).join('|')
+    === 'Whistles|Three-hole pipes|Shawms|Saxophones|Cornemuses|Duduks|Willow flutes';
+  family(w, 'Shawms');
+  checks['shawms: one card per size'] = all(w, '.vp-card').map((c) => c.querySelector('h3').textContent).join('|')
+    === 'Treble shawm|Alto shawm|Tenor shawm|Bass shawm';
+  checks['treble versions'] = [...card(w, 'Treble shawm').querySelectorAll('.vp-play button')].map((b) => b.textContent).join('|')
+    === 'Play · A 440|Play · A 466|Play · breath ramp, A 440';
+  checks['under development marked'] = card(w, 'Alto shawm').textContent.includes('Under development');
+  family(w, 'Saxophones');
+  checks['sax: no picture until one is approved'] = !all(w, '.vp-cards img').length;
+  w.close();
+} finally { rmSync(tmp, { recursive: true, force: true }); }
+
+checks['public page has no picker'] = !readFileSync(path.join(root, 'web', 'play.html'), 'utf8').includes('vwPicker');
+checks['no page errors'] = errors.length === 0;
+if (errors.length) console.log('errors:', errors.slice(0, 5));
+let ok = true;
+for (const [k, v] of Object.entries(checks)) { console.log((v ? 'PASS ' : 'FAIL ') + k); ok = ok && !!v; }
+process.exit(ok ? 0 : 1);

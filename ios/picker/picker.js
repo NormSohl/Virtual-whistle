@@ -1,0 +1,241 @@
+// The iPad app's instrument picker (Norm, 2026-12-30): "a top row of all families, scrollable, only one selection at a
+// time, with the second row individual instruments and their descriptions, also scrollable if needed", and the rows
+// fold away while playing. Only in the app: ios/sync.py builds this into the app's copy of the page, so the public
+// play page does not change.
+// It drives the page's own menu (instSel), so settings, rooms, drones and the native engine behave as before.
+// PICTURES (name -> data URI) is defined by ios/sync.py ahead of this file.
+(() => {
+  'use strict';
+  const STATE_KEY = 'vw.picker';
+
+  // Captions and sources as published on sohl.com (Norm's wording). An instrument without one shows none.
+  const FAMILIES = [
+    { id: 'whistles', label: 'Whistles', pic: 'whistle' },
+    { id: 'pipes', label: 'Three-hole pipes', pic: 'galoubet' },
+    { id: 'shawms', label: 'Shawms', pic: 'shawm-family' },
+    { id: 'sax', label: 'Saxophones', pic: null },
+    { id: 'cornemuses', label: 'Cornemuses', pic: 'cornemuse' },
+    { id: 'duduks', label: 'Duduks', pic: 'duduk' },
+    { id: 'willow', label: 'Willow flutes', pic: 'willow' },
+  ];
+  // A card about the family's picture, ahead of its instruments, where the picture is none of them.
+  const ABOUT = {
+    whistles: { title: 'Copeland whistle', pics: ['whistle', 'whistle-mark'],
+      text: 'A silver conical whistle in the Clarke tradition, made in Philadelphia. The close-up shows its window and maker’s mark. This instrument is in development but will be available shortly.' },
+    cornemuses: { title: 'Inlaid cornemuse', pics: ['cornemuse'],
+      text: 'A 3D model of the pipes and bag of a cornemuse by the great maker Jean Sautivet: plum wood inlaid with pewter, the chanter inscribed “Sautivet 1844”. The chanter voices are modeled on a different, older instrument.',
+      source: 'Source: cornemuse No. 30, Musée de Marzy. Les cornemuses de George Sand. Autour de Jean Sautivet, fabricant et joueur de musette dans le Berry (1796-1867), Musées de Montluçon, pp. 68-69.' },
+    duduks: { title: 'Balaban', pics: ['duduk'],
+      text: 'Drawn after a balaban, the duduk’s close relative, with a smaller reed and a slightly wider body. It is not one of the two duduk voices.',
+      source: 'Source: Bālābān, late 19th century, The Metropolitan Museum of Art, 89.4.328, Crosby Brown Collection.' },
+  };
+  // Per card (the instrument id without its pitch and tuning endings).
+  const CARDS = {
+    'tabor-pipe-d-kennedy': { title: 'Kennedy “Bampton” pipe', pics: ['pipe-kennedy', 'pipe-manning'],
+      text: 'A three-hole tabor pipe from Bampton, 305 mm long.',
+      source: 'Source: Vaughan Williams Memorial Library, artefact 76. Drawn from the measurements in Richard Sermon, “Joan Sharp (1898-1968) and the Revival of the English Pipe and Tabor”, Folk Music Journal, 2021. Head after the pipe of Cecil Sharp, which shares its dimensions and profile.',
+      more: { title: 'Manning pipe (right)',
+        text: 'A second pipe from Bampton, thought destroyed in 1940. It was never measured, so it is assumed to match the Kennedy pipe, and one voice stands for both.',
+        source: 'Source: drawn from Henry W. Taunt’s lantern slide “A tabor and pipe”, Historic England Archive TS00002, which Sermon (2021) identifies as the Manning pipe.' } },
+    'galoubet-a-fabre': { title: 'Galoubet in A', pics: ['galoubet', 'galoubet-mark'],
+      text: 'The three-hole pipe of Provence, made by M. Fabre of Barjols. The close-up shows the window and maker’s stamp.',
+      source: 'Source: Norman Sohl, personal collection.' },
+    'tabor-pipe-d-potter': { title: 'Ivory tabor pipe in D, by Potter', nopic: true },
+    'willow-flute-d': { title: 'Willow flute in D', pics: ['willow'],
+      text: 'A 3D model of a Norwegian bark flute (seljefløyte), at the 565 mm length of the D voice.',
+      source: 'Source: shape and details after Eivind Groven’s bark flute (785 mm), Ringve, Trondheim, RMT.2024.07.' },
+    'shawm-treble': { title: 'Treble shawm', pics: ['shawm-treble'], text: 'The smallest of the four, about 66 cm.',
+      source: 'Source: Kunsthistorisches Museum, Vienna, no. 8563, from a measured drawing in a private source. Widths from a drawing headed Brussels Conservatoire, soprano shawm from Spain.' },
+    'shawm-alto': { title: 'Alto shawm', pics: ['shawm-alto'], text: 'About 75 cm.',
+      source: 'Source: Michael Praetorius, Theatrum instrumentorum (1620), plate XI no. 3, with bore and holes of Musical Instruments Museum, Brussels, no. 2326 (Bassano, about 1550), from a measured drawing in a private source. Fontanelle patterns after no. 2325. Pirouette by Norman Sohl.' },
+    'shawm-tenor': { title: 'Tenor shawm', pics: ['shawm-tenor'], text: 'About 133 cm.', source: 'Source: Praetorius (1620), plate XI.' },
+    'shawm-bass': { title: 'Bass shawm', pics: ['shawm-bass'], text: 'About 183 cm.',
+      source: 'Source: Praetorius (1620), plate XI, with finger holes after Nuremberg, no. MI 97.' },
+  };
+  const ORDER = ['generation-d', 'generation-d-low-c', 'tabor-pipe-d-kennedy', 'galoubet-a-fabre', 'tabor-pipe-d-potter',
+    'shawm-treble', 'shawm-alto', 'shawm-tenor', 'shawm-bass', 'shawm-great-bass',
+    'sax-c-soprano', 'sax-bb-soprano', 'sax-alto', 'sax-tenor', 'sax-baritone',
+    'cornemuse-23-c', 'cornemuse-16-g', 'duduk-a', 'duduk-a-extended', 'willow-flute-d', 'willow-flute-c'];
+
+  const idOf = (k) => Object.keys(VW_PAGE_KEYS).find((f) => VW_PAGE_KEYS[f] === k) || k;
+  const groupOf = (id) => id.replace(/-(ramp|440|466|authentic|equal)(?=-|$)/g, '');
+  function familyOf(v, id) {
+    const folder = (v.folder || [])[0] || '';
+    if (/^shawm/.test(id) || /shawm/i.test(folder)) return 'shawms';
+    if (/^sax/.test(id) || /sax/i.test(folder)) return 'sax';
+    if (/^Cornemuses/.test(folder)) return 'cornemuses';
+    return { 'Whistles': 'whistles', 'Three-hole pipes': 'pipes', 'Duduks': 'duduks', 'Overtone flutes': 'willow' }[folder] || folder || 'Other';
+  }
+  // What a card's button says for one of its versions.
+  function versionLabel(v, id, alone) {
+    const parts = [];
+    if (/-ramp(-|$)/.test(id)) parts.push('breath ramp');
+    if (/-466$/.test(id)) parts.push('A 466');
+    else if (/-440$/.test(id) || /\bA 440\b/.test(v.name)) parts.push('A 440');
+    if (/-equal$/.test(id)) parts.push('equal tempered');
+    if (/-authentic$/.test(id)) parts.push('authentic');
+    if (alone) return 'Play';
+    return parts.length ? 'Play · ' + parts.join(', ') : 'Play';
+  }
+  const plainName = (name) => name.replace(/ \((A 4\d\d|English fingering|French fingering)\)/g, '')
+    .replace(/, (A 440|old pitch|breath ramp|authentic|equal tempered)\b/g, '').replace(/ \(A 4\d\d\)/g, '');
+
+  // The families with the instruments here now (bundled, downloaded and built in at install).
+  function catalog() {
+    const fams = new Map(FAMILIES.map((f) => [f.id, { ...f, cards: new Map() }]));
+    for (const [k, v] of Object.entries(VW_INSTRUMENTS)) {
+      const id = idOf(k), fid = familyOf(v, id), gid = groupOf(id);
+      if (!fams.has(fid)) fams.set(fid, { id: fid, label: fid, pic: null, cards: new Map() });
+      const cards = fams.get(fid).cards;
+      if (!cards.has(gid)) cards.set(gid, { id: gid, versions: [] });
+      cards.get(gid).versions.push({ k, v, id });
+    }
+    const rank = (id) => { const i = ORDER.indexOf(id); return i < 0 ? ORDER.length : i; };
+    const out = [...fams.values()].filter((f) => f.cards.size);
+    for (const f of out) {
+      f.cards = [...f.cards.values()].sort((a, b) => rank(a.id) - rank(b.id) || a.id.localeCompare(b.id));
+      // plain version first, then the others
+      for (const c of f.cards) c.versions.sort((a, b) => a.id.replace(/-440$/, '').length - b.id.replace(/-440$/, '').length || a.id.localeCompare(b.id));
+    }
+    return out;
+  }
+
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(STATE_KEY)); } catch (e) {}
+  let open = saved ? !!saved.open : true;   // the first time, the rows are open
+  let shown = null;                          // the family picked in the top row
+  const openSources = new Set();
+  const save = () => { try { localStorage.setItem(STATE_KEY, JSON.stringify({ open })); } catch (e) {} };
+
+  const el = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text) x.textContent = text; return x; };
+  const button = (cls, text, on) => { const b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', on); return b; };
+  function picture(name, alt) {
+    const box = el('span', 'vp-pic');
+    if (name && PICTURES[name]) { const i = el('img'); i.src = PICTURES[name]; i.alt = alt || ''; box.append(i); }
+    else { box.classList.add('vp-nopic'); box.textContent = 'No picture yet'; }
+    return box;
+  }
+  const isNew = (versions) => versions.some((x) => news.fresh.includes(x.k));
+  function tags(versions) {
+    const row = el('div', 'vp-tags');
+    if (isNew(versions)) row.append(el('span', 'vp-tag vp-new', 'New'));
+    const dev = versions.filter((x) => vwUnderDevelopment(x.k)).length;
+    if (dev) row.append(el('span', 'vp-tag', dev === versions.length ? 'Under development' : 'Some versions under development'));
+    return row;
+  }
+  function source(card, key, text) {
+    const b = button('vp-srcbtn', openSources.has(key) ? 'Hide source' : 'Source ›', () => {
+      openSources.has(key) ? openSources.delete(key) : openSources.add(key); render(true);
+    });
+    b.setAttribute('aria-expanded', openSources.has(key));
+    card.append(b);
+    if (openSources.has(key)) for (const t of text) card.append(el('p', 'vp-src', t));
+  }
+  function describe(card, key, info) {
+    card.append(el('h3', '', info.title));
+    if (info.text) card.append(el('p', '', info.text));
+    if (info.more) card.append(el('p', 'vp-sub', info.more.title), el('p', '', info.more.text));
+    const sources = [info.source, info.more && info.more.source].filter(Boolean);
+    if (sources.length) source(card, key, sources);
+  }
+  function pictures(card, names, alt) {
+    const row = el('div', 'vp-pics');
+    for (const n of names) row.append(picture(n, alt));
+    card.append(row);
+  }
+
+  const root = el('section');
+  root.id = 'vwPicker';
+  root.setAttribute('aria-label', 'Choose an instrument');
+
+  function pick(k) {
+    open = false; save();
+    if (instSel.value === k) render();
+    else pickInstrument(k);   // the page's change handler runs, then ours draws the folded bar
+    window.scrollTo(0, 0);
+  }
+
+  function render(keepScroll) {
+    const fams = catalog();
+    const nowFam = fams.find((f) => f.cards.some((c) => c.versions.some((x) => x.k === inst))) || fams[0];
+    const famScroll = root.querySelector('.vp-fams'), cardScroll = root.querySelector('.vp-cards');
+    const at = [famScroll ? famScroll.scrollLeft : null, cardScroll ? cardScroll.scrollLeft : 0];
+    root.textContent = '';
+
+    if (!open) {
+      const card = nowFam.cards.find((c) => c.versions.some((x) => x.k === inst));
+      const info = CARDS[card.id] || {}, me = card.versions.find((x) => x.k === inst);
+      const bar = el('div', 'vp-bar');
+      for (const n of info.pics ? info.pics.slice(0, 2) : info.nopic ? [] : [nowFam.pic]) if (n) bar.append(picture(n, ''));
+      const text = el('div', 'vp-bartext');
+      const version = card.versions.length > 1 ? versionLabel(me.v, me.id, false).replace(/^Play( · )?/, '') : '';
+      text.append(el('small', '', nowFam.label), el('b', '', (info.title || plainName(me.v.name)) + (version ? ' · ' + version : '')));
+      if (vwUnderDevelopment(inst)) text.append(' ', el('span', 'vp-tag', 'Under development'));
+      const change = button('vp-btn', 'Change', () => { open = true; shown = nowFam.id; save(); render(); });
+      change.setAttribute('aria-expanded', 'false');
+      bar.append(text, change);
+      root.append(bar);
+      return;
+    }
+
+    const fam = fams.find((f) => f.id === shown) || nowFam;
+    shown = fam.id;
+    const head = el('div', 'vp-head');
+    const hide = button('vp-btn', 'Hide', () => { open = false; save(); render(); });
+    hide.setAttribute('aria-expanded', 'true');
+    head.append(hide);
+
+    const top = el('div', 'vp-row vp-fams');
+    top.setAttribute('role', 'group'); top.setAttribute('aria-label', 'Instrument families');
+    for (const f of fams) {
+      const b = button('vp-fam', '', () => { shown = f.id; render(true); });
+      b.setAttribute('aria-pressed', f.id === fam.id);
+      b.append(picture(f.pic, ''), el('span', '', f.label));
+      if (f.cards.some((c) => isNew(c.versions))) b.append(el('span', 'vp-tag vp-new', 'New'));
+      top.append(b);
+    }
+
+    const row = el('div', 'vp-row vp-cards');
+    row.setAttribute('role', 'group'); row.setAttribute('aria-label', fam.label);
+    const about = ABOUT[fam.id];
+    if (about) {
+      const card = el('article', 'vp-card');
+      pictures(card, about.pics, about.title);
+      describe(card, 'about-' + fam.id, about);
+      row.append(card);
+    }
+    for (const c of fam.cards) {
+      const info = CARDS[c.id] || {};
+      const card = el('article', 'vp-card');
+      if (c.versions.some((x) => x.k === inst)) card.classList.add('vp-on');
+      if (info.pics) pictures(card, info.pics, info.title);
+      else if (info.nopic) pictures(card, [null]);
+      else card.classList.add('vp-narrow');
+      describe(card, c.id, { ...info, title: info.title || plainName(c.versions[0].v.name) });
+      card.append(tags(c.versions));
+      const play = el('div', 'vp-play');
+      for (const x of c.versions) {
+        const b = button('', versionLabel(x.v, x.id, c.versions.length === 1), () => pick(x.k));
+        b.setAttribute('aria-pressed', x.k === inst);
+        b.setAttribute('aria-label', 'Play ' + x.v.name);
+        play.append(b);
+      }
+      card.append(play);
+      row.append(card);
+    }
+    root.append(head, top, row);
+
+    // Keep the rows where they were; on opening, bring the chosen family and instrument into view.
+    const sel = top.querySelector('[aria-pressed="true"]'), on = row.querySelector('.vp-on');
+    if (at[0] !== null) top.scrollLeft = at[0];
+    else if (sel) top.scrollLeft = Math.max(0, sel.offsetLeft - top.offsetLeft - (top.clientWidth - sel.clientWidth) / 2);
+    if (keepScroll === true) row.scrollLeft = at[1];
+    else if (on && on.offsetLeft - row.offsetLeft + on.clientWidth > row.clientWidth) row.scrollLeft = on.offsetLeft - row.offsetLeft;
+  }
+
+  const bar = document.getElementById('newBar');
+  bar.parentNode.insertBefore(root, bar);
+  document.body.classList.add('vw-picker');
+  instSel.addEventListener('change', () => render());
+  render();
+})();

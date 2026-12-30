@@ -20,6 +20,8 @@ echo "Getting $COMMIT ..."
 git fetch -q origin ipad-native || stop "Could not fetch from GitHub."
 git cat-file -e "$COMMIT^{commit}" 2>/dev/null || stop "Commit $COMMIT is not on GitHub's ipad-native."
 git checkout -q -- ios/VirtualWoodwinds.swiftpm/Package.swift
+# The bundled page is generated; an older install may have left it changed, which would block the move.
+git checkout -q -- ios/VirtualWoodwinds.swiftpm/Resources/play.html
 if ! git merge -q --ff-only "$COMMIT"; then
   cp -p "$KEEP/Package.swift" "$A/Package.swift"
   stop "The Mac's copy has other changes, so it could not move to $COMMIT."
