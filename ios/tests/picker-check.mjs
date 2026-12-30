@@ -307,7 +307,9 @@ checks['rows are not snapped'] = !readFileSync(path.join(root, 'web', 'picker', 
     family(win, f); return !all(win, '.vp-srcbtn').length && all(win, '.vp-cards img').length; });
   checks['web: says where to connect a WARBL'] = win.document.getElementById('midiNote').textContent.includes('at the top of this page');
   family(win, 'Whistles');
+  win.eval('window.__starts = 0; start = async () => { window.__starts += 1; }');
   all(win, '.vp-play button')[0].click();
+  checks['web: Play starts the sound'] = win.eval('window.__starts') === 1;
   checks['web: folds to the playing bar'] = all(win, '.vp-bar .vp-breath').length === 1 && all(win, '.vp-fam').length === 0;
   win.close();
   // should the picker fail, the page is the older one, whole

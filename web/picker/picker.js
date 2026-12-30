@@ -321,6 +321,7 @@
     });
     m.addEventListener('pointermove', (e) => { if (e.pointerId === blowing) blowAt(e); });
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) m.addEventListener(type, (e) => { if (e.pointerId === blowing) stopBlowing(); });
+    if (!NATIVE) m.addEventListener('click', wake);   // the finger has lifted: a phone that said no at the press says yes now
     m.addEventListener('keydown', (e) => {   // the arrow keys, as on the pad
       if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
       e.preventDefault();
@@ -342,7 +343,11 @@
   controls.append(document.querySelector('.lip-play'), lipBox, document.getElementById('droneBox'));
   controlsHome.append(controls);
 
+  // In a browser, Play also starts the sound: phones and iPads allow it from a tap, not always from a press that is
+  // still held, as on the breath bar. The app has its sound allowed already.
+  const wake = () => { if (!ctx || ctx.state === 'suspended') start().catch(() => {}); };
   function pick(k) {
+    if (!NATIVE) wake();
     fold(false, instSel.value === k ? null : () => pickInstrument(k));
   }
 
