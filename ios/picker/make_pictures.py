@@ -20,7 +20,7 @@ CARDS = ["whistle", "galoubet", "pipe-kennedy", "pipe-manning", "shawm-treble", 
          "shawm-bass", "cornemuse", "duduk", "willow"]
 TILES = ["whistle", "galoubet", "shawm-family", "cornemuse", "duduk", "willow"]
 CLOSEUPS = ["whistle-mark", "galoubet-mark"]
-CARD_H, TILE_H = 760, 520                       # pixels: twice the size on screen
+CARD_H, TILE_H = 1200, 1200                     # pixels: twice the size on an 11-inch iPad, rows 3/4 of its height
 LIGHT_MID, LIGHT_EDGE = (246, 243, 236), (214, 209, 198)
 SCALE_FROM = {"cornemuse": 0.935}               # the scale bar is right of this share of the width (else 0.865)
 

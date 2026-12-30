@@ -50,9 +50,14 @@ let w = await load(appPage);
 checks['rows open the first time'] = all(w, '.vp-fam').length === 5 && all(w, '.vp-card').length > 0;
 checks['one family selected'] = all(w, '.vp-fam[aria-pressed="true"]').length === 1;
 checks['families in full at first'] = !peeking(w);
+const scrolls = [];
+w.scrollTo = (o) => scrolls.push(o.top);
+w.document.getElementById('vwPicker').getBoundingClientRect = () => ({ top: 130 });
 family(w, 'Duduks');
+checks['picking a family scrolls the strip to the top of the screen'] = scrolls.at(-1) === 122;
 checks['picking a family moves the instruments up'] = peeking(w);
 byText(all(w, '.vp-fam'), 'Whistles').click();
+checks['the strip scrolls back to the header'] = scrolls.at(-1) === 0;
 checks['the strip brings the families back without changing the pick'] = !peeking(w)
   && byText(all(w, '.vp-fam[aria-pressed="true"]'), 'Duduks') !== undefined;
 family(w, 'Three-hole pipes');

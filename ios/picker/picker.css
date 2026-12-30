@@ -1,8 +1,10 @@
 /* The app's instrument picker (ios/picker/picker.js). Built into the app's copy of the page by ios/sync.py. */
 #vwPicker { display: flex; flex-direction: column; flex: 0 0 auto; min-width: 0; }
 #vwPicker .vp-inner { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-/* Both rows together take three quarters of the screen's height (Norm, 2026-12-30). */
-#vwPicker { --vp-rows: max(75vh, 500px); --vp-fam: calc(var(--vp-rows) * 0.42); --vp-card: calc(var(--vp-rows) - var(--vp-fam) - 10px); }
+/* Each row is three quarters of the screen's height (Norm, 2026-12-30: "Top row is not 3/4 screen size, it should be").
+   Picking a family cuts the family row to its top quarter and scrolls it to the top of the screen, so that the
+   instrument row is all in view under it. */
+#vwPicker { --vp-fam: max(75vh, 500px); --vp-card: max(75vh, 500px); }
 #vwPicker button { font-family: var(--display); color: var(--ink); cursor: pointer; }
 #vwPicker .vp-row { display: flex; gap: 12px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity;
   -webkit-overflow-scrolling: touch; padding: 3px; min-width: 0; }
@@ -24,7 +26,7 @@
   padding: 0 8px; white-space: nowrap; flex: 0 0 auto; }
 #vwPicker .vp-fam .vp-pic { height: calc(var(--vp-fam) - 34px); border-radius: 0 0 9px 9px; }
 #vwPicker .vp-fam img { height: calc(var(--vp-fam) - 34px); }
-#vwPicker .vp-fam .vp-nopic { width: 100%; }
+#vwPicker .vp-fam .vp-nopic { width: calc((var(--vp-fam) - 34px) * 0.42); }   /* as wide as the other tall pictures */
 @media (prefers-reduced-motion: reduce) { #vwPicker .vp-fams { transition: none; } }
 #vwPicker .vp-cards { align-items: stretch; }
 /* a card: its pictures, tall, with the words beside them */
@@ -35,7 +37,7 @@
 #vwPicker .vp-pics .vp-pic { height: calc(var(--vp-card) - 28px); }
 #vwPicker .vp-pics img { height: calc(var(--vp-card) - 28px); }
 #vwPicker .vp-pics .vp-nopic { width: 160px; }
-#vwPicker .vp-words { width: 260px; align-self: stretch; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; min-height: 0; }
+#vwPicker .vp-words { width: 240px; align-self: stretch; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; min-height: 0; }
 #vwPicker .vp-words > * { flex: 0 0 auto; }
 #vwPicker h3 { font-size: 1.35rem; margin: 2px 0 0; line-height: 1.2; }
 #vwPicker p { margin: 0; font-size: 0.95rem; line-height: 1.35; }

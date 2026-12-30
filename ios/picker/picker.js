@@ -104,7 +104,7 @@
   try { saved = JSON.parse(localStorage.getItem(STATE_KEY)); } catch (e) {}
   let open = saved ? !!saved.open : true;   // the first time, the rows are open
   let shown = null;                          // the family picked in the top row
-  let peek = false;                          // a family is picked: the instruments sit high, a quarter of the families shows
+  let peek = false;                          // a family is picked: the instruments move up, a quarter of the families shows
   let peekWas = false;                       // what was last drawn, so the change can slide
   const openSources = new Set();
   const save = () => { try { localStorage.setItem(STATE_KEY, JSON.stringify({ open })); } catch (e) {} };
@@ -239,7 +239,9 @@
         if (peek) peek = false;            // the strip brings the families back
         else { shown = f.id; peek = true; }
         render(true);
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        // picked: the strip goes to the top of the screen, past the header, and the instruments are all in view
+        const top = peek ? Math.max(0, root.getBoundingClientRect().top + window.scrollY - 8) : 0;
+        window.scrollTo({ top, behavior: 'smooth' });
       });
       b.setAttribute('aria-pressed', f.id === fam.id);
       const name = el('span', 'vp-name');
