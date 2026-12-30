@@ -111,9 +111,12 @@
 
   const el = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text) x.textContent = text; return x; };
   const button = (cls, text, on) => { const b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', on); return b; };
+  // In dark mode the pictures sit on black, and the darkest instruments use their lightened copy.
+  const darkMode = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+  const pictureData = (name) => PICTURES[darkMode && darkMode.matches && PICTURES[name + '-dark'] ? name + '-dark' : name];
   function picture(name, alt) {
     const box = el('span', 'vp-pic');
-    if (name && PICTURES[name]) { const i = el('img'); i.src = PICTURES[name]; i.alt = alt || ''; box.append(i); }
+    if (name && PICTURES[name]) { const i = el('img'); i.src = pictureData(name); i.alt = alt || ''; box.append(i); }
     else { box.classList.add('vp-nopic'); box.textContent = 'No picture yet'; }
     return box;
   }
@@ -316,5 +319,6 @@
   bar.parentNode.insertBefore(root, bar);
   document.body.classList.add('vw-picker');
   instSel.addEventListener('change', () => { if (!folding) render(); });
+  if (darkMode && darkMode.addEventListener) darkMode.addEventListener('change', () => render(true));
   render();
 })();

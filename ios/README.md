@@ -18,7 +18,7 @@ CoreMIDI. The page itself is unchanged, apart from the app's own instrument pick
   - `Resources/play.html`: the bundled page, so the app works with no network.
 - `midi-shim.js`: the Web MIDI shim (source of truth).
 - `picker/`: the app's instrument picker: a row of family pictures over that family's instruments, folding to one
-  bar while playing. `picker.js`, `picker.css`, and `img/` (the pictures as published on sohl.com). `sync.py` builds
+  bar while playing. `picker.js`, `picker.css`, and `img/` (the pictures published on sohl.com, cut out from their backdrop). `sync.py` builds
   them into the app's page only.
 - `sync.py`: after `web/build.py`, copies the page into the app and regenerates `MIDIShim.swift`.
 - `tests/shim-check.mjs`: the real page with the shim and a simulated WARBL (2 ms sensor frames) in jsdom.

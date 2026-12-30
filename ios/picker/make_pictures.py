@@ -3,9 +3,11 @@
     python3 ios/picker/make_pictures.py <sohl-com>/static/images/2026/12/vw      (needs Pillow, numpy, scipy)
 
 Norm, 2026-12-30, on the first build: "Images are hard to distinguish, could be gradient, could be size. Could we
-make them larger?" So for the app only: the dark backdrop is swapped for a light one, the empty space between the
-views is taken out, and the family row gets its own copies without the centimetre scale. The instruments themselves
-are not redrawn, and the published pictures are not touched.
+make them larger?" and later "in dark mode could the images work on black background? White is great in light." So
+for the app only: the published backdrop is taken out (the pictures are transparent; picker.css puts them on white
+or black), the empty space between the views is taken out, and the family row gets its own copies without the
+centimetre scale. The darkest instruments also get a lightened copy for black ("Or just lighten them"). The
+instruments themselves are not redrawn, and the published pictures are not touched.
 """
 import sys
 from pathlib import Path
@@ -21,7 +23,8 @@ CARDS = ["whistle", "galoubet", "pipe-kennedy", "pipe-manning", "shawm-treble", 
 TILES = ["whistle", "galoubet", "shawm-family", "cornemuse", "duduk", "willow"]
 CLOSEUPS = ["whistle-mark", "galoubet-mark"]
 CARD_H, TILE_H = 1200, 1200                     # pixels: twice the size on an 11-inch iPad, rows 3/4 of its height
-LIGHT_MID, LIGHT_EDGE = (246, 243, 236), (214, 209, 198)
+INK = (122, 118, 108)                           # the scale's ink: reads on white and on black
+LIFT = {"willow": 0.55, "willow-tile": 0.55, "pipe-manning": 0.68}   # dark instruments: gamma for the copy on black
 SCALE_FROM = {"cornemuse": 0.935}               # the scale bar is right of this share of the width (else 0.865)
 
 
@@ -75,12 +78,6 @@ def matte(a, coef, name):
     return bg, alpha
 
 
-def backdrop(h, w):
-    y, x = np.mgrid[0:h, 0:w]
-    r = np.clip(np.sqrt(((x - w * 0.5) / (w * 0.85)) ** 2 + ((y - h * 0.3) / (h * 0.85)) ** 2), 0, 1)[..., None]
-    return np.array(LIGHT_MID, float) * (1 - r) + np.array(LIGHT_EDGE, float) * r
-
-
 def spans(cols, join):
     """Runs of True columns; runs closer than `join` count as one."""
     out = []
@@ -124,24 +121,38 @@ def make(name, height, scale_bar, coef=None):
     least = int((y1 - y0) * (0.42 if not closeup else 0.3))             # a single thin view still needs some frame
     x = side + max(0, (least - width) // 2)
     width = max(width, least)
-    out = backdrop(y1 - y0, width)
+    rgb = np.full((y1 - y0, width, 3), 128.0)                           # transparent except where drawn
+    opacity = np.zeros((y1 - y0, width))
     for x0, x1 in parts:
-        al = alpha[y0:y1, x0:x1, None]
-        fg = np.clip(a[y0:y1, x0:x1] + (1 - al) * (out[:, x:x + x1 - x0] - bg[y0:y1, x0:x1]), 0, 255)
-        here = al[..., 0] > 0
-        out[:, x:x + x1 - x0][here] = fg[here]
+        al = alpha[y0:y1, x0:x1]
+        here = al > 0
+        own = al[here, None]                                            # the instrument's own colour, backdrop removed
+        rgb[:, x:x + x1 - x0][here] = np.clip((a[y0:y1, x0:x1][here] - (1 - own) * bg[y0:y1, x0:x1][here])
+                                              / np.maximum(own, 0.05), 0, 255)
+        opacity[:, x:x + x1 - x0] = al
         x += x1 - x0 + gap
-    if ruler:                                                           # the scale, redrawn in dark ink
+    if ruler:                                                           # the scale, redrawn in mid-grey ink
         x0, x1 = ruler
-        ink = np.clip((a[y0:y1, x0:x1] - bg[y0:y1, x0:x1]).mean(-1) / 90, 0, 1)[..., None]
-        out[:, x:x + x1 - x0] = out[:, x:x + x1 - x0] * (1 - ink) + np.array((62, 58, 50)) * ink
-    im = Image.fromarray(np.clip(out, 0, 255).astype(np.uint8))
+        rgb[:, x:x + x1 - x0] = INK
+        opacity[:, x:x + x1 - x0] = np.clip((a[y0:y1, x0:x1] - bg[y0:y1, x0:x1]).mean(-1) / 90, 0, 1)
+    im = Image.fromarray(np.dstack([rgb, opacity * 255]).round().astype(np.uint8), "RGBA")
     return im.resize((round(im.width * height / im.height), height), Image.LANCZOS)
+
+
+def lighten(im, gamma):
+    px = np.array(im, float)
+    px[..., :3] = 255 * (px[..., :3] / 255) ** gamma
+    ink = np.abs(px[..., :3] - 255 * (np.array(INK) / 255) ** gamma).max(-1) < 6
+    px[..., :3][ink] = INK                                              # keep the scale's ink as it is
+    return Image.fromarray(px.round().astype(np.uint8), "RGBA")
 
 
 def main():
     OUT.mkdir(exist_ok=True)
-    save = lambda im, name: im.save(OUT / f"{name}.jpg", quality=85, optimize=True, progressive=True)
+    def save(im, name):
+        im.save(OUT / f"{name}.webp", quality=86, method=6)
+        if name in LIFT:
+            lighten(im, LIFT[name]).save(OUT / f"{name}-dark.webp", quality=86, method=6)
     for n in CARDS:
         save(make(n, CARD_H, True), n)
     for n in TILES:

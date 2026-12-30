@@ -6,14 +6,19 @@
    instrument row is all in view under it. */
 #vwPicker { --vp-fam: max(75vh, 500px); --vp-card: max(75vh, 500px); }
 #vwPicker button { font-family: var(--display); color: var(--ink); cursor: pointer; }
-#vwPicker .vp-row { display: flex; gap: 12px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity;
+/* No scroll snapping: it stops a flick short (Norm, 2026-12-30: "Scrolling dampens too fast, should feel more like
+   an iPad"), so the rows keep the iPad's own glide. */
+#vwPicker .vp-row { display: flex; gap: 12px; overflow-x: auto; overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch; padding: 3px; min-width: 0; }
-#vwPicker .vp-row > * { scroll-snap-align: start; flex: 0 0 auto; }
-/* The pictures have their own light backdrop (make_pictures.py), so dark instruments stand out. Their heights are set
-   here and their widths follow, so nothing is padded out or shrunk. */
-#vwPicker .vp-pic { display: flex; justify-content: center; flex: 0 0 auto; background: #e6e2d9; border-radius: 9px; overflow: hidden; }
+#vwPicker .vp-row > * { flex: 0 0 auto; }
+/* The pictures are transparent (make_pictures.py): on a soft white in light mode, on black in dark mode (Norm,
+   2026-12-30). Their heights are set here and their widths follow, so nothing is padded out or shrunk. */
+#vwPicker .vp-pic { display: flex; justify-content: center; flex: 0 0 auto; border-radius: 9px; overflow: hidden;
+  background: radial-gradient(ellipse 85% 85% at 50% 30%, #f6f3ec, #d6d1c6); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) #vwPicker .vp-pic { background: #000; } }
+:root[data-theme="dark"] #vwPicker .vp-pic { background: #000; }
 #vwPicker img { display: block; width: auto; max-width: none; -webkit-user-drag: none; pointer-events: none; }
-#vwPicker .vp-nopic { align-items: center; color: #5d5a52; font-size: 0.95rem; font-weight: 400; }
+#vwPicker .vp-nopic { align-items: center; color: #7d796f; font-size: 0.95rem; font-weight: 400; }
 /* The family row: the name on top, so that it still shows when the instruments have moved up over the pictures and
    only the top quarter is left. */
 #vwPicker .vp-fams { height: calc(var(--vp-fam) + 6px); align-items: flex-start; overflow-y: hidden;

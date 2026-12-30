@@ -18,13 +18,13 @@ const appPage = path.join(root, 'ios', 'VirtualWoodwinds.swiftpm', 'Resources', 
 const checks = {};
 const errors = [];
 // jsdom has no animations; with `moving`, stand-ins record them and are finished by hand.
-const load = async (file, storage, moving) => {
+const load = async (file, storage, moving, dark) => {
   const dom = new JSDOM(readFileSync(file, 'utf8'), {
     url: 'https://app.test/play.html', runScripts: 'dangerously', pretendToBeVisual: true,
     beforeParse(window) {
       window.addEventListener('error', (e) => errors.push(String(e.error || e.message)));
       for (const [k, v] of Object.entries(storage || {})) window.localStorage.setItem(k, v);
-      window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+      window.matchMedia = (q) => ({ matches: !!dark && q.includes('dark'), addEventListener() {}, removeEventListener() {} });
       window.scrollTo = () => {};
       window.URL.createObjectURL = () => 'blob:stub';
       if (moving) {
@@ -158,6 +158,18 @@ try {
   w.close();
 } finally { rmSync(tmp, { recursive: true, force: true }); }
 
+// dark mode: the dark instruments use their lightened copies
+const willowSrc = async (dark) => {
+  const win = await load(appPage, undefined, false, dark);
+  family(win, 'Willow');
+  const src = [all(win, '.vp-cards img')[0].src, byText(all(win, '.vp-fam'), 'Willow').querySelector('img').src];
+  win.close();
+  return src;
+};
+const [inLight, inDark] = [await willowSrc(false), await willowSrc(true)];
+checks['dark mode lightens the willow flutes'] = inDark[0] !== inLight[0] && inDark[1] !== inLight[1]
+  && inDark.every((s) => s.startsWith('data:image/webp'));
+checks['rows are not snapped'] = !readFileSync(path.join(here, '..', 'picker', 'picker.css'), 'utf8').includes('scroll-snap');
 checks['public page has no picker'] = !readFileSync(path.join(root, 'web', 'play.html'), 'utf8').includes('vwPicker');
 checks['no page errors'] = errors.length === 0;
 if (errors.length) console.log('errors:', errors.slice(0, 5));

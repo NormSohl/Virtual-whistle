@@ -34,8 +34,8 @@ page, n = google.subn(lambda m: "<style>/* Fonts built in by ios/sync.py (ios/fo
 assert n == 1, "Google Fonts links not found in web/play.html"
 # The app's own instrument picker (ios/picker): its pictures, style and script go after the page's scripts.
 picker = here / "picker"
-pictures = ",".join('"%s":"data:image/jpeg;base64,%s"' % (f.stem, base64.b64encode(f.read_bytes()).decode())
-                    for f in sorted((picker / "img").glob("*.jpg")))
+pictures = ",".join('"%s":"data:image/webp;base64,%s"' % (f.stem, base64.b64encode(f.read_bytes()).decode())
+                    for f in sorted((picker / "img").glob("*.webp")))
 page += ("\n<style>\n" + (picker / "picker.css").read_text(encoding="utf-8") + "</style>\n<script>\nconst PICTURES = {"
          + pictures + "};\n" + (picker / "picker.js").read_text(encoding="utf-8") + "</script>\n")
 (app / "Resources" / "play.html").write_text(page, encoding="utf-8")

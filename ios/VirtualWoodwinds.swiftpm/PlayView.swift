@@ -25,6 +25,7 @@ struct PlayView: UIViewRepresentable {
         web.isOpaque = false
         web.backgroundColor = .systemBackground
         web.scrollView.contentInsetAdjustmentBehavior = .never
+        web.scrollView.decelerationRate = .normal                     // the page glides as other iPad apps do
         if #available(iOS 16.4, *) { web.isInspectable = true }       // Safari on a Mac can inspect it
         bridge.webView = web
         bridge.native.webView = web
