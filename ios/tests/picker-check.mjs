@@ -101,6 +101,9 @@ checks['Change opens on the playing family'] = byText(all(w, '.vp-fam[aria-press
 w.document.getElementById('vwHide').click();
 checks['Hide folds again'] = all(w, '.vp-bar').length === 1;
 checks['Hide button gone when folded'] = w.document.getElementById('vwHide').hidden;
+all(w, '.vp-bartext')[0].click();
+checks['a tap anywhere on the folded bar opens the rows'] = all(w, '.vp-fam').length > 0 && all(w, '.vp-bar').length === 0;
+w.document.getElementById('vwHide').click();
 checks['menu and new-instrument list hidden'] = w.document.body.classList.contains('vw-picker');
 w.close();
 

@@ -52,7 +52,7 @@
 #vwPicker .vp-tag { font-size: 0.8rem; font-weight: 600; color: var(--warn); }
 #vwPicker .vp-tag.vp-new { color: var(--reg2); }
 #vwPicker .vp-bar { display: flex; align-items: center; gap: 12px; background: var(--panel); border: 1px solid var(--covered);
-  border-radius: 12px; padding: 8px 10px; }
+  border-radius: 12px; padding: 8px 10px; cursor: pointer; }
 #vwPicker .vp-bar .vp-pic { height: 72px; border-radius: 6px; }
 #vwPicker .vp-bar img { height: 72px; max-width: 120px; object-fit: contain; }
 #vwPicker .vp-bartext { flex: 1 1 auto; min-width: 0; }

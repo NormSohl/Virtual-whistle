@@ -239,7 +239,10 @@
       const version = card.versions.length > 1 ? versionLabel(me.v, me.id, false).replace(/^Play( · )?/, '') : '';
       text.append(el('small', '', nowFam.label), el('b', '', (info.title || plainName(me.v.name)) + (version ? ' · ' + version : '')));
       if (vwUnderDevelopment(inst)) text.append(' ', el('span', 'vp-tag', 'Under development'));
-      const change = button('vp-btn', 'Change', () => { shown = nowFam.id; peek = peekWas = false; fold(true); });
+      // a tap anywhere on the bar opens the rows again (Norm, 2026-12-30); Change stays, to say so
+      const reopen = () => { shown = nowFam.id; peek = peekWas = false; fold(true); };
+      bar.addEventListener('click', reopen);
+      const change = button('vp-btn', 'Change', (e) => { e.stopPropagation(); reopen(); });
       change.setAttribute('aria-expanded', 'false');
       bar.append(text, change);
       inner.append(bar);
