@@ -1,7 +1,7 @@
 {
   "format": "vw-index",
   "schema_version": "0.2.8",
-  "updated": "2026-12-27",
+  "updated": "2026-12-30",
   "instruments": [
     {
       "id": "generation-d",
@@ -207,7 +207,7 @@
     },
     {
       "id": "cornemuse-23-c",
-      "version": "2026.12.04",
+      "version": "2026.12.30",
       "name": "Grande cornemuse bourbonnaise, 23 pouces (C)",
       "folder": ["Cornemuses bourbonnaises", "23 pouces (C)"],
       "page": "https://www.sohl.com/2026/11/30/playing-virtual-woodwind/cornemuses/#23-pouces-c",
@@ -216,8 +216,8 @@
       "model": "vw.chanter/1",
       "min_engine": "1.0.0",
       "url": "cornemuse-23-c.json",
-      "bytes": 4431,
-      "sha256": "32fec1c95aa29b070fdb0216f7a5e3335a9d11064fba252686c39e641d51dca7"
+      "bytes": 4478,
+      "sha256": "92031392288640ed2e949cd1706fca0a12daebd255953618dabb3b5a1058afd0"
     },
     {
       "id": "cornemuse-23-c-equal",
@@ -232,6 +232,20 @@
       "url": "cornemuse-23-c-equal.json",
       "bytes": 4436,
       "sha256": "f2048f825e7e2b23e825ed97e3d56166c3ca2cca508d72dd97b0497eda72f176"
+    },
+    {
+      "id": "cornemuse-23-c-authentic",
+      "version": "2026.12.04",
+      "name": "Grande cornemuse bourbonnaise, 23 pouces (C), authentic",
+      "folder": ["Cornemuses bourbonnaises", "23 pouces (C)"],
+      "page": "https://www.sohl.com/2026/11/30/playing-virtual-woodwind/cornemuses/#23-pouces-c",
+      "role": "playable",
+      "schema_version": "0.2.8",
+      "model": "vw.chanter/1",
+      "min_engine": "1.0.0",
+      "url": "cornemuse-23-c-authentic.json",
+      "bytes": 4523,
+      "sha256": "121ad2694a7dfd81e195790f38e042c9dd6c515bcc5b28895502210267ee21f7"
     },
     {
       "id": "cornemuse-16-g",

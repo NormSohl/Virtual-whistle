@@ -22,9 +22,11 @@ JS = ROOT / "web/chanter-model.js"
 NAMES = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"]
 TONIC_MIDI = {"C": 60, "G": 67}
 JS_NAME = {"cornemuse_c": "VW_CORNEMUSE_C", "cornemuse_g": "VW_CORNEMUSE_G", "cornemuse_c_octave": "VW_CORNEMUSE_C_OCTAVE",
-           "cornemuse_g_staple": "VW_CORNEMUSE_G_STAPLE", "cornemuse_c_staple": "VW_CORNEMUSE_C_STAPLE"}
+           "cornemuse_g_staple": "VW_CORNEMUSE_G_STAPLE", "cornemuse_c_staple": "VW_CORNEMUSE_C_STAPLE",
+           "cornemuse_c_staple_authentic": "VW_CORNEMUSE_C_STAPLE_AUTHENTIC"}
 HI_BREATH = 0.56   # top of the page's breath range (web/chanter-model.js)
-HI_BREATH_BY = {"cornemuse_c_octave": 0.95, "cornemuse_g_staple": 0.95, "cornemuse_c_staple": 0.95}   # the overblown pipe's pad reaches its second register
+HI_BREATH_BY = {"cornemuse_c_octave": 0.95, "cornemuse_g_staple": 0.95, "cornemuse_c_staple": 0.95,
+                "cornemuse_c_staple_authentic": 0.95}   # the overblown pipe's pad reaches its second register
 
 
 def data(g: dict, pre: dict) -> dict:
@@ -34,6 +36,8 @@ def data(g: dict, pre: dict) -> dict:
     tonic = TONIC_MIDI[g["tonic"]]
     chart = []
     for r in g["chart"]:
+        if r["note"] in pre.get("chart_skip", []):   # a note this preset does not name (it would sound out of tune)
+            continue
         p = r["pattern"]
         name = NAMES[(tonic + r["semitones"]) % 12] + str((tonic + r["semitones"]) // 12 - 1)
         chart.append([name, p[0] + "".join("1" if c == "x" else "0" for c in p[1:])])
@@ -61,7 +65,9 @@ def data(g: dict, pre: dict) -> dict:
         "holeDia": [r6(cfg[f"hole{i}_dia"]) for i in range(1, nh + 1)],
         "holeWall": [r6(cfg[f"hole{i}_wall"]) for i in range(1, nh + 1)],
         "fingerHoles": len(g["holes"]), "reed": reed, "chart": chart,
-        "rawPeak": r6(np.max(np.abs(x))),
+        # a preset may pin the level match (raw_peak): the chart run can hold a click at a note boundary that is
+        # not in playing, which would turn the whole pipe down
+        "rawPeak": r6(pre.get("raw_peak", np.max(np.abs(x)))),
     }
 
 
