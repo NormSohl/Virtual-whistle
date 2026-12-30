@@ -39,7 +39,9 @@ const load = async (file, storage, moving) => {
 };
 const all = (w, sel) => [...w.document.querySelectorAll('#vwPicker ' + sel)];
 const byText = (list, text) => list.find((e) => e.textContent.includes(text));
-const family = (w, name) => byText(all(w, '.vp-fam'), name).click();
+const peeking = (w) => all(w, '.vp-fams')[0].classList.contains('vp-peek');
+// pick a family: a first tap brings the families back if only their strip shows
+const family = (w, name) => { if (peeking(w)) byText(all(w, '.vp-fam'), name).click(); byText(all(w, '.vp-fam'), name).click(); };
 const card = (w, title) => all(w, '.vp-card').find((c) => c.querySelector('h3').textContent === title);
 const stored = (w) => Object.fromEntries(Object.keys(w.localStorage).map((k) => [k, w.localStorage.getItem(k)]));
 
@@ -47,6 +49,12 @@ const stored = (w) => Object.fromEntries(Object.keys(w.localStorage).map((k) => 
 let w = await load(appPage);
 checks['rows open the first time'] = all(w, '.vp-fam').length === 5 && all(w, '.vp-card').length > 0;
 checks['one family selected'] = all(w, '.vp-fam[aria-pressed="true"]').length === 1;
+checks['families in full at first'] = !peeking(w);
+family(w, 'Duduks');
+checks['picking a family moves the instruments up'] = peeking(w);
+byText(all(w, '.vp-fam'), 'Whistles').click();
+checks['the strip brings the families back without changing the pick'] = !peeking(w)
+  && byText(all(w, '.vp-fam[aria-pressed="true"]'), 'Duduks') !== undefined;
 family(w, 'Three-hole pipes');
 checks['pipes: three cards'] = all(w, '.vp-card').map((c) => c.querySelector('h3').textContent).join('|')
   === 'Kennedy “Bampton” pipe|Galoubet in A|Ivory tabor pipe in D, by Potter';
@@ -117,7 +125,7 @@ try {
   const out = path.join(tmp, 'page.out.html');
   execFileSync('node', [path.join(root, 'tools', 'web', 'page-with-instruments.js'), appPage, out, tmp], { stdio: 'pipe' });
   w = await load(out);
-  checks['seven families with the private files'] = all(w, '.vp-fam').map((b) => b.querySelector('span:not(.vp-pic):not(.vp-tag)').textContent).join('|')
+  checks['seven families with the private files'] = all(w, '.vp-fam').map((b) => b.querySelector('.vp-label').textContent).join('|')
     === 'Whistles|Three-hole pipes|Shawms|Saxophones|Cornemuses|Duduks|Willow flutes';
   family(w, 'Shawms');
   checks['shawms: one card per size'] = all(w, '.vp-card').map((c) => c.querySelector('h3').textContent).join('|')

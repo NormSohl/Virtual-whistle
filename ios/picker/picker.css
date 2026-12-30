@@ -1,6 +1,8 @@
 /* The app's instrument picker (ios/picker/picker.js). Built into the app's copy of the page by ios/sync.py. */
 #vwPicker { display: flex; flex-direction: column; flex: 0 0 auto; min-width: 0; }
 #vwPicker .vp-inner { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+/* Both rows together take three quarters of the screen's height (Norm, 2026-12-30). */
+#vwPicker { --vp-rows: max(75vh, 500px); --vp-fam: calc(var(--vp-rows) * 0.42); --vp-card: calc(var(--vp-rows) - var(--vp-fam) - 10px); }
 #vwPicker button { font-family: var(--display); color: var(--ink); cursor: pointer; }
 #vwPicker .vp-row { display: flex; gap: 12px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity;
   -webkit-overflow-scrolling: touch; padding: 3px; min-width: 0; }
@@ -10,22 +12,31 @@
 #vwPicker .vp-pic { display: flex; justify-content: center; flex: 0 0 auto; background: #e6e2d9; border-radius: 9px; overflow: hidden; }
 #vwPicker img { display: block; width: auto; max-width: none; -webkit-user-drag: none; pointer-events: none; }
 #vwPicker .vp-nopic { align-items: center; color: #5d5a52; font-size: 0.95rem; font-weight: 400; }
-#vwPicker .vp-fam { min-width: 140px; background: var(--panel); border: 2px solid var(--line); border-radius: 12px; padding: 0 0 8px;
-  display: flex; flex-direction: column; align-items: stretch; overflow: hidden; font-size: 1.1rem; font-weight: 600; text-align: center; }
+/* The family row: the name on top, so that it still shows when the instruments have moved up over the pictures and
+   only the top quarter is left. */
+#vwPicker .vp-fams { height: calc(var(--vp-fam) + 6px); align-items: flex-start; overflow-y: hidden;
+  transition: height 380ms cubic-bezier(0.4, 0, 0.2, 1); }
+#vwPicker .vp-fams.vp-peek { height: calc(var(--vp-fam) / 4 + 6px); }
+#vwPicker .vp-fam { height: var(--vp-fam); min-width: 140px; background: var(--panel); border: 2px solid var(--line); border-radius: 12px;
+  padding: 0; display: flex; flex-direction: column; align-items: stretch; overflow: hidden; font-size: 1.1rem; font-weight: 600; text-align: center; }
 #vwPicker .vp-fam[aria-pressed="true"] { border-color: var(--covered); border-width: 4px; font-weight: 700; }
-#vwPicker .vp-fam .vp-pic { height: 232px; margin-bottom: 7px; border-radius: 9px 9px 0 0; }
-#vwPicker .vp-fam img { height: 232px; }
+#vwPicker .vp-name { display: flex; justify-content: center; align-items: baseline; gap: 6px; height: 30px; line-height: 30px;
+  padding: 0 8px; white-space: nowrap; flex: 0 0 auto; }
+#vwPicker .vp-fam .vp-pic { height: calc(var(--vp-fam) - 34px); border-radius: 0 0 9px 9px; }
+#vwPicker .vp-fam img { height: calc(var(--vp-fam) - 34px); }
 #vwPicker .vp-fam .vp-nopic { width: 100%; }
+@media (prefers-reduced-motion: reduce) { #vwPicker .vp-fams { transition: none; } }
 #vwPicker .vp-cards { align-items: stretch; }
 /* a card: its pictures, tall, with the words beside them */
-#vwPicker .vp-card { background: var(--panel); border: 2px solid var(--line); border-radius: 14px; padding: 10px;
-  display: flex; gap: 14px; align-items: flex-start; }
+#vwPicker .vp-card { height: var(--vp-card); box-sizing: border-box; background: var(--panel); border: 2px solid var(--line);
+  border-radius: 14px; padding: 10px; display: flex; gap: 14px; align-items: flex-start; }
 #vwPicker .vp-card.vp-on { border-color: var(--covered); border-width: 4px; }
 #vwPicker .vp-pics { display: flex; gap: 8px; }
-#vwPicker .vp-pics .vp-pic { height: 380px; }
-#vwPicker .vp-pics img { height: 380px; }
+#vwPicker .vp-pics .vp-pic { height: calc(var(--vp-card) - 28px); }
+#vwPicker .vp-pics img { height: calc(var(--vp-card) - 28px); }
 #vwPicker .vp-pics .vp-nopic { width: 160px; }
-#vwPicker .vp-words { width: 260px; align-self: stretch; display: flex; flex-direction: column; gap: 8px; }
+#vwPicker .vp-words { width: 260px; align-self: stretch; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; min-height: 0; }
+#vwPicker .vp-words > * { flex: 0 0 auto; }
 #vwPicker h3 { font-size: 1.35rem; margin: 2px 0 0; line-height: 1.2; }
 #vwPicker p { margin: 0; font-size: 0.95rem; line-height: 1.35; }
 #vwPicker p.vp-sub { font-weight: 700; margin-top: 4px; }
@@ -49,7 +60,7 @@
   background: var(--bg); font-size: 1.05rem; font-weight: 600; }
 /* a phone or a narrow window: words under the pictures */
 @media (max-width: 700px) {
-  #vwPicker .vp-fam .vp-pic, #vwPicker .vp-fam img { height: 180px; }
+  #vwPicker { --vp-fam: 190px; --vp-card: auto; }
   #vwPicker .vp-card { flex-direction: column; align-items: center; }
   #vwPicker .vp-pics .vp-pic, #vwPicker .vp-pics img { height: 280px; }
   #vwPicker .vp-words { width: 100%; max-width: 80vw; }

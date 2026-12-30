@@ -104,6 +104,8 @@
   try { saved = JSON.parse(localStorage.getItem(STATE_KEY)); } catch (e) {}
   let open = saved ? !!saved.open : true;   // the first time, the rows are open
   let shown = null;                          // the family picked in the top row
+  let peek = false;                          // a family is picked: the instruments sit high, a quarter of the families shows
+  let peekWas = false;                       // what was last drawn, so the change can slide
   const openSources = new Set();
   const save = () => { try { localStorage.setItem(STATE_KEY, JSON.stringify({ open })); } catch (e) {} };
 
@@ -221,7 +223,7 @@
       const version = card.versions.length > 1 ? versionLabel(me.v, me.id, false).replace(/^Play( · )?/, '') : '';
       text.append(el('small', '', nowFam.label), el('b', '', (info.title || plainName(me.v.name)) + (version ? ' · ' + version : '')));
       if (vwUnderDevelopment(inst)) text.append(' ', el('span', 'vp-tag', 'Under development'));
-      const change = button('vp-btn', 'Change', () => { shown = nowFam.id; fold(true); });
+      const change = button('vp-btn', 'Change', () => { shown = nowFam.id; peek = peekWas = false; fold(true); });
       change.setAttribute('aria-expanded', 'false');
       bar.append(text, change);
       inner.append(bar);
@@ -233,10 +235,17 @@
     const top = el('div', 'vp-row vp-fams');
     top.setAttribute('role', 'group'); top.setAttribute('aria-label', 'Instrument families');
     for (const f of fams) {
-      const b = button('vp-fam', '', () => { shown = f.id; render(true); });
+      const b = button('vp-fam', '', () => {
+        if (peek) peek = false;            // the strip brings the families back
+        else { shown = f.id; peek = true; }
+        render(true);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
       b.setAttribute('aria-pressed', f.id === fam.id);
-      b.append(picture(f.pic && f.pic + '-tile', ''), el('span', '', f.label));
-      if (f.cards.some((c) => isNew(c.versions))) b.append(el('span', 'vp-tag vp-new', 'New'));
+      const name = el('span', 'vp-name');
+      name.append(el('span', 'vp-label', f.label));
+      if (f.cards.some((c) => isNew(c.versions))) name.append(el('span', 'vp-tag vp-new', 'New'));
+      b.append(name, picture(f.pic && f.pic + '-tile', ''));
       top.append(b);
     }
 
@@ -267,6 +276,12 @@
       row.append(card);
     }
     inner.append(top, row);
+    top.classList.toggle('vp-peek', peekWas);
+    if (peekWas !== peek) {                // start from what was on screen, so that it slides
+      void top.offsetHeight;
+      top.classList.toggle('vp-peek', peek);
+      peekWas = peek;
+    }
 
     // Keep the rows where they were; on opening, bring the chosen family and instrument into view.
     const sel = top.querySelector('[aria-pressed="true"]'), on = row.querySelector('.vp-on');
