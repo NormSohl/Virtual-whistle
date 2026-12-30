@@ -135,11 +135,11 @@
     return row;
   }
   // none for an instrument without a page (the saxophones)
-  function pageLink(into, c) {
+  function pageLink(into, c, label) {
     const playing = c.versions.find((x) => x.k === inst), named = playing && playing.v.page ? playing : c.versions.find((x) => x.v.page);
     const url = PAGES[c.id] || (named && named.v.page);
     if (!url) return;
-    const a = el('a', 'vp-page', 'About it, on sohl.com ›');
+    const a = el('a', 'vp-page', (label || 'About it') + ', on sohl.com ›');
     a.href = url; a.target = '_blank'; a.rel = 'noopener';          // the app opens it in Safari
     a.addEventListener('click', (e) => { e.stopPropagation(); stat('instrument-page', { instrument: (named || c.versions[0]).k }); });
     into.append(a);
@@ -288,9 +288,10 @@
       bar.addEventListener('click', reopen);
       const change = button('vp-btn', 'Change', (e) => { e.stopPropagation(); reopen(); });
       change.setAttribute('aria-expanded', 'false');
-      bar.append(text);
-      pageLink(bar, card);
-      bar.append(change);
+      // how to play it (Norm, 2026-12-30): the page's own paragraph on the breath pad, and the link
+      text.append(el('p', 'vp-how', document.getElementById('howBands').textContent));
+      pageLink(text, card, 'About it and how to play');
+      bar.append(text, change);
       inner.append(bar);
       return;
     }
@@ -391,6 +392,14 @@
     return show;
   }
   foldable(document.getElementById('playTitle').parentNode, 'mouse control', 'vw.mouseShown', () => drawBands());   // the pad's labels are placed by their size
+  // The WARBL drawing gets a box with its name; the How to play panel goes, its paragraph being in the folded bar now.
+  const drawing = document.querySelector('.whistle'), warbl = el('section', 'panel vp-warbl');
+  const warblTitle = el('h2', 'panel-title', 'WARBL');
+  warblTitle.id = 'vwWarblTitle';
+  warbl.setAttribute('aria-labelledby', warblTitle.id);
+  drawing.before(warbl);
+  warbl.append(warblTitle, drawing);
+  document.getElementById('howBands').closest('.panel').classList.add('vp-gone');
   const settingsPanel = document.getElementById('effortSel').closest('.panel');
   const showSettings = foldable(settingsPanel, 'settings', 'vw.settingsShown');
   // The delay, in the bar (Norm, 2026-12-30: "Add latency figure to the status bar"): the total of the page's own Delay

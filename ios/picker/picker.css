@@ -60,7 +60,7 @@
 #vwPicker .vp-src { color: var(--muted); font-size: 0.85rem; }
 #vwPicker .vp-page { align-self: flex-start; display: inline-block; padding: 8px 0; color: var(--covered);
   font-size: 1rem; font-weight: 600; text-underline-offset: 2px; }
-#vwPicker .vp-bar .vp-page { align-self: center; flex: 0 0 auto; padding: 12px 4px; }
+#vwPicker .vp-bar .vp-page { display: table; padding: 10px 0 4px; }
 #vwPicker .vp-srcbtn { align-self: flex-start; background: none; border: 0; padding: 6px 0; color: var(--covered); font-size: 0.95rem; font-weight: 600; }
 #vwPicker .vp-play { display: flex; flex-direction: column; gap: 8px; }
 #vwPicker .vp-play button { min-height: 46px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); font-size: 1.05rem; font-weight: 600; }
@@ -69,10 +69,12 @@
 #vwPicker .vp-tags:empty { display: none; }
 #vwPicker .vp-tag { font-size: 0.8rem; font-weight: 600; color: var(--warn); }
 #vwPicker .vp-tag.vp-new { color: var(--reg2); }
-#vwPicker .vp-bar { display: flex; align-items: center; gap: 12px; background: var(--panel); border: 1px solid var(--covered);
-  border-radius: 12px; padding: 8px 10px; cursor: pointer; }
-#vwPicker .vp-bar .vp-pic { height: 72px; border-radius: 6px; }
-#vwPicker .vp-bar img { height: 72px; max-width: 120px; object-fit: contain; }
+/* the folded bar, "now playing": twice the height it was, with how to play it (Norm, 2026-12-30) */
+#vwPicker .vp-bar { display: flex; align-items: center; gap: 14px; background: var(--panel); border: 1px solid var(--covered);
+  border-radius: 12px; padding: 8px 10px; min-height: 180px; box-sizing: border-box; cursor: pointer; }
+#vwPicker .vp-bar .vp-pic { height: 160px; border-radius: 6px; }
+#vwPicker .vp-bar img { height: 160px; max-width: 240px; object-fit: contain; }
+#vwPicker .vp-bartext p.vp-how { margin-top: 8px; font-size: 1rem; }
 #vwPicker .vp-bartext { flex: 1 1 auto; min-width: 0; }
 #vwPicker .vp-bartext small { display: block; color: var(--muted); font-size: 0.85rem; }
 #vwPicker .vp-bartext b { font-size: 1.35rem; line-height: 1.2; }
@@ -106,9 +108,10 @@
 @media (max-width: 700px) { #vwTop, #vwTop .chips { flex-wrap: wrap; } }
 body.vw-picker header { margin-top: -8px; }
 body.vw-picker #startBtn, body.vw-picker #midiBtn { display: none !important; }   /* their labels are the buttons */
-/* The WARBL drawing in its own shaded box, with more room (Norm, 2026-12-30). */
-body.vw-picker .whistle { height: 184px; box-sizing: border-box; background: var(--panel); border: 1px solid var(--line);
-  border-radius: 14px; padding: 0 20px; }
+/* The WARBL drawing in its own shaded box, under its name, with more room (Norm, 2026-12-30). */
+body.vw-picker .vp-warbl { gap: 4px; }
+body.vw-picker .whistle { height: 134px; }
+body.vw-picker .panel.vp-gone { display: none; }
 /* The Instrument panel: only its drones and lip settings are left, so it shows only where there are some. */
 body.vw-picker .panel.setup { display: none; }
 body.vw-picker.drones .panel.setup, body.vw-picker.has-lip .panel.setup { display: flex; }
@@ -117,6 +120,6 @@ body.vw-picker #instPage, body.vw-picker #instDev { display: none !important; }
 body.vw-picker .vp-body { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 body.vw-picker .vp-body[hidden] { display: none; }
 body.vw-picker .vp-toggle { align-self: flex-start; }
-body.vw-picker .bench { align-items: start; }
+body.vw-picker .bench { grid-template-columns: minmax(0, 1fr); }
 /* The picker replaces the menu and the new-instrument announcements (new ones are marked on their cards). */
 body.vw-picker #newBar, body.vw-picker label.field.inst { display: none !important; }

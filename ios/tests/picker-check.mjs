@@ -209,6 +209,11 @@ checks['rows are not snapped'] = !readFileSync(path.join(here, '..', 'picker', '
   link.addEventListener('click', (e) => e.preventDefault());
   link.click();
   checks['the bar links to the page without reopening the rows'] = link.href.includes('/cornemuses/#') && all(win, '.vp-bar').length === 1;
+  checks['the bar says how to play it'] = bar.querySelector('p.vp-how').textContent === win.document.getElementById('howBands').textContent
+    && bar.querySelector('p.vp-how').textContent.startsWith('Breath:') && link.textContent.includes('how to play');
+  checks['one How to play, in the bar'] = win.document.getElementById('howBands').closest('.panel').classList.contains('vp-gone');
+  checks['the WARBL drawing has a titled box'] = win.document.querySelector('.vp-warbl > h2').textContent === 'WARBL'
+    && !!win.document.querySelector('.vp-warbl > .whistle #hole1');
   all(win, '.vp-bar button')[0].click();
   family(win, 'Duduks');
   all(win, '.vp-play button')[0].click();
