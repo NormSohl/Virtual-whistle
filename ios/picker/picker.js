@@ -154,16 +154,51 @@
   root.id = 'vwPicker';
   root.setAttribute('aria-label', 'Choose an instrument');
   // Hide sits with the page's own buttons at the top, so it takes no height from the rows.
-  const hide = button('btn ghost', 'Hide', () => { open = false; save(); render(); });
+  const hide = button('btn ghost', 'Hide', () => fold(false));
   hide.id = 'vwHide';
   hide.setAttribute('aria-expanded', 'true');
   document.querySelector('header .setup-btns').append(hide);
 
+  // Folding and unfolding slide (Norm, 2026-12-30): the rows go up into the bar and come down out of it, and the
+  // page below moves with them. No motion where the iPad's Reduce Motion is on.
+  const SLIDE = { duration: 380, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' };
+  let drawn = 0;          // counts redraws, so a slide that ends late leaves a newer drawing alone
+  let folding = false;    // while true, the page's change event doesn't redraw: fold() does
+  function fold(toOpen, change) {
+    const from = root.offsetHeight, old = root.firstElementChild;
+    const scrolls = old ? [...old.querySelectorAll('.vp-row')].map((r) => r.scrollLeft) : [];
+    root.getAnimations && root.getAnimations().forEach((a) => a.cancel());
+    open = toOpen; save();
+    folding = true;
+    if (change) change();   // the page's own handler switches the instrument
+    folding = false;
+    render();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!old || !root.animate || still) return;
+    const now = drawn, fresh = root.firstElementChild, to = root.offsetHeight;
+    root.style.overflow = 'hidden';
+    const done = () => { if (now === drawn) root.style.overflow = ''; };
+    if (toOpen) {   // the rows come down out of the bar
+      fresh.animate([{ transform: 'translateY(' + (from - to) + 'px)', opacity: 0.2 }, { transform: 'none', opacity: 1 }], SLIDE);
+      root.animate([{ height: from + 'px' }, { height: to + 'px' }], SLIDE).onfinish = done;
+    } else {        // the old rows go up and fade, then the bar appears in their place
+      root.replaceChildren(old);
+      old.querySelectorAll('.vp-row').forEach((r, i) => { r.scrollLeft = scrolls[i]; });
+      old.inert = true;
+      old.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(' + (to - from) + 'px)', opacity: 0 }],
+        { ...SLIDE, fill: 'forwards' });
+      root.animate([{ height: from + 'px' }, { height: to + 'px' }], { ...SLIDE, fill: 'forwards' }).onfinish = function () {
+        if (now !== drawn) return;
+        root.replaceChildren(fresh);
+        this.cancel();
+        done();
+        fresh.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 140 });
+      };
+    }
+  }
   function pick(k) {
-    open = false; save();
-    if (instSel.value === k) render();
-    else pickInstrument(k);   // the page's change handler runs, then ours draws the folded bar
-    window.scrollTo(0, 0);
+    fold(false, instSel.value === k ? null : () => pickInstrument(k));
   }
 
   function render(keepScroll) {
@@ -171,7 +206,10 @@
     const nowFam = fams.find((f) => f.cards.some((c) => c.versions.some((x) => x.k === inst))) || fams[0];
     const famScroll = root.querySelector('.vp-fams'), cardScroll = root.querySelector('.vp-cards');
     const at = [famScroll ? famScroll.scrollLeft : null, cardScroll ? cardScroll.scrollLeft : 0];
-    root.textContent = '';
+    const inner = el('div', 'vp-inner');
+    drawn += 1;
+    root.style.overflow = '';
+    root.replaceChildren(inner);
     hide.hidden = !open;
 
     if (!open) {
@@ -183,10 +221,10 @@
       const version = card.versions.length > 1 ? versionLabel(me.v, me.id, false).replace(/^Play( · )?/, '') : '';
       text.append(el('small', '', nowFam.label), el('b', '', (info.title || plainName(me.v.name)) + (version ? ' · ' + version : '')));
       if (vwUnderDevelopment(inst)) text.append(' ', el('span', 'vp-tag', 'Under development'));
-      const change = button('vp-btn', 'Change', () => { open = true; shown = nowFam.id; save(); render(); });
+      const change = button('vp-btn', 'Change', () => { shown = nowFam.id; fold(true); });
       change.setAttribute('aria-expanded', 'false');
       bar.append(text, change);
-      root.append(bar);
+      inner.append(bar);
       return;
     }
 
@@ -228,7 +266,7 @@
       describe(words, c.id, info);
       row.append(card);
     }
-    root.append(top, row);
+    inner.append(top, row);
 
     // Keep the rows where they were; on opening, bring the chosen family and instrument into view.
     const sel = top.querySelector('[aria-pressed="true"]'), on = row.querySelector('.vp-on');
@@ -241,6 +279,6 @@
   const bar = document.getElementById('newBar');
   bar.parentNode.insertBefore(root, bar);
   document.body.classList.add('vw-picker');
-  instSel.addEventListener('change', () => render());
+  instSel.addEventListener('change', () => { if (!folding) render(); });
   render();
 })();

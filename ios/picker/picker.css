@@ -1,5 +1,6 @@
 /* The app's instrument picker (ios/picker/picker.js). Built into the app's copy of the page by ios/sync.py. */
-#vwPicker { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+#vwPicker { display: flex; flex-direction: column; flex: 0 0 auto; min-width: 0; }
+#vwPicker .vp-inner { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 #vwPicker button { font-family: var(--display); color: var(--ink); cursor: pointer; }
 #vwPicker .vp-row { display: flex; gap: 12px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity;
   -webkit-overflow-scrolling: touch; padding: 3px; min-width: 0; }

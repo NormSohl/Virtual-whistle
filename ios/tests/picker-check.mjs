@@ -17,7 +17,8 @@ const appPage = path.join(root, 'ios', 'VirtualWoodwinds.swiftpm', 'Resources', 
 
 const checks = {};
 const errors = [];
-const load = async (file, storage) => {
+// jsdom has no animations; with `moving`, stand-ins record them and are finished by hand.
+const load = async (file, storage, moving) => {
   const dom = new JSDOM(readFileSync(file, 'utf8'), {
     url: 'https://app.test/play.html', runScripts: 'dangerously', pretendToBeVisual: true,
     beforeParse(window) {
@@ -26,6 +27,11 @@ const load = async (file, storage) => {
       window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
       window.scrollTo = () => {};
       window.URL.createObjectURL = () => 'blob:stub';
+      if (moving) {
+        window.__slides = [];
+        window.Element.prototype.animate = function (frames, opts) { const a = { el: this, frames, opts, cancel() {} }; window.__slides.push(a); return a; };
+        window.Element.prototype.getAnimations = () => [];
+      }
     },
   });
   await new Promise((r) => setTimeout(r, 300));
@@ -71,6 +77,28 @@ w.document.getElementById('vwHide').click();
 checks['Hide folds again'] = all(w, '.vp-bar').length === 1;
 checks['Hide button gone when folded'] = w.document.getElementById('vwHide').hidden;
 checks['menu and new-instrument list hidden'] = w.document.body.classList.contains('vw-picker');
+w.close();
+
+// ---- the slide when folding and unfolding
+w = await load(appPage, null, true);
+const finish = () => w.__slides.splice(0).forEach((a) => a.onfinish && a.onfinish.call(a));
+family(w, 'Three-hole pipes');
+byText([...card(w, 'Galoubet in A').querySelectorAll('.vp-play button')], 'authentic').click();
+checks['fold slides: the old rows stay while they move'] = w.__slides.length === 2 && all(w, '.vp-fam').length === 5
+  && w.eval('inst') === 'galoubetFabreMeasured';
+finish();
+checks['fold ends on the bar'] = all(w, '.vp-fam').length === 0 && all(w, '.vp-bar').length === 1
+  && all(w, '.vp-bartext b')[0].textContent === 'Galoubet in A · authentic' && w.document.getElementById('vwPicker').style.overflow === '';
+w.__slides.splice(0);
+all(w, '.vp-bar button')[0].click();
+checks['unfold slides the rows down'] = w.__slides.length === 2 && all(w, '.vp-fam').length === 5;
+finish();
+checks['unfold ends open and unclipped'] = w.document.getElementById('vwPicker').style.overflow === '' && all(w, '.vp-card.vp-on').length === 1;
+w.document.getElementById('vwHide').click();
+const late = w.__slides.splice(0);
+w.document.getElementById('instSel').dispatchEvent(new w.Event('change'));
+late.forEach((a) => a.onfinish && a.onfinish.call(a));
+checks['a slide that ends late leaves the newer drawing'] = all(w, '.vp-bar').length === 1 && all(w, '.vp-fam').length === 0;
 w.close();
 
 // ---- with private files added, as at install
