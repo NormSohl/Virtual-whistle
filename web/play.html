@@ -177,6 +177,7 @@ button.key:focus-visible, .btn:focus-visible { outline: 3px solid var(--covered)
 /* Norm 2026-12-29: parts not yet signed off say so, in the warning colour, and stay usable. */
 .dev-tag { color: var(--warn); font-weight: 600; }
 .setup .inst-dev { grid-column: 1 / -1; margin: -8px 0 0; }
+.setup .inst-source { grid-column: 1 / -1; margin: -8px 0 0; }
 .note a:hover, .sub a:hover { color: var(--ink); }
 .btn.on { background: var(--covered); border-color: var(--covered); color: var(--panel); }
 .field.drone-part { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; color: var(--muted); min-width: 0; }
@@ -240,6 +241,8 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
       <!-- Norm 2026-12-17: each instrument links to its page on sohl.com, here with its settings, not in the menu -->
       <p class="note inst-dev" id="instDev" hidden><span class="dev-tag">Under development:</span> this instrument is still being tested and may change.</p>
       <p class="note inst-page" id="instPage" hidden>About this instrument, with a great album and how to learn it: <a id="instPageLink" href="https://www.sohl.com/2026/11/30/playing-virtual-woodwind/" target="_blank" rel="noopener">read its page on sohl.com</a> <span id="pageWhere">(opens in a new tab)</span></p>
+      <!-- Norm 2026-12-29: footnote sources for borrowed and very similar instruments -->
+      <p class="note inst-source" id="instSource" hidden></p>
       <!-- Norm 2026-12-04: the WARBL's lip setting under the instrument; the lip slider is with the notes and breath -->
       <div class="field lip-only">
         <label class="field">Lip from the WARBL<select id="lipSrc">
@@ -3433,10 +3436,40 @@ function showNews() {
 saveNews(); buildInstrumentMenu(); showNews();
 // The chosen instrument's page on sohl.com (its file's meta.page), under the menu; hidden for one without a page.
 const instPage = document.getElementById('instPage'), instPageLink = document.getElementById('instPageLink');
+// Where each instrument comes from, shown under the menu (Norm 2026-12-29: "Make sure we footnote sources for borrowed
+// and very similar instruments"). Bundled files go by file id; files added from outside GitHub go by menu name. The
+// wording is Norm's approved text: change it only with them.
+const VW_SOURCES_BY_ID = [
+  [/^generation-d$/, 'my own Generation D, measured and recorded.'],
+  [/^generation-d-low-c$/, 'my Generation D, lengthened in the model for a low C.'],
+  [/^tabor-pipe-d-potter$/, 'ivory tabor pipe by Potter, Dayton C. Miller Collection, Music Division, Library of Congress, DCM 1339. Sized from its photograph.'],
+  [/^tabor-pipe-d-kennedy/, 'the Kennedy family\u2019s \u2018Bampton\u2019 pipe, Vaughan Williams Memorial Library. Measurements by Richard Sermon (Folk Music Journal, 2021).'],
+  [/^galoubet-a-fabre/, 'my own galoubet by M. Fabre of Barjols.'],
+  [/^willow-flute-c$/, 'the example flute in Bobinska and Buikis, \u201cA mathematical model for a willow flute\u201d.'],
+  [/^willow-flute-d$/, 'typical seljefl\u00f8yte sizes. The sound I\u2019m after is Styrbj\u00f6rn Bergelt\u2019s, on Tagelharpa och videfl\u00f6jt (MNW, 1979).'],
+  [/^duduk-a/, 'S. Maugeais and J.-P. Dalmont, \u201cWhat makes the duduk special\u201d, Acta Acustica 8, 60 (2024), CC BY 4.0.'],
+  [/^cornemuse-/, 'an 18th century French grande cornemuse in a private collection, from my measurements. Tone compared with Blanchard and Montbel, Cornemuses (Hexagone 883 038, 1980), track 6.'],
+];
+const VW_SOURCES_BY_NAME = [
+  [/^Treble shawm/, 'treble shawm, Kunsthistorisches Museum, Vienna, no. 8563, from a measured drawing in a private source.'],
+  [/^Alto shawm/, 'alto shawm, Bassano, about 1550, Musical Instruments Museum (MIM), Brussels, no. 2326, from a measured drawing in a private source.'],
+  [/^Tenor shawm/, 'a modern Moeck-Steinkopf tenor, from a drawing in a private source, scaled to the length Michael Praetorius shows (1620).'],
+  [/^Bass shawm/, 'bass shawm, Nuremberg, no. MI 97, from a measured drawing in a private source.'],
+  [/^Great bass shawm/, 'a reconstruction, the Nuremberg bass (MI 97) made larger, near the length of the great bass in Prague, no. 480.'],
+  [/ sax$/, 'a reconstruction from published measurements (Chen, Smith and Wolfe; Petersen and others; Jensch and Grothe). Finger holes are estimates. Saxophone pictures and museum saxophones are for illustration only and did not provide measurements for these instruments.'],
+];
+function vwSource(k) {
+  const id = Object.keys(VW_PAGE_KEYS).find((f) => VW_PAGE_KEYS[f] === k) || k;
+  const hit = VW_SOURCES_BY_ID.find(([m]) => m.test(id)) || VW_SOURCES_BY_NAME.find(([m]) => m.test(VW_INSTRUMENTS[k].name));
+  return hit ? hit[1] : '';
+}
 function showInstrumentPage() {
   const url = VW_INSTRUMENTS[inst].page || '';
   instPage.hidden = !url;
   if (url) instPageLink.href = url;
+  const source = vwSource(inst), sourceLine = document.getElementById('instSource');
+  sourceLine.hidden = !source;
+  sourceLine.textContent = source ? 'Source: ' + source : '';
   document.getElementById('howPage').hidden = !url;
   document.getElementById('howName').textContent = VW_INSTRUMENTS[inst].name;
   if (url) document.getElementById('howLink').href = url;
