@@ -7004,13 +7004,15 @@ const PICTURES = {"cornemuse-tile":["pictures/cornemuse-tile.webp?v=7d30bd0f",15
   const SITE = 'https://www.sohl.com/2026/11/30/playing-virtual-woodwind/';
   const PAGES = { 'shawm-treble': SITE + 'shawms/#treble-shawm', 'shawm-alto': SITE + 'shawms/#alto-shawm',
     'shawm-tenor': SITE + 'shawms/#tenor-shawm', 'shawm-bass': SITE + 'shawms/#bass-shawm' };
-  const ORDER = ['generation-d', 'generation-d-low-c', 'copeland-d', 'tabor-pipe-d-kennedy', 'galoubet-a-fabre', 'tabor-pipe-d-potter',
+  const ORDER = ['generation-d', 'copeland-d', 'tabor-pipe-d-kennedy', 'galoubet-a-fabre', 'tabor-pipe-d-potter',
     'shawm-treble', 'shawm-alto', 'shawm-tenor', 'shawm-bass',
     'sax-c-soprano', ...(APP.sopranos || []), 'sax-alto', 'sax-tenor', 'sax-baritone',
     'cornemuse-23-c', 'cornemuse-16-g', 'duduk-a', 'duduk-a-extended', 'willow-flute-d', 'willow-flute-c'];
 
   const idOf = (k) => Object.keys(VW_PAGE_KEYS).find((f) => VW_PAGE_KEYS[f] === k) || k;
-  const groupOf = (id) => id.replace(/-(ramp|440|466|authentic|equal)(?=-|$)/g, '');
+  // the Generation D extended to low C is a second button on the Generation D card (Norm, 2026-12-31: "Can it just be
+  // a second button on the regular generation card")
+  const groupOf = (id) => id.replace(/-(ramp|440|466|authentic|equal)(?=-|$)/g, '').replace(/^generation-d-low-c$/, 'generation-d');
   function familyOf(v, id) {
     const folder = (v.folder || [])[0] || '';
     if (/^shawm/.test(id) || /shawm/i.test(folder)) return 'shawms';
@@ -7021,6 +7023,7 @@ const PICTURES = {"cornemuse-tile":["pictures/cornemuse-tile.webp?v=7d30bd0f",15
   // What a card's button says for one of its versions.
   function versionLabel(v, id, alone) {
     const parts = [];
+    if (id === 'generation-d-low-c') parts.push('extended to low C');
     if (/-ramp(-|$)/.test(id)) parts.push('breath ramp');
     if (/-466$/.test(id)) parts.push('A 466');
     else if (/-440$/.test(id) || /\bA 440\b/.test(v.name)) parts.push('A 440');

@@ -216,3 +216,4 @@ One line each: date, decision, reason.
   nothing tuned; listed as under development. See data/copeland_d/README.md.
 - 2026-12-31 (Norm: "Add the Copeland", "Has the wrong picture still"): the tuned Copeland D is in the iPad app, with the whistle pictures on its own card. The folded bar no longer borrows the Whistles family picture (the Copeland) for another whistle; Generation D shows none until there is a photo of it.
 - 2026-12-31 (Norm: "Yes, add it"): Generation D has its own picture in the picker, made from his three photos of the whistle (front, side, back), lengths set to his measurements, with the cm scale.
+- 2026-12-31 (Norm: "Can it just be a second button on the regular generation card"): the Generation D extended to low C is the second button on the Generation D card, not a card of its own.
