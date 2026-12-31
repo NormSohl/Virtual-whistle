@@ -12,6 +12,8 @@ instruments themselves are not redrawn, and the published pictures are not touch
 A picture that is not on sohl.com yet is made straight from its finished hero, and only that one is rebuilt:
     python3 web/picker/make_pictures.py <sohl-com>/static/images/2026/12/vw pipe-potter=<potter-hero-cm.png>
 (pipe-potter: our own drawing of the Potter pipe, 2026-12-30.)
+To rebuild only some published pictures, name them (cards and family tiles):
+    python3 web/picker/make_pictures.py <sohl-com>/static/images/2026/12/vw shawm-treble shawm-family
 """
 import sys
 from pathlib import Path
@@ -22,7 +24,8 @@ from scipy import ndimage
 
 SRC = Path(sys.argv[1])
 OUT = Path(__file__).resolve().parent / "img"
-EXTRA = dict(arg.split("=", 1) for arg in sys.argv[2:])      # name=hero file, for unpublished pictures
+EXTRA = dict(arg.split("=", 1) for arg in sys.argv[2:] if "=" in arg)      # name=hero file, for unpublished pictures
+ONLY = [arg for arg in sys.argv[2:] if "=" not in arg]
 CARDS = ["whistle", "galoubet", "pipe-kennedy", "pipe-manning", "shawm-treble", "shawm-alto", "shawm-tenor",
          "shawm-bass", "cornemuse", "duduk", "willow"]
 TILES = ["whistle", "galoubet", "shawm-family", "cornemuse", "duduk", "willow"]
@@ -30,7 +33,7 @@ CLOSEUPS = ["whistle-mark", "galoubet-mark"]
 CARD_H, TILE_H = 1200, 1200                     # pixels: twice the size on an 11-inch iPad, rows 3/4 of its height
 INK = (122, 118, 108)                           # the scale's ink: reads on white and on black
 LIFT = {"willow": 0.55, "willow-tile": 0.55, "pipe-manning": 0.68}   # dark instruments: gamma for the copy on black
-SCALE_FROM = {"cornemuse": 0.935}               # the scale bar is right of this share of the width (else 0.865)
+SCALE_FROM = {"cornemuse": 0.935, "shawm-treble": 0.885}               # the scale bar is right of this share of the width (else 0.865)
 
 
 def load(name):
@@ -78,6 +81,11 @@ def matte(a, coef, name):
                 xs = np.nonzero(solid[y])[0]
                 if len(xs) > w * 0.15:
                     filled[y, xs[0]:xs[-1] + 1] = True
+        alpha = np.maximum(alpha, ndimage.binary_erosion(filled, iterations=1).astype(float))
+    if name.startswith("shawm"):                # the shine (2026-12-30) can match the backdrop: close it up, not the drilled holes' edges
+        filled = ndimage.binary_fill_holes(ndimage.binary_closing(np.pad(solid, 20), iterations=3))[20:-20, 20:-20]
+        split = int(w * SCALE_FROM.get(name, 0.865))
+        filled[:, split:] = False
         alpha = np.maximum(alpha, ndimage.binary_erosion(filled, iterations=1).astype(float))
     alpha[~ndimage.binary_dilation(alpha > 0.5, iterations=3)] = 0      # no specks in the backdrop
     return bg, alpha
@@ -163,9 +171,13 @@ def main():
             save(make(n, CARD_H, True), n)
         return
     for n in CARDS:
-        save(make(n, CARD_H, True), n)
+        if not ONLY or n in ONLY:
+            save(make(n, CARD_H, True), n)
     for n in TILES:
-        save(make(n, TILE_H, False), n + "-tile")
+        if not ONLY or n in ONLY:
+            save(make(n, TILE_H, False), n + "-tile")
+    if ONLY:
+        return
     studio = fit(load("galoubet"))              # close-ups fill their frame, so borrow the backdrop's strengths
     for n in CLOSEUPS:
         save(make(n, CARD_H, False, studio), n)
