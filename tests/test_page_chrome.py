@@ -40,6 +40,7 @@ def page_url(tmp_path_factory):
     out = tmp_path_factory.mktemp("site")
     subprocess.run([sys.executable, str(ROOT / "web/build.py")], check=True, capture_output=True)
     shutil.copy(ROOT / "web/play.html", out / "index.html")
+    shutil.copytree(ROOT / "web/picker/img", out / "pictures")
     handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(out))
     handler.log_message = lambda *a: None
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)

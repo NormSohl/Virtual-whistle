@@ -200,8 +200,202 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
 @media (max-width: 720px) { .midi-grid, .midi-grid.motion { grid-template-columns: 1fr 1fr; } .midi-grid .wide { grid-column: 1 / -1; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
+<style>
+/* The instrument picker (web/picker/picker.js), built into the page by web/build.py; the iPad app has the same page.
+   Sized for an iPad first; phones, short windows and large screens have their own rules at the end. */
+/* until the picker has run, only the title shows */
+body.vw-wait .wrap > :not(header) { visibility: hidden; }
+#vwPicker { display: flex; flex-direction: column; flex: 0 0 auto; min-width: 0; }
+#vwPicker .vp-inner { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+/* Each row is three quarters of the screen's height (Norm, 2026-12-30: "Top row is not 3/4 screen size, it should be").
+   Picking a family cuts the family row to about its top quarter and scrolls it up under the top bar, so that the
+   instrument row is all in view under it. */
+#vwPicker { --vp-fam: max(75vh, 500px); --vp-card: max(75vh, 500px); }
+#vwPicker button { font-family: var(--display); color: var(--ink); cursor: pointer; }
+/* No scroll snapping: it stops a flick short (Norm, 2026-12-30: "Scrolling dampens too fast, should feel more like
+   an iPad"), so the rows keep the iPad's own glide. */
+#vwPicker .vp-row { display: flex; gap: 12px; overflow-x: auto; overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch; padding: 3px; min-width: 0;
+  scrollbar-width: none; }   /* the arrows show there is more; a computer's scroll bar would cover the pictures */
+#vwPicker .vp-row::-webkit-scrollbar { display: none; }
+#vwPicker .vp-row > * { flex: 0 0 auto; }
+/* faint arrows at a row's edges while there is more that way; grey with a white chevron reads on white and on black */
+#vwPicker .vp-scroll { position: relative; min-width: 0; }
+#vwPicker .vp-arrow { position: absolute; top: 50%; transform: translateY(-50%); z-index: 2; width: 44px; height: 72px;
+  display: flex; align-items: center; justify-content: center; padding: 0; border-radius: 12px;
+  background: rgba(110, 118, 114, 0.42); border: 1px solid rgba(255, 255, 255, 0.28); }
+#vwPicker .vp-arrow[hidden] { display: none; }
+#vwPicker .vp-left { left: 4px; }
+#vwPicker .vp-right { right: 4px; }
+#vwPicker .vp-arrow svg { width: 30px; height: 30px; fill: none; stroke: #fff; stroke-width: 2.5; stroke-linecap: round;
+  stroke-linejoin: round; filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.55)); }
+/* The pictures are transparent (make_pictures.py): on a soft white in light mode, on black in dark mode (Norm,
+   2026-12-30). Their heights are set here and their widths follow, so nothing is padded out or shrunk. */
+#vwPicker .vp-pic { display: flex; justify-content: center; flex: 0 0 auto; border-radius: 9px; overflow: hidden;
+  background: radial-gradient(ellipse 85% 85% at 50% 30%, #f6f3ec, #d6d1c6); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) #vwPicker .vp-pic { background: #000; } }
+:root[data-theme="dark"] #vwPicker .vp-pic { background: #000; }
+#vwPicker img { display: block; width: auto; max-width: none; -webkit-user-drag: none; pointer-events: none; }
+#vwPicker .vp-nopic { align-items: center; color: #7d796f; font-size: 0.95rem; font-weight: 400; }
+/* The family row: the name on top, so that it still shows when the instruments have moved up over the pictures and
+   only the top quarter is left. */
+#vwPicker .vp-fams { height: calc(var(--vp-fam) + 6px); align-items: flex-start; overflow-y: hidden;
+  transition: height 380ms cubic-bezier(0.4, 0, 0.2, 1); }
+#vwPicker .vp-fams.vp-peek { height: calc(var(--vp-fam) / 4 - 4px); }   /* a little under, to leave room for the top bar */
+#vwPicker .vp-fam { height: var(--vp-fam); min-width: 140px; background: var(--panel); border: 2px solid var(--line); border-radius: 12px;
+  padding: 0; display: flex; flex-direction: column; align-items: stretch; overflow: hidden; font-size: 1.1rem; font-weight: 600; text-align: center; }
+#vwPicker .vp-fam[aria-pressed="true"] { border-color: var(--covered); border-width: 4px; font-weight: 700; }
+#vwPicker .vp-name { display: flex; justify-content: center; align-items: baseline; gap: 6px; height: 30px; line-height: 30px;
+  padding: 0 8px; white-space: nowrap; flex: 0 0 auto; }
+#vwPicker .vp-fam .vp-pic { height: calc(var(--vp-fam) - 34px); border-radius: 0 0 9px 9px; }
+#vwPicker .vp-fam img { height: calc(var(--vp-fam) - 34px); }
+#vwPicker .vp-fam .vp-nopic { width: calc((var(--vp-fam) - 34px) * 0.42); }   /* as wide as the other tall pictures */
+@media (prefers-reduced-motion: reduce) { #vwPicker .vp-fams { transition: none; } }
+#vwPicker .vp-cards { align-items: stretch; }
+/* a card: its pictures, tall, with the words beside them */
+#vwPicker .vp-card { height: var(--vp-card); box-sizing: border-box; background: var(--panel); border: 2px solid var(--line);
+  border-radius: 14px; padding: 10px; display: flex; gap: 14px; align-items: flex-start; }
+#vwPicker .vp-card.vp-on { border-color: var(--covered); border-width: 4px; }
+#vwPicker .vp-pics { display: flex; gap: 8px; }
+#vwPicker .vp-pics .vp-pic { height: calc(var(--vp-card) - 28px); }
+#vwPicker .vp-pics img { height: calc(var(--vp-card) - 28px); }
+#vwPicker .vp-pics .vp-nopic { width: 160px; }
+#vwPicker .vp-words { width: 240px; align-self: stretch; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; min-height: 0; }
+#vwPicker .vp-words > * { flex: 0 0 auto; }
+#vwPicker h3 { font-size: 1.35rem; margin: 2px 0 0; line-height: 1.2; }
+#vwPicker p { margin: 0; font-size: 0.95rem; line-height: 1.35; }
+#vwPicker p.vp-sub { font-weight: 700; margin-top: 4px; }
+#vwPicker .vp-src { color: var(--muted); font-size: 0.85rem; }
+#vwPicker .vp-page { align-self: flex-start; display: inline-block; padding: 8px 0; color: var(--covered);
+  font-size: 1rem; font-weight: 600; text-underline-offset: 2px; }
+#vwPicker .vp-bar .vp-page { display: table; padding: 10px 0 4px; }
+#vwPicker .vp-srcbtn { align-self: flex-start; background: none; border: 0; padding: 6px 0; color: var(--covered); font-size: 0.95rem; font-weight: 600; }
+#vwPicker .vp-play { display: flex; flex-direction: column; gap: 8px; }
+#vwPicker .vp-play button { min-height: 46px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); font-size: 1.05rem; font-weight: 600; }
+#vwPicker .vp-play button[aria-pressed="true"] { background: var(--covered); border-color: var(--covered); color: var(--bg); }
+#vwPicker .vp-tags { display: flex; gap: 6px; flex-wrap: wrap; }
+#vwPicker .vp-tags:empty { display: none; }
+#vwPicker .vp-tag { font-size: 0.8rem; font-weight: 600; color: var(--warn); }
+#vwPicker .vp-tag.vp-new { color: var(--reg2); }
+/* the folded bar, "now playing": twice the height it was, with how to play it (Norm, 2026-12-30) */
+#vwPicker .vp-bar { display: flex; align-items: center; gap: 14px; background: var(--panel); border: 1px solid var(--covered);
+  border-radius: 12px; padding: 8px 10px; min-height: 180px; box-sizing: border-box; flex-wrap: wrap; }
+#vwPicker .vp-bar .vp-pic { height: 160px; border-radius: 6px; }
+#vwPicker .vp-bar img { height: 160px; max-width: 240px; object-fit: contain; }
+#vwPicker .vp-bartext p.vp-how { margin-top: 8px; font-size: 1rem; }
+/* the breath bar: the breath pad's bands, and the breath filling up from the bottom */
+#vwPicker .vp-blow { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: 0 0 76px; }
+#vwPicker .vp-note { font-size: 1.5rem; line-height: 28px; height: 28px; white-space: nowrap; }
+#vwPicker .vp-breath { position: relative; width: 76px; height: 128px; overflow: hidden; border-radius: 8px;
+  border: 1px solid var(--muted); background: var(--bg); cursor: crosshair; touch-action: none; -webkit-touch-callout: none; }
+#vwPicker .vp-band { position: absolute; left: 0; right: 0; }
+#vwPicker .vp-band.r1 { background: color-mix(in srgb, var(--reg1) 38%, transparent); }
+#vwPicker .vp-band.r2 { background: color-mix(in srgb, var(--reg2) 44%, transparent); }
+/* the cornemuses' overblow band, which the page leaves unpainted: the second octave is up there */
+#vwPicker .vp-band.r3, #pad .band.r3 { background: color-mix(in srgb, var(--warn) 30%, transparent); }
+#vwPicker .vp-fill { position: absolute; left: 0; right: 0; bottom: 0; height: 0;
+  background: color-mix(in srgb, var(--ink) 32%, transparent); box-shadow: 0 -3px 0 var(--ink); }
+#vwPicker .vp-bartext { flex: 1 1 220px; min-width: 0; }
+#vwPicker .vp-bartext small { display: block; color: var(--muted); font-size: 0.85rem; }
+#vwPicker .vp-bartext b { font-size: 1.35rem; line-height: 1.2; }
+#vwPicker .vp-btn { flex: 0 0 auto; min-width: 110px; min-height: 44px; border-radius: 9px; border: 1px solid var(--line);
+  background: var(--bg); font-size: 1.05rem; font-weight: 600; }
+/* The top bar: the name, and the status labels that are also the buttons. It stays at the top while the page scrolls.
+   One line: a long WARBL or MIDI status is cut short, so the bar never grows over the rows. */
+#vwTop { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 2px 0; background: var(--bg); }
+#vwTop h1 { flex: 0 0 auto; }
+#vwTop .chips { flex: 0 1 auto; min-width: 0; flex-wrap: nowrap; align-items: center; justify-content: flex-end; }
+#vwTop .chips > * { flex: 0 0 auto; display: block; box-sizing: border-box; min-height: 36px; line-height: 26px; padding: 4px 14px;
+  white-space: nowrap; }
+#vwTop .chips > [hidden] { display: none; }
+#vwTop #midiChip, #vwTop #midiOutChip { flex: 0 1 auto; min-width: 9em; overflow: hidden; text-overflow: ellipsis; }
+/* the ones that can be tapped look like buttons; a dot fills, and the button with it, when its thing is on */
+#vwTop button { cursor: pointer; color: var(--ink); border-color: var(--muted); font-weight: 500; }
+#vwTop button.on { background: var(--covered); border-color: var(--covered); color: var(--bg); }
+#vwTop button.err { color: var(--warn); border-color: var(--warn); }
+#vwTop button:not(#vwHide):not(#vwDelay)::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px;
+  border-radius: 50%; border: 1.5px solid currentColor; }
+#vwTop button.on:not(#vwHide):not(#vwDelay)::before { background: currentColor; }
+#vwTop button:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
+body.vw-picker header { margin-top: -8px; }
+body.vw-picker #startBtn, body.vw-picker #midiBtn { display: none !important; }   /* their labels are the buttons */
+/* The WARBL drawing in its own shaded box, under its name, with more room (Norm, 2026-12-30). */
+body.vw-picker .vp-warbl { gap: 4px; }
+body.vw-picker .whistle { height: 134px; }
+body.vw-picker .panel.vp-gone { display: none; }
+/* The Instrument panel is gone; its lip and drone controls are in the folded bar, along the bottom, where the
+   instrument has them. */
+body.vw-picker .panel.setup { display: none; }
+#vwPicker .vp-controls { display: none; flex: 1 1 100%; flex-wrap: wrap; align-items: flex-end; gap: 14px 28px;
+  border-top: 1px solid var(--line); padding-top: 10px; }
+body.drones #vwPicker .vp-controls, body.has-lip #vwPicker .vp-controls { display: flex; }
+#vwPicker .vp-controls > .lip-only { flex: 1 1 420px; flex-wrap: wrap; align-items: flex-end; gap: 8px 20px; font-size: 0.8rem;
+  color: var(--muted); }
+#vwPicker .vp-controls > .drones { flex: 1 1 360px; min-width: 0; }
+#vwPicker .vp-controls > .lip-play { flex: 1 1 100%; }   /* the lip slider, over the lip's settings */
+/* Settings folds like MIDI out. */
+body.vw-picker .vp-body { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+body.vw-picker .vp-body[hidden] { display: none; }
+body.vw-picker .vp-toggle { align-self: flex-start; }
+body.vw-picker .bench { grid-template-columns: minmax(0, 1fr); }
+/* The picker replaces the menu and the new-instrument announcements (new ones are marked on their cards). */
+body.vw-picker #newBar, body.vw-picker label.field.inst { display: none !important; }
+
+/* With a mouse, what can be pressed answers before it is. */
+@media (hover: hover) {
+  #vwPicker .vp-fam:hover, #vwPicker .vp-play button:hover, #vwPicker .vp-btn:hover, #vwTop button:hover { border-color: var(--covered); }
+  #vwPicker .vp-arrow:hover { background: rgba(80, 88, 84, 0.75); }
+}
+#vwPicker button:focus-visible, #vwPicker .vp-breath:focus-visible { outline: 3px solid var(--covered); outline-offset: -3px; }
+
+/* A browser's own bars come and go: measure the screen with them showing. */
+@supports (height: 1svh) { #vwPicker { --vp-fam: max(75svh, 500px); --vp-card: max(75svh, 500px); } }
+/* A large computer screen: more of each row in view, and pictures no larger than they are sharp. */
+@media (min-width: 1400px) { body.vw-picker .wrap { max-width: 1360px; } }
+@media (min-height: 1200px) { #vwPicker { --vp-fam: 900px; --vp-card: 900px; } }
+/* A short window, or a phone on its side: rows that fit it. */
+@media (max-height: 600px) and (min-width: 701px) { #vwPicker { --vp-fam: max(80vh, 270px); --vp-card: max(80vh, 270px); } }
+
+/* A phone, or a narrow window: about two and a half families across; once one is picked, its card fills the width,
+   with the words under the picture. */
+@media (max-width: 700px) {
+  #vwPicker { --vp-fam: clamp(260px, 52vh, 420px); --vp-card: auto; --vp-shot: clamp(200px, 40vh, 340px); }
+  #vwPicker .vp-fam { min-width: 118px; max-width: 78vw; font-size: 1rem; }
+  #vwPicker .vp-fam img { max-width: 100%; object-fit: contain; }
+  #vwPicker .vp-card { width: min(84vw, 420px); flex-direction: column; gap: 10px; }
+  #vwPicker .vp-pics { width: 100%; justify-content: center; }
+  #vwPicker .vp-pics .vp-pic { height: var(--vp-shot); flex: 0 1 auto; min-width: 0; }
+  #vwPicker .vp-pics img { height: var(--vp-shot); max-width: 100%; object-fit: contain; }
+  #vwPicker .vp-words { width: 100%; overflow-y: visible; }
+  #vwPicker h3 { font-size: 1.2rem; }
+  /* The folded bar: the breath bar at the left for one thumb, the words beside it, Back in the corner. The picture gives
+     way, so that the breath bar and the holes under it are on the screen together. */
+  #vwPicker .vp-bar { position: relative; display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: start; gap: 10px 12px; min-height: 0; }
+  #vwPicker .vp-bar .vp-pic { display: none; }
+  #vwPicker .vp-blow { width: 84px; }
+  #vwPicker .vp-breath { width: 84px; height: 190px; }
+  #vwPicker .vp-btn { position: absolute; top: 8px; right: 10px; min-width: 72px; }
+  #vwPicker .vp-bartext small, #vwPicker .vp-bartext b { display: block; padding-right: 82px; }
+  #vwPicker .vp-bartext b { font-size: 1.15rem; min-height: 28px; }
+  #vwPicker .vp-bartext p.vp-how { font-size: 0.9rem; }
+  #vwPicker .vp-controls { grid-column: 1 / -1; }
+  #vwPicker .vp-controls > .lip-only, #vwPicker .vp-controls > .drones { flex-basis: 100%; }
+  /* The top bar: the name over one line of labels. MIDI out and the delay are in their own panels further down. */
+  #vwTop { flex-direction: column; align-items: stretch; gap: 4px; }
+  #vwTop h1 { font-size: 1.25rem; line-height: 1.2; }
+  #vwTop .chips { justify-content: flex-start; gap: 6px; }
+  #vwTop .chips > * { padding: 4px 10px; letter-spacing: 0; }
+  #vwTop #midiChip { min-width: 0; }
+  #vwTop #midiOutChip, #vwTop #vwDelay { display: none; }
+}
+</style>
 
 <div class="wrap">
+  <!-- The picker (web/picker) redraws the top of the page once the scripts below have run: until then only the title shows,
+       so the older layout doesn't flash by. Should the picker not start, the page works as it did before. -->
+  <script>document.body.classList.add('vw-picker', 'vw-wait');
+    addEventListener('load', () => { if (!document.getElementById('vwPicker')) document.body.classList.remove('vw-picker', 'vw-wait'); });</script>
   <header>
     <div>
       <h1>Virtual Woodwinds</h1>
@@ -6266,4 +6460,522 @@ const VW_INSTALL_REPORT = (typeof VW_BUILTIN_FILES !== 'undefined' && typeof VW_
   ? vwInstallInstruments(VW_INSTRUMENTS, VW_BUILTIN_FILES, vwExtraFiles()) : { used: {}, problems: [], older: [] };
 
 if (typeof module !== 'undefined') module.exports = { VW_SENSORS, VW_ENGINE_VERSION, VW_SCHEMA, VW_MODELS, VW_PAGE_KEYS, VW_MIN_MODEL_RATE, vwCurve, vwBreathFn, vwBreathInverse, vwCheckInstrument, vwOlderFile, vwFolder, vwPage, vwNews, vwPageEntry, vwInstallInstruments, vwExtraFiles, VW_INSTALL_REPORT, vwChartPattern, vwDudukHolePattern, vwNativeDuduk, vwNativeCornemuse };
+</script>
+
+<script>
+const PICTURES = {"cornemuse-tile":["pictures/cornemuse-tile.webp?v=2d76f43a",1531,1200],"cornemuse":["pictures/cornemuse.webp?v=678cf820",1630,1200],"duduk-tile":["pictures/duduk-tile.webp?v=c32d0bba",503,1200],"duduk":["pictures/duduk.webp?v=555090dd",558,1200],"galoubet-mark":["pictures/galoubet-mark.webp?v=0a406d8b",576,1200],"galoubet-tile":["pictures/galoubet-tile.webp?v=f08317e0",503,1200],"galoubet":["pictures/galoubet.webp?v=569e48ce",536,1200],"pipe-kennedy":["pictures/pipe-kennedy.webp?v=bf6a7aa1",517,1200],"pipe-manning-dark":["pictures/pipe-manning-dark.webp?v=b239fa54",574,1200],"pipe-manning":["pictures/pipe-manning.webp?v=5d0caf9f",574,1200],"pipe-potter":["pictures/pipe-potter.webp?v=5c89d577",531,1200],"shawm-alto":["pictures/shawm-alto.webp?v=26b9d447",779,1200],"shawm-bass":["pictures/shawm-bass.webp?v=409f2916",697,1200],"shawm-family-tile":["pictures/shawm-family-tile.webp?v=ba0525fa",616,1200],"shawm-tenor":["pictures/shawm-tenor.webp?v=499cd1e0",725,1200],"shawm-treble":["pictures/shawm-treble.webp?v=f030e2f2",821,1200],"whistle-mark":["pictures/whistle-mark.webp?v=8d93dc3f",484,1200],"whistle-tile":["pictures/whistle-tile.webp?v=bca1de3e",504,1200],"whistle":["pictures/whistle.webp?v=bca1de3e",504,1200],"willow-dark":["pictures/willow-dark.webp?v=09da368b",503,1200],"willow-tile-dark":["pictures/willow-tile-dark.webp?v=7075c468",503,1200],"willow-tile":["pictures/willow-tile.webp?v=ffd1f6be",503,1200],"willow":["pictures/willow.webp?v=b6918b46",503,1200]};
+// The instrument picker (Norm, 2026-12-30): "a top row of all families, scrollable, only one selection at a time, with
+// the second row individual instruments and their descriptions, also scrollable if needed", and the rows fold away
+// while playing. First made for the iPad app; web/build.py now builds it into the page, and ios/sync.py carries it into
+// the app's copy with the pictures built in.
+// It drives the page's own menu (instSel), so settings, rooms, drones and the engines behave as before.
+// PICTURES (name -> [address, width, height]) is defined ahead of this file by the build.
+// VW_PICKER_APP is the iPad app's own addition (ios/picker-app.js): picture sources, not shown on the public page
+// until Norm has reviewed them.
+(() => {
+  'use strict';
+  const STATE_KEY = 'vw.picker';
+  const APP = window.VW_PICKER_APP || {}, SOURCES = APP.sources || {};
+
+  // Captions as published on sohl.com (Norm's wording). An instrument without one shows none.
+  const FAMILIES = [
+    { id: 'whistles', label: 'Whistles', pic: 'whistle' },
+    { id: 'pipes', label: 'Three-hole pipes', pic: 'galoubet' },
+    { id: 'shawms', label: 'Shawms', pic: 'shawm-family' },
+    { id: 'sax', label: 'Saxophones', pic: null },
+    { id: 'cornemuses', label: 'Cornemuses', pic: 'cornemuse' },
+    { id: 'duduks', label: 'Duduks', pic: 'duduk' },
+    { id: 'willow', label: 'Willow flutes', pic: 'willow' },
+  ];
+  // A card about the family's picture, ahead of its instruments, where the picture is none of them.
+  const ABOUT = {
+    whistles: { title: 'Copeland whistle', pics: ['whistle', 'whistle-mark'],
+      text: 'A silver conical whistle in the Clarke tradition, made in Philadelphia. The close-up shows its window and maker’s mark. This instrument is in development but will be available shortly.' },
+    cornemuses: { title: 'Inlaid cornemuse', pics: ['cornemuse'],
+      text: 'A 3D model of the pipes and bag of a cornemuse by the great maker Jean Sautivet: plum wood inlaid with pewter, the chanter inscribed “Sautivet 1844”. The chanter voices are modeled on a different, older instrument.' },
+    duduks: { title: 'Balaban', pics: ['duduk'],
+      text: 'Drawn after a balaban, the duduk’s close relative, with a smaller reed and a slightly wider body. It is not one of the two duduk voices.' },
+  };
+  // Per card (the instrument id without its pitch and tuning endings).
+  const CARDS = {
+    'tabor-pipe-d-kennedy': { title: 'Kennedy “Bampton” pipe', pics: ['pipe-kennedy', 'pipe-manning'],
+      text: 'A three-hole tabor pipe from Bampton, 305 mm long.',
+      more: { title: 'Manning pipe (right)',
+        text: 'A second pipe from Bampton, thought destroyed in 1940. It was never measured, so it is assumed to match the Kennedy pipe, and one voice stands for both.' } },
+    'galoubet-a-fabre': { title: 'Galoubet in A', pics: ['galoubet', 'galoubet-mark'],
+      text: 'The three-hole pipe of Provence, made by M. Fabre of Barjols. The close-up shows the window and maker’s stamp.' },
+    'tabor-pipe-d-potter': { title: 'Ivory tabor pipe in D, by Potter', pics: ['pipe-potter'] },
+    'willow-flute-d': { title: 'Willow flute in D', pics: ['willow'],
+      text: 'A 3D model of a Norwegian bark flute (seljefløyte), at the 565 mm length of the D voice.' },
+    'shawm-treble': { title: 'Treble shawm', pics: ['shawm-treble'], text: 'The smallest of the four, about 66 cm.' },
+    'shawm-alto': { title: 'Alto shawm', pics: ['shawm-alto'], text: 'About 75 cm.' },
+    'shawm-tenor': { title: 'Tenor shawm', pics: ['shawm-tenor'], text: 'About 133 cm.' },
+    'shawm-bass': { title: 'Bass shawm', pics: ['shawm-bass'], text: 'About 183 cm.' },
+  };
+  // Each card and the folded bar link to the instrument's page on sohl.com (Norm, 2026-12-30: the Instrument panel
+  // "can be replaced by putting the instrument link in the instrument selection block. And the link should be in all
+  // regular instrument blocks too"). The instrument files name their pages; these are for ones that may not.
+  const SITE = 'https://www.sohl.com/2026/11/30/playing-virtual-woodwind/';
+  const PAGES = { 'shawm-treble': SITE + 'shawms/#treble-shawm', 'shawm-alto': SITE + 'shawms/#alto-shawm',
+    'shawm-tenor': SITE + 'shawms/#tenor-shawm', 'shawm-bass': SITE + 'shawms/#bass-shawm' };
+  const ORDER = ['generation-d', 'generation-d-low-c', 'tabor-pipe-d-kennedy', 'galoubet-a-fabre', 'tabor-pipe-d-potter',
+    'shawm-treble', 'shawm-alto', 'shawm-tenor', 'shawm-bass',
+    'sax-c-soprano', ...(APP.sopranos || []), 'sax-alto', 'sax-tenor', 'sax-baritone',
+    'cornemuse-23-c', 'cornemuse-16-g', 'duduk-a', 'duduk-a-extended', 'willow-flute-d', 'willow-flute-c'];
+
+  const idOf = (k) => Object.keys(VW_PAGE_KEYS).find((f) => VW_PAGE_KEYS[f] === k) || k;
+  const groupOf = (id) => id.replace(/-(ramp|440|466|authentic|equal)(?=-|$)/g, '');
+  function familyOf(v, id) {
+    const folder = (v.folder || [])[0] || '';
+    if (/^shawm/.test(id) || /shawm/i.test(folder)) return 'shawms';
+    if (/^sax/.test(id) || /sax/i.test(folder)) return 'sax';
+    if (/^Cornemuses/.test(folder)) return 'cornemuses';
+    return { 'Whistles': 'whistles', 'Three-hole pipes': 'pipes', 'Duduks': 'duduks', 'Overtone flutes': 'willow' }[folder] || folder || 'Other';
+  }
+  // What a card's button says for one of its versions.
+  function versionLabel(v, id, alone) {
+    const parts = [];
+    if (/-ramp(-|$)/.test(id)) parts.push('breath ramp');
+    if (/-466$/.test(id)) parts.push('A 466');
+    else if (/-440$/.test(id) || /\bA 440\b/.test(v.name)) parts.push('A 440');
+    if (/-equal$/.test(id)) parts.push('equal tempered');
+    if (/-authentic$/.test(id)) parts.push('authentic');
+    if (alone) return 'Play';
+    return parts.length ? 'Play · ' + parts.join(', ') : 'Play';
+  }
+  const plainName = (name) => name.replace(/ \((A 4\d\d|English fingering|French fingering)\)/g, '')
+    .replace(/, (A 440|old pitch|breath ramp|authentic|equal tempered)\b/g, '').replace(/ \(A 4\d\d\)/g, '');
+
+  // The families with the instruments here now (bundled, downloaded and built in at install).
+  function catalog() {
+    const fams = new Map(FAMILIES.map((f) => [f.id, { ...f, cards: new Map() }]));
+    for (const [k, v] of Object.entries(VW_INSTRUMENTS)) {
+      const id = idOf(k), fid = familyOf(v, id), gid = groupOf(id);
+      if (!fams.has(fid)) fams.set(fid, { id: fid, label: fid, pic: null, cards: new Map() });
+      const cards = fams.get(fid).cards;
+      if (!cards.has(gid)) cards.set(gid, { id: gid, versions: [] });
+      cards.get(gid).versions.push({ k, v, id });
+    }
+    const rank = (id) => { const i = ORDER.indexOf(id); return i < 0 ? ORDER.length : i; };
+    const out = [...fams.values()].filter((f) => f.cards.size);
+    for (const f of out) {
+      f.cards = [...f.cards.values()].sort((a, b) => rank(a.id) - rank(b.id) || a.id.localeCompare(b.id));
+      // plain version first, then the others
+      for (const c of f.cards) c.versions.sort((a, b) => a.id.replace(/-440$/, '').length - b.id.replace(/-440$/, '').length || a.id.localeCompare(b.id));
+    }
+    return out;
+  }
+
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(STATE_KEY)); } catch (e) {}
+  let open = saved ? !!saved.open : true;   // the first time, the rows are open
+  let shown = null;                          // the family picked in the top row
+  let peek = false;                          // a family is picked: the instruments move up, a quarter of the families shows
+  let peekWas = false;                       // what was last drawn, so the change can slide
+  const openSources = new Set();
+  const save = () => { try { localStorage.setItem(STATE_KEY, JSON.stringify({ open })); } catch (e) {} };
+
+  const el = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text) x.textContent = text; return x; };
+  const button = (cls, text, on) => { const b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', on); return b; };
+  // In dark mode the pictures sit on black, and the darkest instruments use their lightened copy.
+  const darkMode = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+  const pictureData = (name) => PICTURES[darkMode && darkMode.matches && PICTURES[name + '-dark'] ? name + '-dark' : name];
+  function picture(name, alt) {
+    const box = el('span', 'vp-pic');
+    if (name && PICTURES[name]) { const i = el('img'); [i.src, i.width, i.height] = pictureData(name); i.alt = alt || ''; box.append(i); }
+    else { box.classList.add('vp-nopic'); box.textContent = 'No picture yet'; }
+    return box;
+  }
+  const isNew = (versions) => versions.some((x) => news.fresh.includes(x.k));
+  function tags(versions) {
+    const row = el('div', 'vp-tags');
+    if (isNew(versions)) row.append(el('span', 'vp-tag vp-new', 'New'));
+    const dev = versions.filter((x) => vwUnderDevelopment(x.k)).length;
+    if (dev) row.append(el('span', 'vp-tag', dev === versions.length ? 'Under development' : 'Some versions under development'));
+    return row;
+  }
+  // none for an instrument without a page (the saxophones)
+  function pageLink(into, c, label) {
+    const playing = c.versions.find((x) => x.k === inst), named = playing && playing.v.page ? playing : c.versions.find((x) => x.v.page);
+    const url = PAGES[c.id] || (named && named.v.page);
+    if (!url) return;
+    const a = el('a', 'vp-page', (label || 'About it') + ', on sohl.com ›');
+    a.href = url; a.target = '_blank'; a.rel = 'noopener';          // the app opens it in Safari
+    a.addEventListener('click', () => { stat('instrument-page', { instrument: (named || c.versions[0]).k }); });
+    into.append(a);
+  }
+  function source(card, key, text) {
+    const b = button('vp-srcbtn', openSources.has(key) ? 'Hide source' : 'Source ›', () => {
+      openSources.has(key) ? openSources.delete(key) : openSources.add(key); render(true);
+    });
+    b.setAttribute('aria-expanded', openSources.has(key));
+    card.append(b);
+    if (openSources.has(key)) for (const t of text) card.append(el('p', 'vp-src', t));
+  }
+  function describe(card, key, info) {
+    if (info.text) card.append(el('p', '', info.text));
+    if (info.more) card.append(el('p', 'vp-sub', info.more.title), el('p', '', info.more.text));
+    if (SOURCES[key]) source(card, key, SOURCES[key]);
+  }
+  // A card: its pictures, and beside them a column for the words and buttons.
+  function makeCard(names, alt) {
+    const card = el('article', 'vp-card');
+    if (names) {
+      const row = el('div', 'vp-pics');
+      for (const n of names) row.append(picture(n, alt));
+      card.append(row);
+    }
+    const words = el('div', 'vp-words');
+    card.append(words);
+    return { card, words };
+  }
+
+  // A row with faint arrows at its edges, each shown only while there is more that way (Norm, 2026-12-30: "We need an
+  // indication of off screen items"). A tap moves the row along by most of its width.
+  function withArrows(row) {
+    const box = el('div', 'vp-scroll');
+    const arrow = (side, label, step, line) => {
+      const b = button('vp-arrow vp-' + side, '', () => row.scrollBy({ left: step * row.clientWidth * 0.8, behavior: 'smooth' }));
+      b.setAttribute('aria-label', label);
+      b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + line + '"/></svg>';
+      b.hidden = true;
+      return b;
+    };
+    const left = arrow('left', 'Show what is to the left', -1, 'M15 4l-8 8 8 8');
+    const right = arrow('right', 'Show what is to the right', 1, 'M9 4l8 8-8 8');
+    const update = () => {
+      left.hidden = row.scrollLeft <= 4;
+      right.hidden = row.scrollLeft >= row.scrollWidth - row.clientWidth - 4;
+    };
+    row.addEventListener('scroll', update, { passive: true });
+    row.addEventListener('load', update, true);          // a row widens as its pictures arrive
+    box.append(row, left, right);
+    return { box, update };
+  }
+  const arrowChecks = () => root.querySelectorAll('.vp-row').forEach((r) => r.dispatchEvent(new window.Event('scroll')));
+  window.addEventListener('resize', arrowChecks);
+
+  const root = el('section');
+  root.id = 'vwPicker';
+  root.setAttribute('aria-label', 'Choose an instrument');
+  // One bar at the top, which stays while the page scrolls: the name, and the status labels, which are the buttons now
+  // (Norm, 2026-12-30: "the status bar and the buttons repeat data about connection and sound", "and tap midi to
+  // enable"). Each label presses the page's own button, so sound, the WARBL and MIDI out behave as before.
+  const topBar = el('div');
+  topBar.id = 'vwTop';
+  const chips = document.querySelector('header .chips');
+  topBar.append(document.querySelector('header h1'), chips);
+  document.querySelector('.wrap').prepend(topBar);
+  for (const [chipId, buttonId] of [['audioChip', 'startBtn'], ['midiChip', 'midiBtn'], ['midiOutChip', 'midiOutBtn']]) {
+    const label = document.getElementById(chipId);
+    const b = button(label.className, label.textContent, () => document.getElementById(buttonId).click());
+    b.id = chipId;            // the page goes on writing its status into it
+    label.replaceWith(b);
+  }
+  const note = document.getElementById('midiNote');   // its WARBL hint names the button that is gone
+  note.innerHTML = note.innerHTML.replace('tap Connect WARBL', 'tap “WARBL not connected” at the top')
+    .replace('tap a note (or the holes) and hold the breath pad', 'tap the holes of the WARBL drawing and hold the breath bar');
+  if (!NATIVE) note.append(' To connect one there, press \u201cWARBL not connected\u201d at the top of this page.');
+  // Hide is in the bar too, so it takes no height from the rows.
+  const hide = button('chip', 'Hide', () => fold(false));
+  hide.id = 'vwHide';
+  hide.setAttribute('aria-expanded', 'true');
+  chips.append(hide);
+
+  // Folding and unfolding slide (Norm, 2026-12-30): the rows go up into the bar and come down out of it, and the
+  // page below moves with them. No motion where the iPad's Reduce Motion is on.
+  const SLIDE = { duration: 380, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' };
+  let drawn = 0;          // counts redraws, so a slide that ends late leaves a newer drawing alone
+  let folding = false;    // while true, the page's change event doesn't redraw: fold() does
+  function fold(toOpen, change) {
+    const from = root.offsetHeight, old = root.firstElementChild;
+    const scrolls = old ? [...old.querySelectorAll('.vp-row')].map((r) => r.scrollLeft) : [];
+    root.getAnimations && root.getAnimations().forEach((a) => a.cancel());
+    open = toOpen; save();
+    folding = true;
+    if (change) change();   // the page's own handler switches the instrument
+    folding = false;
+    render();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!old || !root.animate || still) return;
+    const now = drawn, fresh = root.firstElementChild, to = root.offsetHeight;
+    root.style.overflow = 'hidden';
+    const done = () => { if (now === drawn) root.style.overflow = ''; };
+    if (toOpen) {   // the rows come down out of the bar
+      fresh.animate([{ transform: 'translateY(' + (from - to) + 'px)', opacity: 0.2 }, { transform: 'none', opacity: 1 }], SLIDE);
+      root.animate([{ height: from + 'px' }, { height: to + 'px' }], SLIDE).onfinish = done;
+    } else {        // the old rows go up and fade, then the bar appears in their place
+      fresh.style.display = 'none';          // kept in the page: its lip and drone controls must stay findable
+      root.replaceChildren(old, fresh);
+      old.querySelectorAll('.vp-row').forEach((r, i) => { r.scrollLeft = scrolls[i]; });
+      old.inert = true;
+      old.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(' + (to - from) + 'px)', opacity: 0 }],
+        { ...SLIDE, fill: 'forwards' });
+      root.animate([{ height: from + 'px' }, { height: to + 'px' }], { ...SLIDE, fill: 'forwards' }).onfinish = function () {
+        if (now !== drawn) return;
+        old.remove();
+        fresh.style.display = '';
+        this.cancel();
+        done();
+        fresh.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 140 });
+      };
+    }
+  }
+  // The page's paragraph on the breath pad, then how this instrument reaches its upper octave (Norm, 2026-12-30: "We
+  // should mention breath for second octave in playing instructions"). It differs by how each model does it: breath on
+  // whistles, pipes, willow flutes, shawms and cornemuses; the thumb on saxophones; none on the duduk.
+  const listed = (names) => names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names.join('');
+  function howToPlay() {
+    const v = VW_INSTRUMENTS[inst], pads = document.getElementById('howBands').textContent;
+    if (v.reed) {
+      if (v.lipKind === 'sax') {   // the file says which way the thumb works; its native spec carries it
+        let covered = false;
+        try { covered = /^sax \S+ \S+ 1 /m.test(v.native()); } catch (e) {}
+        return [pads, 'Second octave: ' + (covered ? 'cover the thumb hole' : 'lift your thumb') + '. Blowing harder won\u2019t do it.'];
+      }
+      if (v.lipKind === 'register') return [pads, 'Second octave: blow harder. A firmer lip gets you there sooner.'];
+      if (v.lip) return [pads, 'No second octave: the higher notes all come from your fingers, and blowing harder only sharpens them a little.'];
+      const top = ((v.breathMap && v.breathMap.bands) || []).map((b) => /^overblows: (.+)$/.exec(b[2])).find(Boolean);
+      if (!top) return [pads];
+      const notes = top[1].split(', ');
+      const pinch = (v.chart || []).filter(([n, p]) => notes.includes(n) && p[0] === 'h').map(([n]) => n);
+      return [pads, 'Second octave: ' + listed(notes) + ' come from blowing hard, into the top band.'
+        + (pinch.length ? ' For ' + listed(pinch) + ', also pinch the thumb hole half open.' : '')];
+    }
+    if (v.foot) return [pads, 'Higher octaves: there are no finger holes, so blow harder to climb. Cover or uncover the end for the notes in between.'];
+    if (v.sensors) return [pads, 'Second octave: keep the fingering and blow harder. On most fingerings the first jump is a fifth and the next is the octave.'];
+    return ['Breath: the green band is the first octave. For the second, keep the same fingering and blow harder, into the gold band.'];
+  }
+  // A live breath bar in the folded bar, beside how to play (Norm, 2026-12-30: "If we are going to give breath
+  // instructions in how to play, we need to add a breath bar"). It copies the breath pad's bands and level, which the
+  // page keeps up to date from the WARBL or the pad.
+  const pad = document.getElementById('pad'), level = document.getElementById('level');
+  let meter = null;
+  function showMeter() {
+    if (!meter) return;
+    const bands = [...pad.querySelectorAll('.band')], key = bands.map((b) => b.className + b.style.top + b.style.height).join();
+    if (meter.dataset.bands !== key) {            // they change with the instrument, and a pipe's with the fingering
+      meter.dataset.bands = key;
+      meter.querySelector('.vp-bands').replaceChildren(...bands.map((b) => {
+        const c = el('i', b.className.replace('band', 'vp-band'));
+        c.style.top = b.style.top; c.style.height = b.style.height;
+        return c;
+      }));
+    }
+    const blown = Math.max(0, 100 - (parseFloat(level.style.top) || 100));
+    meter.querySelector('.vp-fill').style.height = blown + '%';
+    meter.querySelector('.vp-breath').setAttribute('aria-valuenow', Math.round(blown));
+  }
+  // It is played as the pad was (Norm, 2026-12-30: "we can remove the old playing controls"): press and hold to
+  // blow, higher is harder. The note sounding is named over it.
+  const noteName = document.getElementById('noteOut');
+  let blowing = null;                        // the finger on the bar
+  const stopBlowing = () => { if (blowing !== null) { blowing = null; setBreath(0); } };
+  function makeMeter() {
+    const box = el('div', 'vp-blow'), note = el('b', 'vp-note', noteName.textContent), m = el('div', 'vp-breath');
+    m.setAttribute('role', 'slider'); m.setAttribute('aria-label', 'Breath: press and hold, higher is harder');
+    m.setAttribute('aria-valuemin', 0); m.setAttribute('aria-valuemax', 100); m.tabIndex = 0;
+    m.append(el('span', 'vp-bands'), el('span', 'vp-fill'));
+    const blowAt = (e) => { const r = m.getBoundingClientRect(); setBreath((1 - (e.clientY - r.top) / r.height) * MAX_BREATH); };
+    m.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (!ctx || ctx.state === 'suspended') start();
+      blowing = e.pointerId;
+      try { m.setPointerCapture(e.pointerId); } catch (err) {}   // the finger may slide off the bar
+      blowAt(e);
+    });
+    m.addEventListener('pointermove', (e) => { if (e.pointerId === blowing) blowAt(e); });
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) m.addEventListener(type, (e) => { if (e.pointerId === blowing) stopBlowing(); });
+    if (!NATIVE) m.addEventListener('click', wake);   // the finger has lifted: a phone that said no at the press says yes now
+    m.addEventListener('keydown', (e) => {   // the arrow keys, as on the pad
+      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+      e.preventDefault();
+      pad.dispatchEvent(new window.KeyboardEvent('keydown', { key: e.key }));
+    });
+    box.append(note, m);
+    return box;
+  }
+  new window.MutationObserver(() => { const n = root.querySelector('.vp-note'); if (n) n.textContent = noteName.textContent; })
+    .observe(noteName, { childList: true, characterData: true, subtree: true });
+  new window.MutationObserver(showMeter).observe(pad, { childList: true });
+  new window.MutationObserver(showMeter).observe(level, { attributes: true, attributeFilter: ['style'] });
+
+  // The lip and drone controls are in the folded bar (Norm, 2026-12-30: "This could also be where we put controls for
+  // lip and drone volume"). The page's own controls are moved, so they work as before; only instruments that have them
+  // show them. While the rows are open they wait in the old Instrument panel, which the app no longer shows.
+  const lipBox = document.querySelector('.setup .lip-only'), controlsHome = lipBox.parentNode;
+  const controls = el('div', 'vp-controls');
+  controls.append(document.querySelector('.lip-play'), lipBox, document.getElementById('droneBox'));
+  controlsHome.append(controls);
+
+  // In a browser, Play also starts the sound: phones and iPads allow it from a tap, not always from a press that is
+  // still held, as on the breath bar. The app has its sound allowed already.
+  const wake = () => { if (!ctx || ctx.state === 'suspended') start().catch(() => {}); };
+  function pick(k) {
+    if (!NATIVE) wake();
+    fold(false, instSel.value === k ? null : () => pickInstrument(k));
+  }
+
+  function render(keepScroll) {
+    const fams = catalog();
+    const nowFam = fams.find((f) => f.cards.some((c) => c.versions.some((x) => x.k === inst))) || fams[0];
+    const famScroll = root.querySelector('.vp-fams'), cardScroll = root.querySelector('.vp-cards');
+    const at = [famScroll ? famScroll.scrollLeft : null, cardScroll ? cardScroll.scrollLeft : 0];
+    const inner = el('div', 'vp-inner');
+    drawn += 1;
+    root.style.overflow = '';
+    controlsHome.append(controls);       // out of the old bar before it goes
+    root.replaceChildren(inner);
+    hide.hidden = !open;
+    meter = null;
+    stopBlowing();                           // the bar under the finger is going
+
+    if (!open) {
+      const card = nowFam.cards.find((c) => c.versions.some((x) => x.k === inst));
+      const info = CARDS[card.id] || {}, me = card.versions.find((x) => x.k === inst);
+      const bar = el('div', 'vp-bar');
+      for (const n of info.pics ? info.pics.slice(0, 2) : info.nopic ? [] : [nowFam.pic && nowFam.pic + '-tile']) if (n) bar.append(picture(n, ''));
+      const text = el('div', 'vp-bartext');
+      const version = card.versions.length > 1 ? versionLabel(me.v, me.id, false).replace(/^Play( · )?/, '') : '';
+      text.append(el('small', '', nowFam.label), el('b', '', (info.title || plainName(me.v.name)) + (version ? ' · ' + version : '')));
+      if (vwUnderDevelopment(inst)) text.append(' ', el('span', 'vp-tag', 'Under development'));
+      // only this button opens the rows again (Norm, 2026-12-30: "stop having click anywhere in the box go back.
+      // Label button back"), so the controls in the bar can be touched freely
+      const change = button('vp-btn', 'Back', () => { shown = nowFam.id; peek = peekWas = false; fold(true); });
+      change.setAttribute('aria-expanded', 'false');
+      // how to play it (Norm, 2026-12-30): the breath pad, the upper octave, and the link
+      for (const line of howToPlay()) text.append(el('p', 'vp-how', line));
+      pageLink(text, card, 'About it and how to play');
+      meter = makeMeter();
+      bar.append(meter, text, change, controls);
+      inner.append(bar);
+      showMeter();
+      return;
+    }
+
+    const fam = fams.find((f) => f.id === shown) || nowFam;
+    shown = fam.id;
+    const top = el('div', 'vp-row vp-fams');
+    top.setAttribute('role', 'group'); top.setAttribute('aria-label', 'Instrument families');
+    for (const f of fams) {
+      const b = button('vp-fam', '', () => {
+        if (peek) peek = false;            // the strip brings the families back
+        else { shown = f.id; peek = true; }
+        render(true);
+        // picked: the strip goes up under the top bar, past the text, and the instruments are all in view
+        const top = peek ? Math.max(0, root.getBoundingClientRect().top + window.scrollY - topBar.offsetHeight) : 0;
+        window.scrollTo({ top, behavior: 'smooth' });
+      });
+      b.setAttribute('aria-pressed', f.id === fam.id);
+      const name = el('span', 'vp-name');
+      name.append(el('span', 'vp-label', f.label));
+      if (f.cards.some((c) => isNew(c.versions))) name.append(el('span', 'vp-tag vp-new', 'New'));
+      b.append(name, picture(f.pic && f.pic + '-tile', ''));
+      top.append(b);
+    }
+
+    const row = el('div', 'vp-row vp-cards');
+    row.setAttribute('role', 'group'); row.setAttribute('aria-label', fam.label);
+    const about = ABOUT[fam.id];
+    if (about) {
+      const { card, words } = makeCard(about.pics, about.title);
+      words.append(el('h3', '', about.title));
+      describe(words, 'about-' + fam.id, about);
+      row.append(card);
+    }
+    for (const c of fam.cards) {
+      const info = CARDS[c.id] || {};
+      const { card, words } = makeCard(info.pics || (info.nopic ? [null] : null), info.title);
+      if (c.versions.some((x) => x.k === inst)) card.classList.add('vp-on');
+      words.append(el('h3', '', info.title || plainName(c.versions[0].v.name)));
+      // the buttons come before the words, so they are in view without scrolling down
+      const play = el('div', 'vp-play');
+      for (const x of c.versions) {
+        const b = button('', versionLabel(x.v, x.id, c.versions.length === 1), () => pick(x.k));
+        b.setAttribute('aria-pressed', x.k === inst);
+        b.setAttribute('aria-label', 'Play ' + x.v.name);
+        play.append(b);
+      }
+      words.append(play, tags(c.versions));
+      pageLink(words, c);
+      describe(words, c.id, info);
+      row.append(card);
+    }
+    const families = withArrows(top), cards = withArrows(row);
+    inner.append(families.box, cards.box);
+    top.classList.toggle('vp-peek', peekWas);
+    if (peekWas !== peek) {                // start from what was on screen, so that it slides
+      void top.offsetHeight;
+      top.classList.toggle('vp-peek', peek);
+      peekWas = peek;
+    }
+
+    // Keep the rows where they were; on opening, bring the chosen family and instrument into view.
+    const sel = top.querySelector('[aria-pressed="true"]'), on = row.querySelector('.vp-on');
+    if (at[0] !== null) top.scrollLeft = at[0];
+    else if (sel) top.scrollLeft = Math.max(0, sel.offsetLeft - top.offsetLeft - (top.clientWidth - sel.clientWidth) / 2);
+    if (keepScroll === true) row.scrollLeft = at[1];
+    else if (on && on.offsetLeft - row.offsetLeft + on.clientWidth > row.clientWidth) row.scrollLeft = on.offsetLeft - row.offsetLeft;
+    families.update(); cards.update();
+  }
+
+  const bar = document.getElementById('newBar');
+  bar.parentNode.insertBefore(root, bar);
+  document.body.classList.add('vw-picker');
+  document.body.classList.remove('vw-wait');
+  instSel.addEventListener('change', () => { if (!folding) render(); });
+  // Settings folds away like MIDI out (Norm, 2026-12-30), closed until asked for; the choice is kept.
+  function foldable(panel, name, key) {
+    const title = panel.querySelector('.panel-title'), body = el('div', 'vp-body');
+    body.append(...[...panel.children].filter((c) => c !== title));
+    const show = (on) => {
+      body.hidden = !on; toggle.setAttribute('aria-expanded', on);
+      toggle.textContent = (on ? 'Hide ' : 'Show ') + name;
+      try { localStorage.setItem(key, on ? '1' : '0'); } catch (e) {}
+    };
+    const toggle = button('btn ghost small vp-toggle', '', () => show(body.hidden));
+    panel.append(toggle, body);
+    let kept = null;
+    try { kept = localStorage.getItem(key); } catch (e) {}
+    show(kept === '1');
+    return show;
+  }
+  document.getElementById('playTitle').parentNode.classList.add('vp-gone');   // Mouse control: the bar plays now
+  // The WARBL drawing gets a box with its name; the How to play panel goes, its paragraph being in the folded bar now.
+  const drawing = document.querySelector('.whistle'), warbl = el('section', 'panel vp-warbl');
+  const warblTitle = el('h2', 'panel-title', 'WARBL');
+  warblTitle.id = 'vwWarblTitle';
+  warbl.setAttribute('aria-labelledby', warblTitle.id);
+  drawing.before(warbl);
+  warbl.append(warblTitle, drawing);
+  document.getElementById('howBands').closest('.panel').classList.add('vp-gone');
+  const settingsPanel = document.getElementById('effortSel').closest('.panel');
+  const showSettings = foldable(settingsPanel, 'settings', 'vw.settingsShown');
+  // The delay, in the bar (Norm, 2026-12-30: "Add latency figure to the status bar"): the total of the page's own Delay
+  // line, named for what it covers, and "≥" while a part of it isn't known. Nothing until there is a figure. A tap
+  // shows the parts, in Settings.
+  const delay = button('chip', '', () => {
+    showSettings(true);
+    window.scrollTo({ top: Math.max(0, settingsPanel.getBoundingClientRect().top + window.scrollY - topBar.offsetHeight - 8), behavior: 'smooth' });
+  });
+  delay.id = 'vwDelay';
+  delay.hidden = true;
+  chips.insertBefore(delay, hide);
+  const line = document.getElementById('latencyOut'), sound = document.getElementById('audioChip');
+  const showDelay = () => {
+    const t = line.textContent, m = /^\u2248 ([\d.]+) ms/.exec(t);
+    delay.hidden = !m || !sound.classList.contains('on');
+    if (!m) return;
+    const from = /= WARBL [\d.]/.test(t) ? 'WARBL to sound' : 'App to sound';   // touch: the screen's own delay isn't timed
+    const least = /app \u2265|not reported/.test(t);
+    delay.textContent = from + (least ? ' \u2265 ' + Math.floor(+m[1]) : ' \u2248 ' + Math.round(+m[1])) + ' ms';
+  };
+  new window.MutationObserver(showDelay).observe(line, { childList: true, characterData: true, subtree: true });
+  new window.MutationObserver(showDelay).observe(sound, { attributes: true, attributeFilter: ['class'] });
+  showDelay();
+  if (darkMode && darkMode.addEventListener) darkMode.addEventListener('change', () => render(true));
+  render();
+  window.dispatchEvent(new window.Event('resize'));   // the WARBL drawing's box changes its width: place its sensors again
+})();
 </script>

@@ -3,6 +3,7 @@
 // they join the menu (announced as new, and "under development" until signed off) without being in the repo.
 // Stops, and writes nothing, if a file is broken, isn't an instrument the page can build, or two folders disagree.
 //   node tools/web/page-with-instruments.js <play.html> <out.html> [instrument folder ...]
+// VW_ONLY (a regular expression on file ids), when set, adds only the files it matches and names the ones left off.
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const [src, out, ...dirs] = process.argv.slice(2);
@@ -21,12 +22,14 @@ const base = run(null), builtin = new Set(base.__B.map((f) => f.id));
 const newer = (a, b) => { const p = (v) => String(v || '').split('.').map(Number); const x = p(a), y = p(b);
   for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
 const byId = new Map();
+const only = process.env.VW_ONLY ? new RegExp(process.env.VW_ONLY) : null;
 for (const dir of dirs) {
   for (const name of fs.readdirSync(dir).filter((n) => n.endsWith('.json') && n !== 'index.json').sort()) {
     let f;
     try { f = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')); } catch (e) { console.error('Stopped: ' + path.join(dir, name) + ' is not valid JSON'); process.exit(1); }
     if (!f || typeof f.id !== 'string' || !f.engine || !f.meta) continue;          // not an instrument file (a list, notes)
     if (builtin.has(f.id)) continue;                                                // the page has its own copy
+    if (only && !only.test(f.id)) { console.log('  left off: ' + f.id); continue; }  // not approved for this page
     const had = byId.get(f.id);
     if (!had || newer(f.version, had.f.version)) byId.set(f.id, { f, from: path.join(dir, name) });
   }

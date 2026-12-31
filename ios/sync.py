@@ -1,8 +1,8 @@
 """Refresh the iPad app's copy of the play page and its Web MIDI shim.
 
 Run after web/build.py whenever the page changes:  python3 web/build.py && python3 ios/sync.py
-- copies web/play.html into the app's Resources (the app plays offline from this copy), with the app's own
-  instrument picker (ios/picker: pictures, style, script) added after it; the public page does not have it
+- copies web/play.html into the app's Resources (the app plays offline from this copy), with the picker's
+  pictures built in and the app's own addition to it (ios/picker-app.js)
 - writes MIDIShim.swift from ios/midi-shim.js (the shim is compiled into the app as a string, so it
   is always there; the shim's source of truth is ios/midi-shim.js)
 - writes EngineInfo.swift (engine version, file format and models) from web/instrument-loader.js, so the app
@@ -13,6 +13,7 @@ Run after web/build.py whenever the page changes:  python3 web/build.py && pytho
   can't reach files outside its folder)
 """
 import base64
+import json
 import re
 import shutil
 from pathlib import Path
@@ -32,12 +33,16 @@ google = re.compile(r'<link rel="preconnect" href="https://fonts\.googleapis\.co
                     r'<link rel="stylesheet" href="https://fonts\.googleapis\.com/css2\?[^"]*">')
 page, n = google.subn(lambda m: "<style>/* Fonts built in by ios/sync.py (ios/fonts). Archivo Narrow: Copyright 2019 The Archivo Narrow Project Authors. IBM Plex Mono: Copyright 2017 IBM Corp., Reserved Font Name Plex. Both licensed under the SIL Open Font License 1.1, https://openfontlicense.org */" + css + "</style>", page)
 assert n == 1, "Google Fonts links not found in web/play.html"
-# The app's own instrument picker (ios/picker): its pictures, style and script go after the page's scripts.
-picker = here / "picker"
-pictures = ",".join('"%s":"data:image/webp;base64,%s"' % (f.stem, base64.b64encode(f.read_bytes()).decode())
-                    for f in sorted((picker / "img").glob("*.webp")))
-page += ("\n<style>\n" + (picker / "picker.css").read_text(encoding="utf-8") + "</style>\n<script>\nconst PICTURES = {"
-         + pictures + "};\n" + (picker / "picker.js").read_text(encoding="utf-8") + "</script>\n")
+# The picker's pictures, files beside the public page, are built into the app's copy (it plays offline), and the app's
+# own addition (ios/picker-app.js: the pictures' sources) goes ahead of the picker.
+found = re.search(r"^const PICTURES = (\{.*\});$", page, re.M)
+assert found, "the picker's pictures not found in web/play.html"
+pictures = json.loads(found.group(1))
+for name, entry in pictures.items():
+    data = (here.parent / "web" / "picker" / "img" / (name + ".webp")).read_bytes()
+    entry[0] = "data:image/webp;base64," + base64.b64encode(data).decode()
+page = (page[:found.start()] + (here / "picker-app.js").read_text(encoding="utf-8")
+        + "const PICTURES = " + json.dumps(pictures, separators=(",", ":")) + ";" + page[found.end():])
 (app / "Resources" / "play.html").write_text(page, encoding="utf-8")
 shim = (here / "midi-shim.js").read_text()
 assert '"""#' not in shim

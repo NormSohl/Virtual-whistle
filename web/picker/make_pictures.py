@@ -1,16 +1,16 @@
-"""Make the app picker's pictures (img/) from the pictures published on sohl.com.
+"""Make the instrument picker's pictures (img/) from the pictures published on sohl.com.
 
-    python3 ios/picker/make_pictures.py <sohl-com>/static/images/2026/12/vw      (needs Pillow, numpy, scipy)
+    python3 web/picker/make_pictures.py <sohl-com>/static/images/2026/12/vw      (needs Pillow, numpy, scipy)
 
 Norm, 2026-12-30, on the first build: "Images are hard to distinguish, could be gradient, could be size. Could we
 make them larger?" and later "in dark mode could the images work on black background? White is great in light." So
-for the app only: the published backdrop is taken out (the pictures are transparent; picker.css puts them on white
+for the picker only: the published backdrop is taken out (the pictures are transparent; picker.css puts them on white
 or black), the empty space between the views is taken out, and the family row gets its own copies without the
 centimetre scale. The darkest instruments also get a lightened copy for black ("Or just lighten them"). The
 instruments themselves are not redrawn, and the published pictures are not touched.
 
 A picture that is not on sohl.com yet is made straight from its finished hero, and only that one is rebuilt:
-    python3 ios/picker/make_pictures.py <sohl-com>/static/images/2026/12/vw pipe-potter=<potter-hero-cm.png>
+    python3 web/picker/make_pictures.py <sohl-com>/static/images/2026/12/vw pipe-potter=<potter-hero-cm.png>
 (pipe-potter: our own drawing of the Potter pipe, 2026-12-30.)
 """
 import sys

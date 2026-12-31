@@ -1,4 +1,7 @@
-/* The app's instrument picker (ios/picker/picker.js). Built into the app's copy of the page by ios/sync.py. */
+/* The instrument picker (web/picker/picker.js), built into the page by web/build.py; the iPad app has the same page.
+   Sized for an iPad first; phones, short windows and large screens have their own rules at the end. */
+/* until the picker has run, only the title shows */
+body.vw-wait .wrap > :not(header) { visibility: hidden; }
 #vwPicker { display: flex; flex-direction: column; flex: 0 0 auto; min-width: 0; }
 #vwPicker .vp-inner { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 /* Each row is three quarters of the screen's height (Norm, 2026-12-30: "Top row is not 3/4 screen size, it should be").
@@ -9,7 +12,9 @@
 /* No scroll snapping: it stops a flick short (Norm, 2026-12-30: "Scrolling dampens too fast, should feel more like
    an iPad"), so the rows keep the iPad's own glide. */
 #vwPicker .vp-row { display: flex; gap: 12px; overflow-x: auto; overscroll-behavior-x: contain;
-  -webkit-overflow-scrolling: touch; padding: 3px; min-width: 0; }
+  -webkit-overflow-scrolling: touch; padding: 3px; min-width: 0;
+  scrollbar-width: none; }   /* the arrows show there is more; a computer's scroll bar would cover the pictures */
+#vwPicker .vp-row::-webkit-scrollbar { display: none; }
 #vwPicker .vp-row > * { flex: 0 0 auto; }
 /* faint arrows at a row's edges while there is more that way; grey with a white chevron reads on white and on black */
 #vwPicker .vp-scroll { position: relative; min-width: 0; }
@@ -92,13 +97,6 @@
 #vwPicker .vp-bartext b { font-size: 1.35rem; line-height: 1.2; }
 #vwPicker .vp-btn { flex: 0 0 auto; min-width: 110px; min-height: 44px; border-radius: 9px; border: 1px solid var(--line);
   background: var(--bg); font-size: 1.05rem; font-weight: 600; }
-/* a phone or a narrow window: words under the pictures */
-@media (max-width: 700px) {
-  #vwPicker { --vp-fam: 190px; --vp-card: auto; }
-  #vwPicker .vp-card { flex-direction: column; align-items: center; }
-  #vwPicker .vp-pics .vp-pic, #vwPicker .vp-pics img { height: 280px; }
-  #vwPicker .vp-words { width: 100%; max-width: 80vw; }
-}
 /* The top bar: the name, and the status labels that are also the buttons. It stays at the top while the page scrolls.
    One line: a long WARBL or MIDI status is cut short, so the bar never grows over the rows. */
 #vwTop { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 12px;
@@ -117,7 +115,6 @@
   border-radius: 50%; border: 1.5px solid currentColor; }
 #vwTop button.on:not(#vwHide):not(#vwDelay)::before { background: currentColor; }
 #vwTop button:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
-@media (max-width: 700px) { #vwTop, #vwTop .chips { flex-wrap: wrap; } }
 body.vw-picker header { margin-top: -8px; }
 body.vw-picker #startBtn, body.vw-picker #midiBtn { display: none !important; }   /* their labels are the buttons */
 /* The WARBL drawing in its own shaded box, under its name, with more room (Norm, 2026-12-30). */
@@ -141,3 +138,51 @@ body.vw-picker .vp-toggle { align-self: flex-start; }
 body.vw-picker .bench { grid-template-columns: minmax(0, 1fr); }
 /* The picker replaces the menu and the new-instrument announcements (new ones are marked on their cards). */
 body.vw-picker #newBar, body.vw-picker label.field.inst { display: none !important; }
+
+/* With a mouse, what can be pressed answers before it is. */
+@media (hover: hover) {
+  #vwPicker .vp-fam:hover, #vwPicker .vp-play button:hover, #vwPicker .vp-btn:hover, #vwTop button:hover { border-color: var(--covered); }
+  #vwPicker .vp-arrow:hover { background: rgba(80, 88, 84, 0.75); }
+}
+#vwPicker button:focus-visible, #vwPicker .vp-breath:focus-visible { outline: 3px solid var(--covered); outline-offset: -3px; }
+
+/* A browser's own bars come and go: measure the screen with them showing. */
+@supports (height: 1svh) { #vwPicker { --vp-fam: max(75svh, 500px); --vp-card: max(75svh, 500px); } }
+/* A large computer screen: more of each row in view, and pictures no larger than they are sharp. */
+@media (min-width: 1400px) { body.vw-picker .wrap { max-width: 1360px; } }
+@media (min-height: 1200px) { #vwPicker { --vp-fam: 900px; --vp-card: 900px; } }
+/* A short window, or a phone on its side: rows that fit it. */
+@media (max-height: 600px) and (min-width: 701px) { #vwPicker { --vp-fam: max(80vh, 270px); --vp-card: max(80vh, 270px); } }
+
+/* A phone, or a narrow window: about two and a half families across; once one is picked, its card fills the width,
+   with the words under the picture. */
+@media (max-width: 700px) {
+  #vwPicker { --vp-fam: clamp(260px, 52vh, 420px); --vp-card: auto; --vp-shot: clamp(200px, 40vh, 340px); }
+  #vwPicker .vp-fam { min-width: 118px; max-width: 78vw; font-size: 1rem; }
+  #vwPicker .vp-fam img { max-width: 100%; object-fit: contain; }
+  #vwPicker .vp-card { width: min(84vw, 420px); flex-direction: column; gap: 10px; }
+  #vwPicker .vp-pics { width: 100%; justify-content: center; }
+  #vwPicker .vp-pics .vp-pic { height: var(--vp-shot); flex: 0 1 auto; min-width: 0; }
+  #vwPicker .vp-pics img { height: var(--vp-shot); max-width: 100%; object-fit: contain; }
+  #vwPicker .vp-words { width: 100%; overflow-y: visible; }
+  #vwPicker h3 { font-size: 1.2rem; }
+  /* The folded bar: the breath bar at the left for one thumb, the words beside it, Back in the corner. The picture gives
+     way, so that the breath bar and the holes under it are on the screen together. */
+  #vwPicker .vp-bar { position: relative; display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: start; gap: 10px 12px; min-height: 0; }
+  #vwPicker .vp-bar .vp-pic { display: none; }
+  #vwPicker .vp-blow { width: 84px; }
+  #vwPicker .vp-breath { width: 84px; height: 190px; }
+  #vwPicker .vp-btn { position: absolute; top: 8px; right: 10px; min-width: 72px; }
+  #vwPicker .vp-bartext small, #vwPicker .vp-bartext b { display: block; padding-right: 82px; }
+  #vwPicker .vp-bartext b { font-size: 1.15rem; min-height: 28px; }
+  #vwPicker .vp-bartext p.vp-how { font-size: 0.9rem; }
+  #vwPicker .vp-controls { grid-column: 1 / -1; }
+  #vwPicker .vp-controls > .lip-only, #vwPicker .vp-controls > .drones { flex-basis: 100%; }
+  /* The top bar: the name over one line of labels. MIDI out and the delay are in their own panels further down. */
+  #vwTop { flex-direction: column; align-items: stretch; gap: 4px; }
+  #vwTop h1 { font-size: 1.25rem; line-height: 1.2; }
+  #vwTop .chips { justify-content: flex-start; gap: 6px; }
+  #vwTop .chips > * { padding: 4px 10px; letter-spacing: 0; }
+  #vwTop #midiChip { min-width: 0; }
+  #vwTop #midiOutChip, #vwTop #vwDelay { display: none; }
+}
