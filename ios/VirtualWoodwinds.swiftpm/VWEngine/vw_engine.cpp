@@ -673,6 +673,14 @@ void vw_engine_flue_param(vw_engine* e, const char* name, double v) {
         {"jetPostRatio", &e->s.jetPostRatio},   // Generation D's refit jet (2026-12-19)
     };
     for (auto& x : floats) if (std::strcmp(name, x.k) == 0) { *x.p = f; return; }
+    if ((std::strncmp(name, "profileX", 8) == 0 || std::strncmp(name, "profileR", 8) == 0) && name[8] >= '0' && name[8] <= '9') {
+        const int i = std::atoi(name + 8);   // a conical bore's profile point (2026-12-31)
+        if (i >= 0 && i < vw::kMaxProfile) {
+            (name[7] == 'X' ? e->g.profileX : e->g.profileR)[i] = f;
+            if (i + 1 > e->g.numProfile) e->g.numProfile = i + 1;
+        }
+        return;
+    }
     if (std::strcmp(name, "jetLpOrder") == 0) e->s.jetLpOrder = (int)v;
     else if (std::strcmp(name, "jetModel") == 0) e->s.jetModel = (int)v;
     else if (std::strcmp(name, "radiation") == 0) e->s.radiation = v != 0;

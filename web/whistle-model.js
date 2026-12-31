@@ -155,8 +155,41 @@ function vwFingerStep(c, t, steps) {
   return Math.max(t, n);
 }
 
+// Tapered bore (a conical whistle, the Copeland; plan of 2026-11-10). g.profile = [[position, radius], ...] in metres from
+// the window, straight lines between the points. The bore is then a chain of short cylinders, at most VW_TAPER_STEP long,
+// with a scattering junction wherever two meet. No profile, or one radius all along, is the cylinder of boreRadius,
+// computed exactly as before.
+const VW_TAPER_STEP = 0.02;    // m
+const VW_MAX_SEGMENTS = 24;    // as kMaxSegs in the C++; a long bore gets longer steps to fit
+const vwTapered = (g) => !!(g.profile && g.profile.length > 1 && g.profile.some((q) => q[1] !== g.profile[0][1]));
+function vwRadiusAt(profile, x) {
+  if (x <= profile[0][0]) return profile[0][1];
+  for (let i = 1; i < profile.length; i++) {
+    const [x0, r0] = profile[i - 1], [x1, r1] = profile[i];
+    if (x <= x1) return r0 + (x - x0) / (x1 - x0) * (r1 - r0);
+  }
+  return profile[profile.length - 1][1];
+}
+// Segment boundaries of a tapered bore: fixed = [window, holes in bore order, foot]; each stretch between them is split
+// into equal parts no longer than step and no shorter than minLen. holeNode[i]: the boundary of hole i.
+function vwTaperNodes(fixed, minLen, step) {
+  for (;;) {
+    const nodes = [0], holeNode = [];
+    for (let i = 1; i < fixed.length; i++) {
+      const x0 = fixed[i - 1], len = fixed[i] - x0;
+      const k = Math.max(1, Math.min(Math.ceil(len / step - 1e-3), Math.floor(len / minLen)));
+      for (let j = 1; j < k; j++) nodes.push(x0 + len * j / k);
+      nodes.push(fixed[i]);
+      if (i < fixed.length - 1) holeNode.push(nodes.length - 1);
+    }
+    if (nodes.length - 1 <= VW_MAX_SEGMENTS) return { nodes, holeNode };
+    step *= 1.25;
+  }
+}
+
 class VwWhistle {
-  // g: {boreRadius, length, holePos[n], holeRadius[n], chimney[n], windowLength, windowWidth, windowWall, windowScale} (metres)
+  // g: {boreRadius, length, holePos[n], holeRadius[n], chimney[n], windowLength, windowWidth, windowWall, windowScale} (metres),
+  // and for a conical bore profile and maxStep (above)
   // n = holePos.length, up to 9 (VW_MAX_HOLES), holes in bore order from the window.
   constructor(g, s = {}) {
     this.g = g;
@@ -171,9 +204,28 @@ class VwWhistle {
       const d = (x[k + 1] - x[k]) / this.c * S.sampleRate;
       if (!(d >= 2 && d <= 1021)) throw new Error(`VwWhistle: segment ${k} is ${d.toFixed(2)} samples of travel; holes must be in bore order and at least 2 samples (${(2000 * this.c / S.sampleRate).toFixed(1)} mm) apart`);
     }
+    // The bore's segments: one between neighbouring holes, more where it tapers.
+    this.taper = vwTapered(g);
+    let nodes = x;
+    this.holeNode = Array.from({ length: this.nh }, (_, i) => i + 1);
+    if (this.taper) ({ nodes, holeNode: this.holeNode } = vwTaperNodes(x, 2.05 * this.c / S.sampleRate, g.maxStep || VW_TAPER_STEP));
+    this.ns = nodes.length - 1;
+    this.segR = [];
+    for (let k = 0; k < this.ns; k++) this.segR.push(this.taper ? vwRadiusAt(g.profile, 0.5 * (nodes[k] + nodes[k + 1])) : g.boreRadius);
+    this.topR = this.taper ? vwRadiusAt(g.profile, 0) : g.boreRadius;
+    this.footR = this.taper ? vwRadiusAt(g.profile, g.length) : g.boreRadius;
+    // Each junction's admittance shares (as the chanter's) and each hole's bore radius.
+    this.holeAt = new Int32Array(this.ns).fill(-1);
+    this.holeNode.forEach((n, i) => { this.holeAt[n] = i; });
+    this.k1 = new Float64Array(this.ns); this.k2 = new Float64Array(this.ns); this.nodeR = new Float64Array(this.ns);
+    for (let n = 1; n < this.ns; n++) {
+      const Y1 = this.segR[n - 1] ** 2, Y2 = this.segR[n] ** 2, Yb = 0.5 * (Y1 + Y2);
+      this.k1[n] = Y1 / Yb; this.k2[n] = Y2 / Yb;
+      this.nodeR[n] = Y1 === Y2 ? this.segR[n] : Math.sqrt(Yb);
+    }
     this.segDelay = []; this.right = []; this.left = [];
-    for (let k = 0; k < this.nh + 1; k++) {
-      this.segDelay.push((x[k + 1] - x[k]) / this.c * S.sampleRate);
+    for (let k = 0; k < this.ns; k++) {
+      this.segDelay.push((nodes[k + 1] - nodes[k]) / this.c * S.sampleRate);
       this.right.push(new VwDelay()); this.left.push(new VwDelay());
     }
     this.jetDelay = new VwDelay();
@@ -188,10 +240,10 @@ class VwWhistle {
     this.jetLpCoef = 1 - Math.exp(-2 * Math.PI * S.jetCutoffHz / S.sampleRate);
     this.lastTopOut = 0; this.lastSplit = 0; this.lastUjet = 0; this.lastBreathForLp = -1; this.jdSmooth = 2000;
     this.noise = 22222 >>> 0;
-    this.rOut = new Float64Array(this.nh + 1); this.lOut = new Float64Array(this.nh + 1);
-    this.segLen = []; for (let k = 0; k < this.nh + 1; k++) this.segLen.push(x[k + 1] - x[k]);
-    this.wallR = Array.from({ length: this.nh + 1 }, () => new VwOnePole());
-    this.wallL = Array.from({ length: this.nh + 1 }, () => new VwOnePole());
+    this.rOut = new Float64Array(this.ns); this.lOut = new Float64Array(this.ns);
+    this.segLen = []; for (let k = 0; k < this.ns; k++) this.segLen.push(nodes[k + 1] - nodes[k]);
+    this.wallR = Array.from({ length: this.ns }, () => new VwOnePole());
+    this.wallL = Array.from({ length: this.ns }, () => new VwOnePole());
     this.setWallLoss(S.wallLoss);
     this.designWindow(); this.designFoot();
     for (let i = 0; i < this.nh; i++) this.setOpenness(i, 0, true);
@@ -226,8 +278,8 @@ class VwWhistle {
     this.wallScale = scale > 0 ? scale : 0;
     this.wallFit = [];
     if (!this.wallScale) return;
-    for (let k = 0; k < this.nh + 1; k++) {
-      const f = vwFitWallLoss(this.segLen[k], this.g.boreRadius, this.wallScale, this.s.sampleRate);
+    for (let k = 0; k < this.ns; k++) {
+      const f = vwFitWallLoss(this.segLen[k], this.segR[k], this.wallScale, this.s.sampleRate);
       for (const flt of [this.wallR[k], this.wallL[k]]) { flt.k = f.k; flt.a = f.a; flt.b = f.b; }
       this.wallFit.push(f);
     }
@@ -245,7 +297,8 @@ class VwWhistle {
   process() {
     const S = this.s, g = this.g, fs = S.sampleRate;
     if (this.footCover !== this.footTarget) this.stepFoot();
-    for (let k = 0; k < this.nh + 1; k++) {
+    const last = this.ns - 1;
+    for (let k = 0; k < this.ns; k++) {
       this.rOut[k] = this.right[k].read(this.segDelay[k]);
       this.lOut[k] = this.left[k].read(this.segDelay[k]);
     }
@@ -257,7 +310,7 @@ class VwWhistle {
         this.wallMix += Math.max(-step, Math.min(step, target - this.wallMix));
         m = this.wallMix;
       }
-      for (let k = 0; k < this.nh + 1; k++) {
+      for (let k = 0; k < this.ns; k++) {
         const r = this.wallR[k].process(this.rOut[k]), l = this.wallL[k].process(this.lOut[k]);
         this.rOut[k] += m * (r - this.rOut[k]);
         this.lOut[k] += m * (l - this.lOut[k]);
@@ -316,15 +369,26 @@ class VwWhistle {
     this.right[0].write(pTopOut);
     this.lastTopOut = pTopOut;
 
-    for (let i = 0; i < this.nh; i++) {
-      const a = this.rOut[i], b = this.lOut[i + 1];
-      const pJ = this.holeFilt[i].process(a + b);
-      this.left[i].write(pJ - a);
-      this.right[i + 1].write(pJ - b);
+    if (this.taper) {
+      // A junction at every boundary: where the radius changes it scatters, and a hole there shunts it.
+      for (let n = 1; n <= last; n++) {
+        const a = this.rOut[n - 1], b = this.lOut[n], h = this.holeAt[n];
+        const w = this.k1[n] * a + this.k2[n] * b;
+        const pJ = h < 0 ? w : this.holeFilt[h].process(w);
+        this.left[n - 1].write(pJ - a);
+        this.right[n].write(pJ - b);
+      }
+    } else {
+      for (let i = 0; i < this.nh; i++) {
+        const a = this.rOut[i], b = this.lOut[i + 1];
+        const pJ = this.holeFilt[i].process(a + b);
+        this.left[i].write(pJ - a);
+        this.right[i + 1].write(pJ - b);
+      }
     }
-    let rFoot = this.footFilt.process(this.rOut[this.nh]);
-    if (this.footStop) { const u = this.footCover; rFoot += u * (this.footStop.process(this.rOut[this.nh]) - rFoot); }
-    this.left[this.nh].write(S.footLoss * rFoot);
+    let rFoot = this.footFilt.process(this.rOut[last]);
+    if (this.footStop) { const u = this.footCover; rFoot += u * (this.footStop.process(this.rOut[last]) - rFoot); }
+    this.left[last].write(S.footLoss * rFoot);
 
     let pWin = aTop + pTopOut;
     if (S.outputFlow) {
@@ -342,7 +406,7 @@ class VwWhistle {
 
   designHole(i) {
     const o = this.open[i], g = this.g, c = this.c, fs = this.s.sampleRate;
-    const a = g.boreRadius, b = g.holeRadius[i], t = g.chimney[i];
+    const a = this.nodeR[this.holeNode[i]], b = g.holeRadius[i], t = g.chimney[i];
     const Sb = Math.PI * a * a, Sh = Math.PI * b * b;
     const ti = (br) => { const d = br / a; return br * (0.82 - 0.193 * d - 1.09 * d * d + 1.27 * d ** 3 - 0.71 * d ** 4); };
     const tauC = (Sh / Sb) * (t + ti(b)) / c;
@@ -364,7 +428,7 @@ class VwWhistle {
 
   designWindow() {
     const g = this.g, c = this.c, fs = this.s.sampleRate;
-    const Sb = Math.PI * g.boreRadius ** 2, Sw = g.windowLength * g.windowWidth;
+    const Sb = Math.PI * this.topR ** 2, Sw = g.windowLength * g.windowWidth;
     const rw = Math.sqrt(Sw / Math.PI);
     const le = g.windowScale * (g.windowWall + 1.7 * rw);
     const B = Sb / Sw, tauWr = 0.61 * rw / c, tauWi = le / c - tauWr;
@@ -405,7 +469,7 @@ class VwWhistle {
 
   designFoot() { this.designFootFilter(this.footFilt, 0); }
   designFootFilter(f, cov) {
-    const a = this.g.boreRadius, c = this.c;
+    const a = this.footR, c = this.c;
     if (cov <= 0) {   // open end, as every instrument before the willow flute (bit-identical)
       const tl = a / c, tauA = 0.1133 * a / c;
       f.setAnalog(-1, tauA, 0, 1, tauA + tl, tauA * tl, this.s.sampleRate);
@@ -474,6 +538,26 @@ function vwGenerationDLowC() {
   g.chimney.push(0.4 / 1000);
   return g;
 }
+
+// Norm's silver Copeland whistle (Philadelphia) in D, conical (engine 1.12.0), from his measurements (2026-12-31): block (top
+// of the window) to foot 264 mm with the tuning slide out 3 mm, window 4.5 x 10 mm, so the labium (the model's origin, as
+// Generation D's) is 259.5 mm from the foot; holes 6 to 1 from the foot to their lower edges; bore 10 mm at the foot (outside
+// 12, so a 1 mm wall). Fitted to a recording of the whistle with its mouth pressure (2026-12-31, both octaves): the taper's
+// start (21 mm below the labium), the top bore (14.5 mm) and the window calibration (0.90). Jet as Generation D's.
+const VW_COPELAND_D = { length: 259.5, edge: [146.2, 122.4, 99.3, 80.4, 61, 38], dia: [5.84, 6.8, 6.65, 4.6, 7.2, 4.8], wall: 1.0,
+  profile: [[0, 14.5], [21, 14.5], [259.5, 10]] };   // mm; profile: [from the labium, bore diameter]
+function vwCopelandD() {
+  const t = VW_COPELAND_D;
+  return {
+    boreRadius: t.profile[0][1] / 2 / 1000, length: t.length / 1000,
+    holePos: t.edge.map((e, i) => (t.length - (e + t.dia[i] / 2)) / 1000),
+    holeRadius: t.dia.map((d) => d / 2 / 1000),
+    chimney: t.dia.map(() => t.wall / 1000),
+    windowLength: 4.5 / 1000, windowWidth: 10 / 1000, windowWall: 2.0 / 1000, windowScale: 0.90,
+    profile: t.profile.map(([x, d]) => [x / 1000, d / 2 / 1000]),
+  };
+}
+const VW_COPELAND_D_RAW_PEAK = 147000;   // Generation D's 133000 x the two raw peaks over the chart in one harness (1.11)
 
 // Ivory tabor pipe in D by Potter, English fingering (three-hole pipe; Norm 2026-12-14). Sized from photographs of
 // the Potter ivory pipe in the Library of Congress (Dayton C. Miller Collection, DCM 1339): front holes 41.1 and
@@ -659,6 +743,7 @@ const VW_TABOR_KENNEDY_MEASURED_CHART = [
 const VW_INSTRUMENTS = {
   generationD: { name: 'Generation D', geometry: vwGenerationD, holes: 6, settings: VW_GENERATION_D_SETTINGS, rawGain: 1100 / VW_GENERATION_D_RAW_PEAK },
   generationDLowC: { name: 'Generation D + low C (R4)', geometry: vwGenerationDLowC, holes: 7, settings: VW_GENERATION_D_SETTINGS, rawGain: 1100 / VW_GENERATION_D_RAW_PEAK },
+  copelandD: { name: 'Copeland D', geometry: vwCopelandD, holes: 6, settings: VW_GENERATION_D_SETTINGS, rawGain: 1100 / VW_COPELAND_D_RAW_PEAK },
   taborPipeD: { name: 'Ivory tabor pipe in D, by Potter (English fingering)', geometry: vwTaborPipeD, holes: 2,
     sensors: ['T', 'L1', 'L2'], pipeChart: VW_TABOR_D_CHART, settings: VW_TABOR_D_SETTINGS, ownVoice: true,
     rawGain: 1100 / VW_TABOR_D_RAW_PEAK, midiNote: 93, tracker: { fmin: 900, fmax: 4000 } },
@@ -716,6 +801,8 @@ function vwNativeSpec(mode, inst = 'generationD') {
     if (typeof x === 'number' && Number.isFinite(x)) params[k] = x;
   }
   const holes = g.holePos.map((x, i) => [x, g.holeRadius[i], g.chimney[i]]);
+  // A conical bore (engine 1.12.0): its profile's points.
+  if (vwTapered(g)) g.profile.forEach(([x, r], i) => { params['profileX' + i] = x; params['profileR' + i] = r; });
   // A pipe: the WARBL sensor of each hole (0 thumb, 1-7 L1-R4), so the app can finger it from the WARBL itself.
   if (e.sensors) e.sensors.forEach((sn, i) => { params['sensor' + i] = ['T', 'L1', 'L2', 'L3', 'R1', 'R2', 'R3', 'R4'].indexOf(sn); });
   // A stopped foot (the willow flute): its sensor (8 the bell) and the curve from its coverage to the finger's cover.
@@ -729,4 +816,4 @@ function vwNativeSpec(mode, inst = 'generationD') {
   return { params, holes, rawGain, wall: mode === 'release' && !e.ownVoice ? 1 : 0, wallScale: 1 };
 }
 
-if (typeof module !== 'undefined') module.exports = { VW_GENERATION_D_SETTINGS, VW_GENERATION_D_RAW_PEAK, VW_WILLOW_C, VW_WILLOW_C_SETTINGS, VW_WILLOW_C_RAW_PEAK, VW_WILLOW_C_CHART, vwWillowFluteC, VW_WILLOW_D, VW_WILLOW_D_SETTINGS, VW_WILLOW_D_RAW_PEAK, VW_WILLOW_FOOT_CURVE, VW_WILLOW_D_CHART, vwWillowFluteD, VW_FOOT_SEAL, VW_FOOT_ABSORB, VW_FOOT_RAMP_MS, VW_FOOT_HOLD_MS, VW_TABOR_D, VW_TABOR_D_SETTINGS, VW_TABOR_D_RAW_PEAK, VW_TABOR_D_CHART, vwTaborPipeD, VW_TABOR_KENNEDY, VW_TABOR_KENNEDY_SETTINGS, VW_TABOR_KENNEDY_RAW_PEAK, VW_TABOR_KENNEDY_CHART, vwTaborPipeKennedy, VW_GALOUBET_FABRE, VW_GALOUBET_FABRE_SETTINGS, VW_GALOUBET_FABRE_RAW_PEAK, VW_GALOUBET_FABRE_CHART, vwGaloubetFabre, VW_GALOUBET_FABRE_MEASURED, VW_GALOUBET_FABRE_MEASURED_RAW_PEAK, VW_GALOUBET_FABRE_MEASURED_CHART, vwGaloubetFabreMeasured, VW_TABOR_KENNEDY_MEASURED, VW_TABOR_KENNEDY_MEASURED_RAW_PEAK, VW_TABOR_KENNEDY_MEASURED_CHART, vwTaborPipeKennedyMeasured, vwPipeGeometry, vwFingerStep, vwFingerSteps, VW_FINGER_MS, VW_TAIL, VW_TAIL_MS, VwWhistle, vwGenerationD, vwGenerationDLowC, VW_INSTRUMENTS, VW_DEFAULT_SETTINGS, VW_MAX_HOLES, VW_HOLE_LEAK, vwFitWallLoss, VW_PRESETS, vwMakeVariant, vwNativeSpec };
+if (typeof module !== 'undefined') module.exports = { VW_COPELAND_D, VW_COPELAND_D_RAW_PEAK, vwCopelandD, VW_TAPER_STEP, VW_MAX_SEGMENTS, vwRadiusAt, vwTaperNodes, VW_GENERATION_D_SETTINGS, VW_GENERATION_D_RAW_PEAK, VW_WILLOW_C, VW_WILLOW_C_SETTINGS, VW_WILLOW_C_RAW_PEAK, VW_WILLOW_C_CHART, vwWillowFluteC, VW_WILLOW_D, VW_WILLOW_D_SETTINGS, VW_WILLOW_D_RAW_PEAK, VW_WILLOW_FOOT_CURVE, VW_WILLOW_D_CHART, vwWillowFluteD, VW_FOOT_SEAL, VW_FOOT_ABSORB, VW_FOOT_RAMP_MS, VW_FOOT_HOLD_MS, VW_TABOR_D, VW_TABOR_D_SETTINGS, VW_TABOR_D_RAW_PEAK, VW_TABOR_D_CHART, vwTaborPipeD, VW_TABOR_KENNEDY, VW_TABOR_KENNEDY_SETTINGS, VW_TABOR_KENNEDY_RAW_PEAK, VW_TABOR_KENNEDY_CHART, vwTaborPipeKennedy, VW_GALOUBET_FABRE, VW_GALOUBET_FABRE_SETTINGS, VW_GALOUBET_FABRE_RAW_PEAK, VW_GALOUBET_FABRE_CHART, vwGaloubetFabre, VW_GALOUBET_FABRE_MEASURED, VW_GALOUBET_FABRE_MEASURED_RAW_PEAK, VW_GALOUBET_FABRE_MEASURED_CHART, vwGaloubetFabreMeasured, VW_TABOR_KENNEDY_MEASURED, VW_TABOR_KENNEDY_MEASURED_RAW_PEAK, VW_TABOR_KENNEDY_MEASURED_CHART, vwTaborPipeKennedyMeasured, vwPipeGeometry, vwFingerStep, vwFingerSteps, VW_FINGER_MS, VW_TAIL, VW_TAIL_MS, VwWhistle, vwGenerationD, vwGenerationDLowC, VW_INSTRUMENTS, VW_DEFAULT_SETTINGS, VW_MAX_HOLES, VW_HOLE_LEAK, vwFitWallLoss, VW_PRESETS, vwMakeVariant, vwNativeSpec };

@@ -45,7 +45,7 @@ function fmt(v, ind = '') {
 // The picker's folders: each playable instrument's folder path from the top (meta.folder). Variations of one
 // instrument share a folder; a nested folder is a longer path. Components (drones) have none.
 const FOLDERS = {
-  'generation-d': ['Whistles'], 'generation-d-low-c': ['Whistles'],
+  'generation-d': ['Whistles'], 'generation-d-low-c': ['Whistles'], 'copeland-d': ['Whistles'],
   'tabor-pipe-d-potter': ['Three-hole pipes'],
   'tabor-pipe-d-kennedy': ['Three-hole pipes'],
   'galoubet-a-fabre': ['Three-hole pipes'],
@@ -63,9 +63,9 @@ const FOLDERS = {
 const VW_SITE = 'https://www.sohl.com/2026/11/30/playing-virtual-woodwind/';
 // The line that announces a new instrument at the top of the page (meta.news, at most 160 characters). Give one to each
 // new instrument; the ones without came before announcements.
-const NEWS = {};
+const NEWS = { 'copeland-d': "Copeland D: a first model of Norm's silver conical whistle, from its measurements." };
 const PAGES = {
-  'generation-d': 'whistles/#generation-d', 'generation-d-low-c': 'whistles/#generation-d--low-c-r4',
+  'generation-d': 'whistles/#generation-d', 'copeland-d': 'whistles/#copeland-d', 'generation-d-low-c': 'whistles/#generation-d--low-c-r4',
   'tabor-pipe-d-potter': 'three-hole-pipes/#ivory-tabor-pipe-in-d-by-potter',
   'tabor-pipe-d-kennedy': 'three-hole-pipes/#kennedy-bampton-pipe-in-d',
   'galoubet-a-fabre': 'three-hole-pipes/#galoubet-in-a-by-m-fabre',
@@ -82,6 +82,7 @@ const write = (o) => {
   if (PAGES[o.id]) o.meta = Object.fromEntries(Object.entries(o.meta).flatMap(([k, v]) => (k === 'folder' ? [[k, v], ['page', VW_SITE + PAGES[o.id]]] : [[k, v]])));
   if (o.exciter && o.exciter.breath_curve) o.schema_version = '0.2.14';   // 0.2.14: exciter.breath_curve
   if (NEWS[o.id]) { o.meta.news = NEWS[o.id]; o.schema_version = '0.2.9'; }
+  if (o.engine.model === 'vw.flue/1' && new Set(o.bore.profile_mm.map((q) => q[1])).size > 1) o.schema_version = '0.2.15';   // a conical bore
   stamp(o);
   fs.writeFileSync(path.join(out, o.id + '.json'), fmt(o) + '\n'); files.push(o);
 };
@@ -124,6 +125,22 @@ function whistle(id, name, g6, lowC, desc) {
 }
 write(whistle('generation-d', 'Generation D', null, false, "Norm's Generation D penny whistle, from the calibrated impedance model."));
 write(whistle('generation-d-low-c', 'Generation D + low C (R4)', null, true, 'Generation D lengthened with a low C hole for the R4 little finger (open by default).'));
+// Copeland D (engine 1.12.0, a conical bore): Norm's measurements (web/whistle-model.js VW_COPELAND_D), Generation D's jet.
+// Breath bands: where each note sounds in its own register in the real-time model (2026-12-31).
+{
+  const vwCopelandScale = 0.90;   // as vwCopelandD's windowScale
+  const t = E.VW_COPELAND_D, o = whistle('copeland-d', 'Copeland D', null, false, "Norm's silver Copeland whistle in D, conical, from his measurements, tuned to a recording of it.");
+  const bands = [[[0.05, 0.13], [0.15, 0.39]], [[0.05, 0.17], [0.19, 0.51]], [[0.07, 0.21], [0.23, 0.65]], [[0.07, 0.25], [0.27, 0.75]],
+    [[0.09, 0.31], [0.33, 0.89]], [[0.11, 0.39], [0.43, 1.03]], [[0.13, 0.49], [0.65, 1.09]], [null, [0.15, 0.51]]];
+  o.version = '2026.12.31.2';
+  o.engine.min_engine = '1.12.0';
+  o.bore = { origin: 'window', profile_mm: t.profile.map((q) => q.slice()) };
+  o.holes = t.edge.map((e, i) => ({ id: String(i + 1), pos_mm: t.length - (e + t.dia[i] / 2), dia_mm: t.dia[i], chimney_mm: t.wall, side: 'front' }));
+  Object.assign(o.exciter, { window_length_mm: 4.5, window_width_mm: 10, window_scale: vwCopelandScale });
+  o.fingerings.chart = o.fingerings.chart.map((n, i) => Object.assign(n, { breath_bands: bands[i] }));
+  o.output.raw_peak = E.VW_COPELAND_D_RAW_PEAK;
+  write(o);
+}
 
 // ------------------------------------------------------------------ three-hole pipes (engine vw.flue/1, engine 1.1.0)
 function pipe(id, key, version, meta, t, settings, rawPeak, chart) {

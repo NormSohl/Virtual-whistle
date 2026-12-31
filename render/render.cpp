@@ -130,6 +130,16 @@ int main(int argc, char** argv) {
     g.windowWidth = float(get("window_width", 7.7) * mm);
     g.windowWall = float(get("window_wall", 2.0) * mm);
     g.windowScale = float(get("window_scale", 1.0));
+    // Conical bore: num_profile points, profile<i>_pos and profile<i>_dia (mm, from the window).
+    g.numProfile = int(get("num_profile", 0));
+    for (int i = 0; i < g.numProfile && i < vw::kMaxProfile; ++i) {
+        char key[32];
+        std::snprintf(key, sizeof key, "profile%d_pos", i + 1);
+        g.profileX[i] = float(get(key, 0) * mm);
+        std::snprintf(key, sizeof key, "profile%d_dia", i + 1);
+        g.profileR[i] = float(get(key, 11.8) / 2 * mm);
+    }
+    g.maxStep = float(get("max_step", 20.0) * mm);
 
     vw::Settings s;
     s.sampleRate = float(get("sample_rate", 96000));
