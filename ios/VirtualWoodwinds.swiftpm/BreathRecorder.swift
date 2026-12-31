@@ -166,6 +166,8 @@ final class BreathRecorder: ObservableObject {
     @Published var seconds = 0
     @Published var message = "Plug the WARBL into the iPad."
     @Published var file: URL?
+    /// Every take still in the app's Documents folder, newest first.
+    @Published var saved: [URL] = []
     /// The microphone's input gain, 0...1, where iOS lets the app set it. Kept between uses, and in the file's name,
     /// so that the loudness of takes can be compared.
     @Published var gain: Float = 0.25 { didSet { applyGain() } }
@@ -180,8 +182,17 @@ final class BreathRecorder: ObservableObject {
     private var began = Date()
     private var closed = false
 
+    private static var folder: URL { FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0] }
+
+    private func listSaved() {
+        let all = (try? FileManager.default.contentsOfDirectory(at: Self.folder, includingPropertiesForKeys: nil)) ?? []
+        saved = all.filter { $0.lastPathComponent.hasPrefix("breath-") && $0.pathExtension == "wav" }
+            .sorted { $0.lastPathComponent > $1.lastPathComponent }
+    }
+
     func open() {
         closed = false
+        listSaved()
         let take = take
         midi.tap = { source, msg in take.feed(source: source, msg) }
         if !midi.start() { message = "MIDI did not start." }
@@ -290,10 +301,10 @@ final class BreathRecorder: ObservableObject {
         let stamp = DateFormatter()
         stamp.locale = Locale(identifier: "en_US_POSIX")
         stamp.dateFormat = "yyyyMMdd-HHmmss"
-        let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("breath-\(stamp.string(from: Date()))\(gainSettable ? "-gain\(Int((gain * 100).rounded()))" : "").wav")
+        let url = Self.folder.appendingPathComponent("breath-\(stamp.string(from: Date()))\(gainSettable ? "-gain\(Int((gain * 100).rounded()))" : "").wav")
         do { try r.wav.write(to: url) } catch let err { message = "Could not save: \(err.localizedDescription)"; return }
         file = url
+        listSaved()
         var note = "Saved \(Int(r.seconds.rounded())) seconds, peak breath \(Int(r.peakPa)) Pa."
         if r.peakMic < 0.01 { note += " The microphone was almost silent." }
         if r.peakMic >= 0.99 { note += " The microphone clipped: move the iPad farther away." }
@@ -339,9 +350,17 @@ struct BreathRecorderView: View {
             .tint(recorder.recording ? .red : .accentColor)
             .disabled(!recorder.recording && !(recorder.micReady && recorder.warblLive))
             Text(recorder.message).multilineTextAlignment(.center)
-            if let file = recorder.file {
-                ShareLink(item: file) { Label("Share the recording", systemImage: "square.and.arrow.up") }
-                    .font(.title3)
+            if !recorder.saved.isEmpty {
+                Text("Saved recordings, newest first. Tap one to share it.").font(.headline)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        ForEach(recorder.saved, id: \.self) { url in
+                            ShareLink(item: url) { Label(url.lastPathComponent, systemImage: "square.and.arrow.up") }
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .frame(maxHeight: 180)
             }
             Spacer()
         }
