@@ -1,0 +1,143 @@
+/* The app's instrument picker (ios/picker/picker.js). Built into the app's copy of the page by ios/sync.py. */
+#vwPicker { display: flex; flex-direction: column; flex: 0 0 auto; min-width: 0; }
+#vwPicker .vp-inner { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+/* Each row is three quarters of the screen's height (Norm, 2026-12-30: "Top row is not 3/4 screen size, it should be").
+   Picking a family cuts the family row to about its top quarter and scrolls it up under the top bar, so that the
+   instrument row is all in view under it. */
+#vwPicker { --vp-fam: max(75vh, 500px); --vp-card: max(75vh, 500px); }
+#vwPicker button { font-family: var(--display); color: var(--ink); cursor: pointer; }
+/* No scroll snapping: it stops a flick short (Norm, 2026-12-30: "Scrolling dampens too fast, should feel more like
+   an iPad"), so the rows keep the iPad's own glide. */
+#vwPicker .vp-row { display: flex; gap: 12px; overflow-x: auto; overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch; padding: 3px; min-width: 0; }
+#vwPicker .vp-row > * { flex: 0 0 auto; }
+/* faint arrows at a row's edges while there is more that way; grey with a white chevron reads on white and on black */
+#vwPicker .vp-scroll { position: relative; min-width: 0; }
+#vwPicker .vp-arrow { position: absolute; top: 50%; transform: translateY(-50%); z-index: 2; width: 44px; height: 72px;
+  display: flex; align-items: center; justify-content: center; padding: 0; border-radius: 12px;
+  background: rgba(110, 118, 114, 0.42); border: 1px solid rgba(255, 255, 255, 0.28); }
+#vwPicker .vp-arrow[hidden] { display: none; }
+#vwPicker .vp-left { left: 4px; }
+#vwPicker .vp-right { right: 4px; }
+#vwPicker .vp-arrow svg { width: 30px; height: 30px; fill: none; stroke: #fff; stroke-width: 2.5; stroke-linecap: round;
+  stroke-linejoin: round; filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.55)); }
+/* The pictures are transparent (make_pictures.py): on a soft white in light mode, on black in dark mode (Norm,
+   2026-12-30). Their heights are set here and their widths follow, so nothing is padded out or shrunk. */
+#vwPicker .vp-pic { display: flex; justify-content: center; flex: 0 0 auto; border-radius: 9px; overflow: hidden;
+  background: radial-gradient(ellipse 85% 85% at 50% 30%, #f6f3ec, #d6d1c6); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) #vwPicker .vp-pic { background: #000; } }
+:root[data-theme="dark"] #vwPicker .vp-pic { background: #000; }
+#vwPicker img { display: block; width: auto; max-width: none; -webkit-user-drag: none; pointer-events: none; }
+#vwPicker .vp-nopic { align-items: center; color: #7d796f; font-size: 0.95rem; font-weight: 400; }
+/* The family row: the name on top, so that it still shows when the instruments have moved up over the pictures and
+   only the top quarter is left. */
+#vwPicker .vp-fams { height: calc(var(--vp-fam) + 6px); align-items: flex-start; overflow-y: hidden;
+  transition: height 380ms cubic-bezier(0.4, 0, 0.2, 1); }
+#vwPicker .vp-fams.vp-peek { height: calc(var(--vp-fam) / 4 - 4px); }   /* a little under, to leave room for the top bar */
+#vwPicker .vp-fam { height: var(--vp-fam); min-width: 140px; background: var(--panel); border: 2px solid var(--line); border-radius: 12px;
+  padding: 0; display: flex; flex-direction: column; align-items: stretch; overflow: hidden; font-size: 1.1rem; font-weight: 600; text-align: center; }
+#vwPicker .vp-fam[aria-pressed="true"] { border-color: var(--covered); border-width: 4px; font-weight: 700; }
+#vwPicker .vp-name { display: flex; justify-content: center; align-items: baseline; gap: 6px; height: 30px; line-height: 30px;
+  padding: 0 8px; white-space: nowrap; flex: 0 0 auto; }
+#vwPicker .vp-fam .vp-pic { height: calc(var(--vp-fam) - 34px); border-radius: 0 0 9px 9px; }
+#vwPicker .vp-fam img { height: calc(var(--vp-fam) - 34px); }
+#vwPicker .vp-fam .vp-nopic { width: calc((var(--vp-fam) - 34px) * 0.42); }   /* as wide as the other tall pictures */
+@media (prefers-reduced-motion: reduce) { #vwPicker .vp-fams { transition: none; } }
+#vwPicker .vp-cards { align-items: stretch; }
+/* a card: its pictures, tall, with the words beside them */
+#vwPicker .vp-card { height: var(--vp-card); box-sizing: border-box; background: var(--panel); border: 2px solid var(--line);
+  border-radius: 14px; padding: 10px; display: flex; gap: 14px; align-items: flex-start; }
+#vwPicker .vp-card.vp-on { border-color: var(--covered); border-width: 4px; }
+#vwPicker .vp-pics { display: flex; gap: 8px; }
+#vwPicker .vp-pics .vp-pic { height: calc(var(--vp-card) - 28px); }
+#vwPicker .vp-pics img { height: calc(var(--vp-card) - 28px); }
+#vwPicker .vp-pics .vp-nopic { width: 160px; }
+#vwPicker .vp-words { width: 240px; align-self: stretch; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; min-height: 0; }
+#vwPicker .vp-words > * { flex: 0 0 auto; }
+#vwPicker h3 { font-size: 1.35rem; margin: 2px 0 0; line-height: 1.2; }
+#vwPicker p { margin: 0; font-size: 0.95rem; line-height: 1.35; }
+#vwPicker p.vp-sub { font-weight: 700; margin-top: 4px; }
+#vwPicker .vp-src { color: var(--muted); font-size: 0.85rem; }
+#vwPicker .vp-page { align-self: flex-start; display: inline-block; padding: 8px 0; color: var(--covered);
+  font-size: 1rem; font-weight: 600; text-underline-offset: 2px; }
+#vwPicker .vp-bar .vp-page { display: table; padding: 10px 0 4px; }
+#vwPicker .vp-srcbtn { align-self: flex-start; background: none; border: 0; padding: 6px 0; color: var(--covered); font-size: 0.95rem; font-weight: 600; }
+#vwPicker .vp-play { display: flex; flex-direction: column; gap: 8px; }
+#vwPicker .vp-play button { min-height: 46px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); font-size: 1.05rem; font-weight: 600; }
+#vwPicker .vp-play button[aria-pressed="true"] { background: var(--covered); border-color: var(--covered); color: var(--bg); }
+#vwPicker .vp-tags { display: flex; gap: 6px; flex-wrap: wrap; }
+#vwPicker .vp-tags:empty { display: none; }
+#vwPicker .vp-tag { font-size: 0.8rem; font-weight: 600; color: var(--warn); }
+#vwPicker .vp-tag.vp-new { color: var(--reg2); }
+/* the folded bar, "now playing": twice the height it was, with how to play it (Norm, 2026-12-30) */
+#vwPicker .vp-bar { display: flex; align-items: center; gap: 14px; background: var(--panel); border: 1px solid var(--covered);
+  border-radius: 12px; padding: 8px 10px; min-height: 180px; box-sizing: border-box; flex-wrap: wrap; }
+#vwPicker .vp-bar .vp-pic { height: 160px; border-radius: 6px; }
+#vwPicker .vp-bar img { height: 160px; max-width: 240px; object-fit: contain; }
+#vwPicker .vp-bartext p.vp-how { margin-top: 8px; font-size: 1rem; }
+/* the breath bar: the breath pad's bands, and the breath filling up from the bottom */
+#vwPicker .vp-blow { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: 0 0 76px; }
+#vwPicker .vp-note { font-size: 1.5rem; line-height: 28px; height: 28px; white-space: nowrap; }
+#vwPicker .vp-breath { position: relative; width: 76px; height: 128px; overflow: hidden; border-radius: 8px;
+  border: 1px solid var(--muted); background: var(--bg); cursor: crosshair; touch-action: none; -webkit-touch-callout: none; }
+#vwPicker .vp-band { position: absolute; left: 0; right: 0; }
+#vwPicker .vp-band.r1 { background: color-mix(in srgb, var(--reg1) 38%, transparent); }
+#vwPicker .vp-band.r2 { background: color-mix(in srgb, var(--reg2) 44%, transparent); }
+/* the cornemuses' overblow band, which the page leaves unpainted: the second octave is up there */
+#vwPicker .vp-band.r3, #pad .band.r3 { background: color-mix(in srgb, var(--warn) 30%, transparent); }
+#vwPicker .vp-fill { position: absolute; left: 0; right: 0; bottom: 0; height: 0;
+  background: color-mix(in srgb, var(--ink) 32%, transparent); box-shadow: 0 -3px 0 var(--ink); }
+#vwPicker .vp-bartext { flex: 1 1 220px; min-width: 0; }
+#vwPicker .vp-bartext small { display: block; color: var(--muted); font-size: 0.85rem; }
+#vwPicker .vp-bartext b { font-size: 1.35rem; line-height: 1.2; }
+#vwPicker .vp-btn { flex: 0 0 auto; min-width: 110px; min-height: 44px; border-radius: 9px; border: 1px solid var(--line);
+  background: var(--bg); font-size: 1.05rem; font-weight: 600; }
+/* a phone or a narrow window: words under the pictures */
+@media (max-width: 700px) {
+  #vwPicker { --vp-fam: 190px; --vp-card: auto; }
+  #vwPicker .vp-card { flex-direction: column; align-items: center; }
+  #vwPicker .vp-pics .vp-pic, #vwPicker .vp-pics img { height: 280px; }
+  #vwPicker .vp-words { width: 100%; max-width: 80vw; }
+}
+/* The top bar: the name, and the status labels that are also the buttons. It stays at the top while the page scrolls.
+   One line: a long WARBL or MIDI status is cut short, so the bar never grows over the rows. */
+#vwTop { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 2px 0; background: var(--bg); }
+#vwTop h1 { flex: 0 0 auto; }
+#vwTop .chips { flex: 0 1 auto; min-width: 0; flex-wrap: nowrap; align-items: center; justify-content: flex-end; }
+#vwTop .chips > * { flex: 0 0 auto; display: block; box-sizing: border-box; min-height: 36px; line-height: 26px; padding: 4px 14px;
+  white-space: nowrap; }
+#vwTop .chips > [hidden] { display: none; }
+#vwTop #midiChip, #vwTop #midiOutChip { flex: 0 1 auto; min-width: 9em; overflow: hidden; text-overflow: ellipsis; }
+/* the ones that can be tapped look like buttons; a dot fills, and the button with it, when its thing is on */
+#vwTop button { cursor: pointer; color: var(--ink); border-color: var(--muted); font-weight: 500; }
+#vwTop button.on { background: var(--covered); border-color: var(--covered); color: var(--bg); }
+#vwTop button.err { color: var(--warn); border-color: var(--warn); }
+#vwTop button:not(#vwHide):not(#vwDelay)::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px;
+  border-radius: 50%; border: 1.5px solid currentColor; }
+#vwTop button.on:not(#vwHide):not(#vwDelay)::before { background: currentColor; }
+#vwTop button:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
+@media (max-width: 700px) { #vwTop, #vwTop .chips { flex-wrap: wrap; } }
+body.vw-picker header { margin-top: -8px; }
+body.vw-picker #startBtn, body.vw-picker #midiBtn { display: none !important; }   /* their labels are the buttons */
+/* The WARBL drawing in its own shaded box, under its name, with more room (Norm, 2026-12-30). */
+body.vw-picker .vp-warbl { gap: 4px; }
+body.vw-picker .whistle { height: 134px; }
+body.vw-picker .panel.vp-gone { display: none; }
+/* The Instrument panel is gone; its lip and drone controls are in the folded bar, along the bottom, where the
+   instrument has them. */
+body.vw-picker .panel.setup { display: none; }
+#vwPicker .vp-controls { display: none; flex: 1 1 100%; flex-wrap: wrap; align-items: flex-end; gap: 14px 28px;
+  border-top: 1px solid var(--line); padding-top: 10px; }
+body.drones #vwPicker .vp-controls, body.has-lip #vwPicker .vp-controls { display: flex; }
+#vwPicker .vp-controls > .lip-only { flex: 1 1 420px; flex-wrap: wrap; align-items: flex-end; gap: 8px 20px; font-size: 0.8rem;
+  color: var(--muted); }
+#vwPicker .vp-controls > .drones { flex: 1 1 360px; min-width: 0; }
+#vwPicker .vp-controls > .lip-play { flex: 1 1 100%; }   /* the lip slider, over the lip's settings */
+/* Settings folds like MIDI out. */
+body.vw-picker .vp-body { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+body.vw-picker .vp-body[hidden] { display: none; }
+body.vw-picker .vp-toggle { align-self: flex-start; }
+body.vw-picker .bench { grid-template-columns: minmax(0, 1fr); }
+/* The picker replaces the menu and the new-instrument announcements (new ones are marked on their cards). */
+body.vw-picker #newBar, body.vw-picker label.field.inst { display: none !important; }
