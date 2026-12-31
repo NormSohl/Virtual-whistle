@@ -159,7 +159,9 @@ try {
   checks['shawm cards link to the shawm page'] = all(w, '.vp-card').every((c) => (c.querySelector('a.vp-page') || {}).href
     ?.includes('/playing-virtual-woodwind/shawms/#'));
   family(w, 'Saxophones');
-  checks['sax: no picture until one is approved'] = !all(w, '.vp-cards img').length;
+  checks['sax: the alto has its picture and says it is an illustration'] = all(w, '.vp-cards img').length === 1
+    && card(w, 'Alto sax').querySelector('img') !== null && card(w, 'Alto sax').textContent.includes('Shown for illustration.');
+  checks['sax: the family has a picture'] = byText(all(w, '.vp-fam'), 'Saxophones').querySelector('img') !== null;
   checks['sax: no page, no link'] = !all(w, '.vp-cards a.vp-page').length;
   w.close();
 } finally { rmSync(tmp, { recursive: true, force: true }); }

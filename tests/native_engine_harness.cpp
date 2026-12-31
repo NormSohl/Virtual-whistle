@@ -47,6 +47,13 @@ int main(int argc, char** argv) {
         float b; s >> b;
         vw_engine_set_breath(e, b);
         for (int i = 0; i < 12; ++i) { float o; s >> o; vw_engine_set_hole(e, i, o); }
+        // Plain MIDI keys (tests/native-engine-ref.js ... keys): "ratio <pitch ratio>".
+        {
+            const auto at = s.tellg();
+            std::string word; double r;
+            if (s >> word && word == "ratio" && s >> r) vw_engine_set_ratio(e, (float)r);
+            else { s.clear(); s.seekg(at); }
+        }
         // Reeds (tests/native-reed-ref.js): lip, then the drone settings (dam note or -).
         float lip; int on; double level, petit; std::string note;
         if (s >> lip >> on >> level >> petit >> note) {

@@ -1,14 +1,16 @@
 // Reference for the iPad app's native engine (ios/.../VWEngine): the play page's worklet loop (WhistleProc in
 // web/play.template.html), run in node on an instrument file, plus the same instrument and controls written
 // out for tests/native_engine_harness.cpp.
-//   node tests/native-engine-ref.js data/instruments/generation-d.json out_dir [sampleRate] [block]
+//   node tests/native-engine-ref.js data/instruments/generation-d.json out_dir [sampleRate] [block] [keys]
+// keys: the notes are bent as plain MIDI keys bend them (web/midi-keys.js VwShift): none, down, none, up.
 // Writes out_dir/spec.txt (engine calls), out_dir/control.txt (one line per block: breath o0..o11) and
 // out_dir/ref.raw (float32 mono at sampleRate).
 const fs = require('fs');
 const path = require('path');
 const wm = require('../web/whistle-model.js');
 const loader = require('../web/instrument-loader.js');
-const [file, outDir, srArg, blockArg] = process.argv.slice(2);
+const { VwShift } = require('../web/midi-keys.js');
+const [file, outDir, srArg, blockArg, keysArg] = process.argv.slice(2);
 const sr = Number(srArg || 48000), n = Number(blockArg || 128);
 Object.assign(global, wm);
 wm.VW_INSTRUMENTS.test = loader.vwPageEntry(JSON.parse(fs.readFileSync(file, 'utf8')));
@@ -40,7 +42,10 @@ for (const [pat, b] of notes) {
   for (let k = 0; k < blocks(0.8); k++) ctl.push([b, ...holes]);
   for (let k = 0; k < blocks(0.15); k++) ctl.push([0, ...holes]);
 }
-fs.writeFileSync(path.join(outDir, 'control.txt'), ctl.map((r) => r.join(' ')).join('\n') + '\n');
+// Each note with its ratio (the float the engine takes); 1 throughout without `keys`.
+const per = blocks(0.8) + blocks(0.15);
+const ratios = ctl.map((r, i) => (keysArg ? Math.fround([1, 2 ** (-1 / 12), 1, 2 ** (2 / 12)][Math.floor(i / per) % 4]) : 1));
+fs.writeFileSync(path.join(outDir, 'control.txt'), ctl.map((r, i) => r.join(' ') + (keysArg ? ' ratio ' + ratios[i] : '')).join('\n') + '\n');
 
 // The worklet, line for line (constructor, 'wall' message, process()).
 const factor = Math.max(1, Math.round(96000 / sr));
@@ -54,30 +59,37 @@ let cBreath = 0, env = 0, lg = 0;
 const kA = 1 - Math.exp(-1 / (0.010 * sr)), kR = 1 - Math.exp(-1 / (0.150 * sr)), kG = 1 - Math.exp(-1 / (0.030 * sr));
 const fSteps = wm.vwFingerSteps(sr * factor), bStep = n / (0.008 * sr);
 const out = new Float32Array(ctl.length * n);
+let tHoles = null;
+const shift = new VwShift(), kS = 1 - Math.exp(-1 / (0.003 * sr));
+const source = { sv: 0, sd: 0, sample() {
+  let acc = 0;
+  for (let j = 0; j < factor; j++) {
+    for (let i = 0; i < slots; i++) {
+      if (tHoles[i] !== cHoles[i]) { cHoles[i] = wm.vwFingerStep(cHoles[i], tHoles[i], fSteps); setSlot(i, cHoles[i]); }
+    }
+    acc += w.process();
+  }
+  let y = gain * acc / factor;
+  if (lift) {
+    const m = y * y; env += (m > env ? kA : kR) * (m - env);
+    const L = 10 * Math.log10(env + 1e-20);
+    let g = L < -8 ? Math.min(9, 0.5 * (-8 - L)) : 0;
+    g *= Math.min(1, Math.max(0, (L + 60) / 15));
+    lg += kG * (g - lg);
+    y *= Math.pow(10, lg / 20);
+  }
+  this.sv = Math.tanh(y);
+} };
 for (let b = 0; b < ctl.length; b++) {
-  const tBreath = ctl[b][0], tHoles = ctl[b].slice(1);
+  const tBreath = ctl[b][0];
   const db = tBreath - cBreath;
   const bs = bStep * Math.max(0.3, db > 0 ? tBreath : cBreath);
   cBreath += Math.abs(db) <= bs ? db : Math.sign(db) * bs;
   w.setBreath(cBreath);
+  tHoles = ctl[b].slice(1);
   for (let k = 0; k < n; k++) {
-    let acc = 0;
-    for (let j = 0; j < factor; j++) {
-      for (let i = 0; i < slots; i++) {
-        if (tHoles[i] !== cHoles[i]) { cHoles[i] = wm.vwFingerStep(cHoles[i], tHoles[i], fSteps); setSlot(i, cHoles[i]); }
-      }
-      acc += w.process();
-    }
-    let y = gain * acc / factor;
-    if (lift) {
-      const m = y * y; env += (m > env ? kA : kR) * (m - env);
-      const L = 10 * Math.log10(env + 1e-20);
-      let g = L < -8 ? Math.min(9, 0.5 * (-8 - L)) : 0;
-      g *= Math.min(1, Math.max(0, (L + 60) / 15));
-      lg += kG * (g - lg);
-      y *= Math.pow(10, lg / 20);
-    }
-    out[b * n + k] = Math.tanh(y);
+    shift.step(source, ratios[b], kS);
+    out[b * n + k] = shift.wet;
   }
 }
 fs.writeFileSync(path.join(outDir, 'ref.raw'), Buffer.from(out.buffer));

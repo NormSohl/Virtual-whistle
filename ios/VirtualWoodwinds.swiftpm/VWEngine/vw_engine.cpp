@@ -491,6 +491,25 @@ constexpr int64_t kWarblLiveNs = 100000000;   // the WARBL's controls count whil
 
 }  // namespace
 
+// The page's VwShift (web/midi-keys.js): plays a source at `ratio` times its own speed (cubic interpolation).
+// Until a ratio other than 1 is asked for it passes the source straight through, sample for sample.
+struct Shift {
+    double v[4] = {0, 0, 0, 0}, t = 0, r = 1;
+    bool on = false, first = false;
+    template <class Source> void pull(Source& source) { v[0] = v[1]; v[1] = v[2]; v[2] = v[3]; v[3] = source(); }
+    template <class Source> float step(Source& source, double ratio, double k) {
+        if (!on) {
+            if (ratio == 1) { pull(source); return (float)v[3]; }
+            on = true; first = true; r = 1; t = 0;
+            pull(source); pull(source); pull(source);
+        }
+        r += (ratio - r) * k;
+        if (first) first = false;
+        else { t += r; while (t >= 1) { pull(source); t -= 1; } }
+        return (float)(v[1] + 0.5 * t * (v[2] - v[0] + t * (2 * v[0] - 5 * v[1] + 4 * v[2] - v[3] + t * (3 * (v[1] - v[2]) + v[3] - v[0]))));
+    }
+};
+
 struct vw_warbl {
     // Main thread writes, MIDI thread reads.
     std::atomic<bool> on{false};
@@ -572,6 +591,7 @@ struct vw_engine {
     std::atomic<float> tHoles[kHoles];
     std::atomic<float> tBreath{0.f};
     std::atomic<float> tLip{0.f};
+    std::atomic<float> tRatio{1.f};
     std::atomic<bool> mute{false};
     // Drone settings: written whole on the main thread, then `droneVer` bumped; the audio thread applies them
     // at the start of a block when the version moved (and to every new instrument).
@@ -589,6 +609,8 @@ struct vw_engine {
     float cHoles[kHoles];
     float cBreath = 0.f;
     float env = 0.f, lg = 0.f, kA = 0, kR = 0, kG = 0;
+    Shift shift;
+    double kS = 0;
 };
 
 static void freeRetired(vw_engine* e) {
@@ -610,6 +632,7 @@ vw_engine* vw_engine_create(double sampleRate) {
     e->kG = (float)(1 - std::exp(-1 / (0.030 * e->fs)));
     e->kOut = (float)(1 - std::exp(-1 / (0.030 * e->fs)));   // page: old room out with a 30 ms time constant,
     e->kIn = (float)(1 - std::exp(-1 / (0.050 * e->fs)));    // the new one in with 50 ms
+    e->kS = 1 - std::exp(-1 / (0.003 * e->fs));
     for (int i = 0; i < kHoles; ++i) { e->tHoles[i].store(i == 6 ? 1.f : 0.f); e->cHoles[i] = i == 6 ? 1.f : 0.f; }
     return e;
 }
@@ -917,6 +940,11 @@ void vw_engine_set_breath(vw_engine* e, float b) {
     e->tBreath.store(b < 0.f ? 0.f : b, std::memory_order_relaxed);
 }
 
+void vw_engine_set_ratio(vw_engine* e, float r) {
+    if (!std::isfinite(r)) return;
+    e->tRatio.store(r < 0.25f ? 0.25f : (r > 4.f ? 4.f : r), std::memory_order_relaxed);
+}
+
 int vw_engine_set_room(vw_engine* e, double t60, double wet, double pre) {
     freeRetired(e);
     if (!(t60 > 0 && wet > 0)) {
@@ -952,6 +980,8 @@ void vw_engine_render(vw_engine* e, float* left, float* right, int n) {
             for (int i = 0; i < nv->numHoles(); ++i) nv->setOpenness(i, e->cHoles[i], true);
             e->retired.store(e->cur, std::memory_order_release);
             e->cur = nv;
+            e->shift = Shift();
+            e->tRatio.store(1.f, std::memory_order_relaxed);
             e->droneSeen = -1;   // the worklet's 'wall': the new instrument takes the current drone settings
         }
     }
@@ -984,6 +1014,7 @@ void vw_engine_render(vw_engine* e, float* left, float* right, int n) {
     float tH[kHoles];
     for (int i = 0; i < kHoles; ++i) tH[i] = e->tHoles[i].load(std::memory_order_relaxed);
     float tB = e->tBreath.load(std::memory_order_relaxed);
+    double ratio = e->tRatio.load(std::memory_order_relaxed);
     if (wb) {
         const int64_t now = nowNs();
         wb->played(now);
@@ -1012,6 +1043,7 @@ void vw_engine_render(vw_engine* e, float* left, float* right, int n) {
                 tH[v->numHoles() - 1] = 1.f - v->footCover(v->footShut ? 1.f : 0.f);
             }
             tB = wb->breath.load(std::memory_order_relaxed);
+            ratio = 1;
         }
     }
 
@@ -1038,7 +1070,7 @@ void vw_engine_render(vw_engine* e, float* left, float* right, int n) {
 
     const int nh = v->numHoles(), factor = e->factor;
     const bool mute = e->mute.load(std::memory_order_relaxed);
-    for (int k = 0; k < n; ++k) {
+    auto sample = [&]() {
         float acc = 0.f;
         for (int j = 0; j < factor; ++j) {
             for (int i = 0; i < nh; ++i) {
@@ -1056,7 +1088,11 @@ void vw_engine_render(vw_engine* e, float* left, float* right, int n) {
             e->lg += e->kG * (gdb - e->lg);
             y *= std::pow(10.f, e->lg / 20.f);
         }
-        const float dry = mute ? 0.f : std::tanh(y);
+        return std::tanh(y);
+    };
+    for (int k = 0; k < n; ++k) {
+        const float heard = e->shift.step(sample, ratio, e->kS);
+        const float dry = mute ? 0.f : heard;
         float wl = 0.f, wr = 0.f;
         if (room) room->process(dry, wl, wr);
         e->roomG += (roomT > e->roomG ? e->kIn : e->kOut) * (roomT - e->roomG);
