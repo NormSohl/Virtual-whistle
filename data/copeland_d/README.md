@@ -5,22 +5,23 @@ the instrument file `data/instruments/copeland-d.json`.
 
 ## Taken from the sizes, not measured
 - Wall 1.0 mm, from 12 outside and 10 inside at the foot.
-- Bore 14.4 mm at the top (16.4 outside, less two walls), constant down to the lower ring, then straight to 10 at the foot.
-- The lower ring's place (68 mm below the labium) is read from a photo.
-- The model starts at the labium, as Generation D's does: 264 to the block, less the 4.5 window.
+
+## Fitted to a recording (2026-12-31)
+Norm recorded the whistle in both octaves with the mouth pressure beside the sound. Fitted to it, with Generation D's jet:
+bore 14.5 mm from the labium to 21 mm below it, then straight to 10 at the foot; window calibration 0.90 (Generation D
+0.92). The recording stays off GitHub.
 
 ## Measured, not used yet
 Windway 1.8 mm high (1.6 at the window), 10 wide; fipple bevel about 45 degrees, its edge about 0.2 mm above the
 windway floor. The model's jet has no windway height: its labium offset is a fitted number (Generation D's). These are
 for the jet fit once there are recordings.
 
-## In the real-time model, no recordings yet (A4 = 440, Generation D's jet and window calibration)
-Cents from the D major scale at mid breath. Nothing is tuned to it.
+## In the real-time model, at the recording's mouth pressures (A4 = 440)
+Model minus whistle, in cents.
 
 | Octave | D | E | F# | G | A | B | C# |
 |---|---|---|---|---|---|---|---|
-| first | -44 | -43 | -42 | -35 | -39 | -7 | +28 |
-| second | +15 | +3 | +23 | +37 | +38 | +61 | +69 |
+| first | -9 | -24 | -23 | -5 | -19 | +1 | +51 |
+| second | +18 | -17 | -5 | +8 | -15 | +13 | |
 
-The second octave comes out about 60 cents wide of the first (the impedance model says the same of this taper).
-Whether the whistle does that needs recordings (docs/measuring.md, section 4).
+Before the fit the first octave's D to A were 50 to 72 cents flat of the whistle.

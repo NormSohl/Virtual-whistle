@@ -128,14 +128,15 @@ write(whistle('generation-d-low-c', 'Generation D + low C (R4)', null, true, 'Ge
 // Copeland D (engine 1.12.0, a conical bore): Norm's measurements (web/whistle-model.js VW_COPELAND_D), Generation D's jet.
 // Breath bands: where each note sounds in its own register in the real-time model (2026-12-31).
 {
-  const t = E.VW_COPELAND_D, o = whistle('copeland-d', 'Copeland D', null, false, "Norm's silver Copeland whistle in D, conical, from his measurements. Not yet compared with its sound.");
-  const bands = [[[0.05, 0.13], [0.17, 0.39]], [[0.05, 0.17], [0.19, 0.49]], [[0.07, 0.21], [0.23, 0.65]], [[0.07, 0.23], [0.25, 0.73]],
-    [[0.09, 0.29], [0.33, 0.89]], [[0.11, 0.37], [0.43, 1.01]], [[0.13, 0.47], [0.65, 1.03]], [null, [0.15, 0.51]]];
-  o.version = '2026.12.31';
+  const vwCopelandScale = 0.90;   // as vwCopelandD's windowScale
+  const t = E.VW_COPELAND_D, o = whistle('copeland-d', 'Copeland D', null, false, "Norm's silver Copeland whistle in D, conical, from his measurements, tuned to a recording of it.");
+  const bands = [[[0.05, 0.13], [0.15, 0.39]], [[0.05, 0.17], [0.19, 0.51]], [[0.07, 0.21], [0.23, 0.65]], [[0.07, 0.25], [0.27, 0.75]],
+    [[0.09, 0.31], [0.33, 0.89]], [[0.11, 0.39], [0.43, 1.03]], [[0.13, 0.49], [0.65, 1.09]], [null, [0.15, 0.51]]];
+  o.version = '2026.12.31.2';
   o.engine.min_engine = '1.12.0';
   o.bore = { origin: 'window', profile_mm: t.profile.map((q) => q.slice()) };
   o.holes = t.edge.map((e, i) => ({ id: String(i + 1), pos_mm: t.length - (e + t.dia[i] / 2), dia_mm: t.dia[i], chimney_mm: t.wall, side: 'front' }));
-  Object.assign(o.exciter, { window_length_mm: 4.5, window_width_mm: 10 });
+  Object.assign(o.exciter, { window_length_mm: 4.5, window_width_mm: 10, window_scale: vwCopelandScale });
   o.fingerings.chart = o.fingerings.chart.map((n, i) => Object.assign(n, { breath_bands: bands[i] }));
   o.output.raw_peak = E.VW_COPELAND_D_RAW_PEAK;
   write(o);

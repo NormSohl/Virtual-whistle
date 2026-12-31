@@ -542,11 +542,10 @@ function vwGenerationDLowC() {
 // Norm's silver Copeland whistle (Philadelphia) in D, conical (engine 1.12.0), from his measurements (2026-12-31): block (top
 // of the window) to foot 264 mm with the tuning slide out 3 mm, window 4.5 x 10 mm, so the labium (the model's origin, as
 // Generation D's) is 259.5 mm from the foot; holes 6 to 1 from the foot to their lower edges; bore 10 mm at the foot (outside
-// 12, so a 1 mm wall), 14.4 mm from the outside 16.4 below the lower ring, taken as constant from there up through the head
-// (the ring's place, 68 mm below the labium, is read from a photo). No tuning: the window calibration is Generation D's.
-// Not yet compared with recordings of the whistle.
+// 12, so a 1 mm wall). Fitted to a recording of the whistle with its mouth pressure (2026-12-31, both octaves): the taper's
+// start (21 mm below the labium), the top bore (14.5 mm) and the window calibration (0.90). Jet as Generation D's.
 const VW_COPELAND_D = { length: 259.5, edge: [146.2, 122.4, 99.3, 80.4, 61, 38], dia: [5.84, 6.8, 6.65, 4.6, 7.2, 4.8], wall: 1.0,
-  profile: [[0, 14.4], [68, 14.4], [259.5, 10]] };   // mm; profile: [from the labium, bore diameter]
+  profile: [[0, 14.5], [21, 14.5], [259.5, 10]] };   // mm; profile: [from the labium, bore diameter]
 function vwCopelandD() {
   const t = VW_COPELAND_D;
   return {
@@ -554,11 +553,11 @@ function vwCopelandD() {
     holePos: t.edge.map((e, i) => (t.length - (e + t.dia[i] / 2)) / 1000),
     holeRadius: t.dia.map((d) => d / 2 / 1000),
     chimney: t.dia.map(() => t.wall / 1000),
-    windowLength: 4.5 / 1000, windowWidth: 10 / 1000, windowWall: 2.0 / 1000, windowScale: 0.92,
+    windowLength: 4.5 / 1000, windowWidth: 10 / 1000, windowWall: 2.0 / 1000, windowScale: 0.90,
     profile: t.profile.map(([x, d]) => [x / 1000, d / 2 / 1000]),
   };
 }
-const VW_COPELAND_D_RAW_PEAK = 152000;   // Generation D's 133000 x the two raw peaks over the chart in one harness (1.15)
+const VW_COPELAND_D_RAW_PEAK = 147000;   // Generation D's 133000 x the two raw peaks over the chart in one harness (1.11)
 
 // Ivory tabor pipe in D by Potter, English fingering (three-hole pipe; Norm 2026-12-14). Sized from photographs of
 // the Potter ivory pipe in the Library of Congress (Dayton C. Miller Collection, DCM 1339): front holes 41.1 and

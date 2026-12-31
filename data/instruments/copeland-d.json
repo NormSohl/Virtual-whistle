@@ -2,7 +2,7 @@
   "format": "vw-instrument",
   "schema_version": "0.2.15",
   "id": "copeland-d",
-  "version": "2026.12.31.1",
+  "version": "2026.12.31.2",
   "engine": {"model": "vw.flue/1", "min_engine": "1.12.0"},
   "meta": {
     "a4_hz": 440,
@@ -11,11 +11,11 @@
     "page": "https://www.sohl.com/2026/11/30/playing-virtual-woodwind/whistles/#copeland-d",
     "family": "whistle",
     "tuning": "as measured",
-    "description": "Norm's silver Copeland whistle in D, conical, from his measurements. Not yet compared with its sound.",
+    "description": "Norm's silver Copeland whistle in D, conical, from his measurements, tuned to a recording of it.",
     "news": "Copeland D: a first model of Norm's silver conical whistle, from its measurements."
   },
   "air": {"temp_c": 30, "dispersion": 0.991, "wall_loss": 1, "wall_loss_mode": "release_only"},
-  "bore": {"origin": "window", "profile_mm": [[0, 14.4], [68, 14.4], [259.5, 10]]},
+  "bore": {"origin": "window", "profile_mm": [[0, 14.5], [21, 14.5], [259.5, 10]]},
   "holes": [
     {"id": "1", "pos_mm": 110.38000000000002, "dia_mm": 5.84, "chimney_mm": 1, "side": "front"},
     {"id": "2", "pos_mm": 133.7, "dia_mm": 6.8, "chimney_mm": 1, "side": "front"},
@@ -29,7 +29,7 @@
     "window_length_mm": 4.5,
     "window_width_mm": 10,
     "window_wall_mm": 2,
-    "window_scale": 0.92,
+    "window_scale": 0.9,
     "max_pressure_pa": 1500,
     "jet_ratio": 0.855,
     "jet_reflection": 0.0208,
@@ -62,18 +62,18 @@
   "fingerings": {
     "notation": "warbl9",
     "chart": [
-      {"note": "D", "pattern": "-xxxxxx--", "breath_bands": [[0.05, 0.13], [0.17, 0.39]]},
-      {"note": "E", "pattern": "-xxxxxo--", "breath_bands": [[0.05, 0.17], [0.19, 0.49]]},
+      {"note": "D", "pattern": "-xxxxxx--", "breath_bands": [[0.05, 0.13], [0.15, 0.39]]},
+      {"note": "E", "pattern": "-xxxxxo--", "breath_bands": [[0.05, 0.17], [0.19, 0.51]]},
       {"note": "F#", "pattern": "-xxxxoo--", "breath_bands": [[0.07, 0.21], [0.23, 0.65]]},
-      {"note": "G", "pattern": "-xxxooo--", "breath_bands": [[0.07, 0.23], [0.25, 0.73]]},
-      {"note": "A", "pattern": "-xxoooo--", "breath_bands": [[0.09, 0.29], [0.33, 0.89]]},
-      {"note": "B", "pattern": "-xooooo--", "breath_bands": [[0.11, 0.37], [0.43, 1.01]]},
-      {"note": "C#", "pattern": "-oooooo--", "breath_bands": [[0.13, 0.47], [0.65, 1.03]]},
+      {"note": "G", "pattern": "-xxxooo--", "breath_bands": [[0.07, 0.25], [0.27, 0.75]]},
+      {"note": "A", "pattern": "-xxoooo--", "breath_bands": [[0.09, 0.31], [0.33, 0.89]]},
+      {"note": "B", "pattern": "-xooooo--", "breath_bands": [[0.11, 0.39], [0.43, 1.03]]},
+      {"note": "C#", "pattern": "-oooooo--", "breath_bands": [[0.13, 0.49], [0.65, 1.09]]},
       {"note": "D'", "pattern": "-oxxxxx--", "breath_bands": [null, [0.15, 0.51]]}
     ]
   },
   "output": {
-    "raw_peak": 152000,
+    "raw_peak": 147000,
     "target_peak": 1100,
     "pitch_tracker": {},
     "midi_center_note": 86
