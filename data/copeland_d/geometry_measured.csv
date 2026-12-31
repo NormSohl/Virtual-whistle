@@ -1,0 +1,16 @@
+feature,position_mm,diameter_a_mm,diameter_b_mm,depth_mm,notes
+total_length,289,,,,mouthpiece tip to foot (Norm 2026-12-31)
+bore_foot,,10,,,inside diameter at the foot
+od_foot,,12,,,outside diameter at the foot
+od_below_window,,16.6,,,outside diameter just below the window
+od_below_lower_ring,,16.4,,,outside diameter just below the lower ring
+window,264,4.5,10,,position = block (top of window) from the foot, tuning slide out 3 mm; diameter_a = length along the axis; diameter_b = width
+fipple,,,,,"bevel about 45 degrees; the fipple edge is about 0.2 mm above the bottom of the windway (Norm; not used by the model yet)"
+windway,,1.8,10,,diameter_a = height; diameter_b = width (Norm; not used by the model yet)
+windway_exit,,1.6,10,,height at the window end (Norm; not used by the model yet)
+hole_1,146.2,5.84,,,position = foot end to the hole's lower edge (all holes)
+hole_2,122.4,6.8,,,
+hole_3,99.3,6.65,,,
+hole_4,80.4,4.6,,,
+hole_5,61,7.2,,,
+hole_6,38,4.8,,,

@@ -1,0 +1,81 @@
+{
+  "format": "vw-instrument",
+  "schema_version": "0.2.15",
+  "id": "copeland-d",
+  "version": "2026.12.31.1",
+  "engine": {"model": "vw.flue/1", "min_engine": "1.12.0"},
+  "meta": {
+    "a4_hz": 440,
+    "name": "Copeland D",
+    "folder": ["Whistles"],
+    "page": "https://www.sohl.com/2026/11/30/playing-virtual-woodwind/whistles/#copeland-d",
+    "family": "whistle",
+    "tuning": "as measured",
+    "description": "Norm's silver Copeland whistle in D, conical, from his measurements. Not yet compared with its sound.",
+    "news": "Copeland D: a first model of Norm's silver conical whistle, from its measurements."
+  },
+  "air": {"temp_c": 30, "dispersion": 0.991, "wall_loss": 1, "wall_loss_mode": "release_only"},
+  "bore": {"origin": "window", "profile_mm": [[0, 14.4], [68, 14.4], [259.5, 10]]},
+  "holes": [
+    {"id": "1", "pos_mm": 110.38000000000002, "dia_mm": 5.84, "chimney_mm": 1, "side": "front"},
+    {"id": "2", "pos_mm": 133.7, "dia_mm": 6.8, "chimney_mm": 1, "side": "front"},
+    {"id": "3", "pos_mm": 156.875, "dia_mm": 6.65, "chimney_mm": 1, "side": "front"},
+    {"id": "4", "pos_mm": 176.8, "dia_mm": 4.6, "chimney_mm": 1, "side": "front"},
+    {"id": "5", "pos_mm": 194.9, "dia_mm": 7.2, "chimney_mm": 1, "side": "front"},
+    {"id": "6", "pos_mm": 219.1, "dia_mm": 4.8, "chimney_mm": 1, "side": "front"}
+  ],
+  "exciter": {
+    "type": "jet",
+    "window_length_mm": 4.5,
+    "window_width_mm": 10,
+    "window_wall_mm": 2,
+    "window_scale": 0.92,
+    "max_pressure_pa": 1500,
+    "jet_ratio": 0.855,
+    "jet_reflection": 0.0208,
+    "jet_gain": -921,
+    "noise_gain": 0.002,
+    "jet_offset": 0.665,
+    "jet_strouhal": 0.0131,
+    "jet_lowpass_order": 2,
+    "jet_cutoff_hz": 8000,
+    "jet_delay_rise": 0.003,
+    "foot_loss": 1,
+    "radiation": true,
+    "output_pressure": true,
+    "jet_onset": 1,
+    "jet_poles_on_deflection": 1,
+    "jet_post_ratio": 38.3,
+    "output_flow": true
+  },
+  "controls": {
+    "holes": [
+      {"hole": "1", "sensor": "L1", "curve": [[0, 0], [1, 1]]},
+      {"hole": "2", "sensor": "L2", "curve": [[0, 0], [1, 1]]},
+      {"hole": "3", "sensor": "L3", "curve": [[0, 0], [1, 1]]},
+      {"hole": "4", "sensor": "R1", "curve": [[0, 0], [1, 1]]},
+      {"hole": "5", "sensor": "R2", "curve": [[0, 0], [1, 1]]},
+      {"hole": "6", "sensor": "R3", "curve": [[0, 0], [1, 1]]}
+    ],
+    "breath": {"unit": "max_pressure", "gate_pa": 8, "pad_max": 1.25}
+  },
+  "fingerings": {
+    "notation": "warbl9",
+    "chart": [
+      {"note": "D", "pattern": "-xxxxxx--", "breath_bands": [[0.05, 0.13], [0.17, 0.39]]},
+      {"note": "E", "pattern": "-xxxxxo--", "breath_bands": [[0.05, 0.17], [0.19, 0.49]]},
+      {"note": "F#", "pattern": "-xxxxoo--", "breath_bands": [[0.07, 0.21], [0.23, 0.65]]},
+      {"note": "G", "pattern": "-xxxooo--", "breath_bands": [[0.07, 0.23], [0.25, 0.73]]},
+      {"note": "A", "pattern": "-xxoooo--", "breath_bands": [[0.09, 0.29], [0.33, 0.89]]},
+      {"note": "B", "pattern": "-xooooo--", "breath_bands": [[0.11, 0.37], [0.43, 1.01]]},
+      {"note": "C#", "pattern": "-oooooo--", "breath_bands": [[0.13, 0.47], [0.65, 1.03]]},
+      {"note": "D'", "pattern": "-oxxxxx--", "breath_bands": [null, [0.15, 0.51]]}
+    ]
+  },
+  "output": {
+    "raw_peak": 152000,
+    "target_peak": 1100,
+    "pitch_tracker": {},
+    "midi_center_note": 86
+  }
+}

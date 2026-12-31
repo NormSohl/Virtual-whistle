@@ -209,3 +209,5 @@ One line each: date, decision, reason.
   designed on the local bore; `acoustics/tmm.py` the same from `Bore.from_profile`. On a test taper (13 to 10 mm) the
   real-time resonances sit within about 1 cent of the impedance model once the cylinder's own offset is taken off, and the
   taper itself moves them 23 to 95 cents. Cylindrical instruments are bit-identical (tools/instruments/null-test.js).
+- 2026-12-31 (Norm measured it): instrument Copeland D, from his sizes with Generation D's jet and window calibration,
+  nothing tuned; listed as under development. See data/copeland_d/README.md.
