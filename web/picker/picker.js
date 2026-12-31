@@ -30,6 +30,7 @@
   };
   // Per card (the instrument id without its pitch and tuning endings).
   const CARDS = {
+    'generation-d': { pics: ['generation-d'] },
     'copeland-d': { title: 'Copeland whistle', pics: ['whistle', 'whistle-mark'],
       text: 'A silver conical whistle in the Clarke tradition, made in Philadelphia. The close-up shows its window and maker’s mark.' },
     'tabor-pipe-d-kennedy': { title: 'Kennedy “Bampton” pipe', pics: ['pipe-kennedy', 'pipe-manning'],
