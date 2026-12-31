@@ -34,9 +34,14 @@ class WhistleMM:
     window_wall: float = 1.5           # mm
     window_corr_scale: float = 1.0     # calibration factor
     temp_c: float = 25.0
+    # Conical bore: (position mm from the window, diameter mm) points ending at bore_length; None is the cylinder.
+    bore_profile: list[tuple[float, float]] | None = None
 
     def to_model(self):
-        bore = tmm.Bore(self.bore_length * MM, [(0.0, self.bore_diameter / 2 * MM)])
+        if self.bore_profile:
+            bore = tmm.Bore.from_profile([(x * MM, d / 2 * MM) for x, d in self.bore_profile])
+        else:
+            bore = tmm.Bore(self.bore_length * MM, [(0.0, self.bore_diameter / 2 * MM)])
         holes = [tmm.Hole(h.position * MM, h.diameter / 2 * MM, h.chimney * MM) for h in self.holes]
         window = tmm.Window(self.window_length * MM, self.window_width * MM, self.window_wall * MM,
                             self.window_corr_scale)

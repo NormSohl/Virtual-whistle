@@ -5,11 +5,11 @@
 // the hand-written entries in the model files (tools/instruments/null-test.js checks the page's own audio path).
 // A downloaded file goes through the same functions: vwInstallInstruments keeps the bundled file whenever another fails.
 const VW_SENSORS = ['T', 'L1', 'L2', 'L3', 'R1', 'R2', 'R3', 'R4', 'B'];
-const VW_ENGINE_VERSION = '1.11.0';   // 1.11.0: exciter.breath_curve; 1.10.0: controls.sax; 1.9.0: lips.dip's third number (damp); 1.8.0: controls.lips.ramp; 1.7.0: controls.lips (shawms); 1.1.0: vw.flue/1 pipes (thumb-played holes, own wall losses); 1.2.0: a foot a sensor stops (controls.foot); 1.3.0: exciter.breath_power; 1.4.0: exciter.output_pressure, exciter.finger_loss; 1.5.0: exciter.breath_offset, exciter.jet_onset; 1.6.0: exciter.jet_poles_on_deflection, exciter.jet_post_ratio, exciter.output_flow, and a whistle's own output scale
-const VW_SCHEMA = [0, 2];   // major.minor of the format this loader reads (any 0.2.x; 0.2.1 added meta.folder; 0.2.3 controls.foot; 0.2.4 meta.page; 0.2.5 exciter.breath_power; 0.2.6 exciter.output_pressure, exciter.finger_loss; 0.2.7 exciter.breath_offset, exciter.jet_onset; 0.2.8 exciter.jet_poles_on_deflection, exciter.jet_post_ratio, exciter.output_flow; 0.2.9 meta.news)
+const VW_ENGINE_VERSION = '1.12.0';   // 1.12.0: a conical vw.flue/1 bore; 1.11.0: exciter.breath_curve; 1.10.0: controls.sax; 1.9.0: lips.dip's third number (damp); 1.8.0: controls.lips.ramp; 1.7.0: controls.lips (shawms); 1.1.0: vw.flue/1 pipes (thumb-played holes, own wall losses); 1.2.0: a foot a sensor stops (controls.foot); 1.3.0: exciter.breath_power; 1.4.0: exciter.output_pressure, exciter.finger_loss; 1.5.0: exciter.breath_offset, exciter.jet_onset; 1.6.0: exciter.jet_poles_on_deflection, exciter.jet_post_ratio, exciter.output_flow, and a whistle's own output scale
+const VW_SCHEMA = [0, 2];   // major.minor of the format this loader reads (any 0.2.x; 0.2.1 added meta.folder; 0.2.3 controls.foot; 0.2.4 meta.page; 0.2.5 exciter.breath_power; 0.2.6 exciter.output_pressure, exciter.finger_loss; 0.2.7 exciter.breath_offset, exciter.jet_onset; 0.2.8 exciter.jet_poles_on_deflection, exciter.jet_post_ratio, exciter.output_flow; 0.2.9 meta.news; 0.2.15 a conical vw.flue/1 bore)
 const VW_MODELS = ['vw.flue/1', 'vw.reed/1', 'vw.chanter/1'];   // the engines this build can play
 // Page keys of the bundled instruments, kept so saved choices, the help notes and the tests still find them.
-const VW_PAGE_KEYS = { 'generation-d': 'generationD', 'generation-d-low-c': 'generationDLowC', 'tabor-pipe-d-potter': 'taborPipeD', 'tabor-pipe-d-kennedy': 'taborPipeKennedy', 'tabor-pipe-d-kennedy-authentic': 'taborPipeKennedyMeasured', 'galoubet-a-fabre': 'galoubetFabre', 'galoubet-a-fabre-authentic': 'galoubetFabreMeasured', 'willow-flute-d': 'willowFluteD', 'willow-flute-c': 'willowFluteC', 'duduk-a': 'duduk', 'duduk-a-extended': 'dudukX',
+const VW_PAGE_KEYS = { 'generation-d': 'generationD', 'generation-d-low-c': 'generationDLowC', 'copeland-d': 'copelandD', 'tabor-pipe-d-potter': 'taborPipeD', 'tabor-pipe-d-kennedy': 'taborPipeKennedy', 'tabor-pipe-d-kennedy-authentic': 'taborPipeKennedyMeasured', 'galoubet-a-fabre': 'galoubetFabre', 'galoubet-a-fabre-authentic': 'galoubetFabreMeasured', 'willow-flute-d': 'willowFluteD', 'willow-flute-c': 'willowFluteC', 'duduk-a': 'duduk', 'duduk-a-extended': 'dudukX',
   'cornemuse-23-c': 'cornemuseCOctave', 'cornemuse-23-c-equal': 'cornemuseCOctaveEqual', 'cornemuse-23-c-authentic': 'cornemuseCOctaveAuthentic', 'cornemuse-16-g': 'cornemuseGStaple', 'cornemuse-16-g-equal': 'cornemuseGStapleEqual' };
 // Lowest model rate the page runs at (44.1 kHz x 2): hole spacing is checked there.
 const VW_MIN_MODEL_RATE = 88200;
@@ -55,7 +55,11 @@ function vwCheckInstrument(f, files = {}, sampleRate = VW_MIN_MODEL_RATE) {
   if (!f.meta || !f.air || !f.exciter || !f.output || !num(f.output.raw_peak)) return ['missing meta, air, exciter or output'];
   if (!Array.isArray(prof) || prof.length < 2 || !prof.every((q) => Array.isArray(q) && num(q[0]) && num(q[1]) && q[1] > 0)) return ['bad bore profile'];
   for (let i = 1; i < prof.length; i++) if (!(prof[i][0] > prof[i - 1][0])) p.push('bore profile not increasing at point ' + i);
-  if (model === 'vw.flue/1' && new Set(prof.map((q) => q[1])).size !== 1) p.push('vw.flue/1 takes a cylindrical bore only');
+  // A conical vw.flue/1 bore (engine 1.12.0): from the window to the foot, at most 8 points (the engines' kMaxProfile).
+  if (model === 'vw.flue/1' && new Set(prof.map((q) => q[1])).size !== 1) {
+    if (vwOlder(f.engine.min_engine, '1.12.0')) p.push('a conical vw.flue/1 bore needs min_engine 1.12.0');
+    if (prof[0][0] !== 0 || prof.length > 8) p.push('a conical vw.flue/1 bore has 2 to 8 points, the first at the window');
+  }
   if (f.exciter.breath_power !== undefined && !(num(f.exciter.breath_power) && f.exciter.breath_power > 0 && f.exciter.breath_power <= 4)) p.push('bad breath_power');
   if (f.exciter.output_pressure !== undefined && typeof f.exciter.output_pressure !== 'boolean') p.push('bad output_pressure');
   if (f.exciter.finger_loss !== undefined && !(num(f.exciter.finger_loss) && f.exciter.finger_loss >= 0 && f.exciter.finger_loss <= 50)) p.push('bad finger_loss');
@@ -210,7 +214,8 @@ function vwPageEntry(f, files = {}) {
       geometry: () => ({
         boreRadius: d / 2 / 1000, length: L / 1000,
         holePos: f.holes.map((h) => h.pos_mm / 1000), holeRadius: f.holes.map((h) => h.dia_mm / 2 / 1000), chimney: f.holes.map((h) => h.chimney_mm / 1000),
-        windowLength: X.window_length_mm / 1000, windowWidth: X.window_width_mm / 1000, windowWall: X.window_wall_mm / 1000, windowScale: X.window_scale }),
+        windowLength: X.window_length_mm / 1000, windowWidth: X.window_width_mm / 1000, windowWall: X.window_wall_mm / 1000, windowScale: X.window_scale,
+        ...(prof.some((q) => q[1] !== d) ? { profile: prof.map((q) => [q[0] / 1000, q[1] / 2 / 1000]) } : {}) }),
       settings: { tempC: f.air.temp_c, dispersion: f.air.dispersion, footLoss: X.foot_loss, radiation: X.radiation, jetRatio: X.jet_ratio,
         jetReflection: X.jet_reflection, jetGain: X.jet_gain, noiseGain: X.noise_gain, jetOffset: X.jet_offset, jetStrouhal: X.jet_strouhal,
         jetLpOrder: X.jet_lowpass_order, maxPressurePa: X.max_pressure_pa, jetDelayRise: X.jet_delay_rise, jetCutoffHz: X.jet_cutoff_hz,

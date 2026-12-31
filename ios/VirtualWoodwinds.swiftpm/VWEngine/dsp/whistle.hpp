@@ -261,6 +261,11 @@ inline void designToneHole(Biquad& filt, double o, double boreRadius, double hol
 // Up to nine holes: the WARBL has nine sensors (thumb, L1-L3, R1-R4, bell).
 // Storage is fixed at kMaxHoles (no heap); Geometry::numHoles says how many are used.
 constexpr int kMaxHoles = 9;
+// Tapered bore (a conical whistle; JS VW_TAPER_STEP, vwTaperNodes): a chain of short cylinders with a scattering junction
+// wherever two meet. kMaxSegs bounds them (a long bore gets longer steps to fit), kMaxProfile the profile's points.
+constexpr int kMaxSegs = 24;
+constexpr int kMaxProfile = 8;
+static_assert(kMaxSegs > kMaxHoles, "a segment each side of every hole");
 
 struct Geometry {
     // Positions in metres measured from the window (top of the bore) toward the foot.
@@ -277,6 +282,27 @@ struct Geometry {
     float windowWidth = 0.0077f;
     float windowWall = 0.002f;
     float windowScale = 1.0f;                // calibration on the window inertance
+    // Conical bore: (position, radius) points from the window, straight lines between them. Fewer than two points, or one
+    // radius all along, is the cylinder of boreRadius.
+    int numProfile = 0;
+    std::array<float, kMaxProfile> profileX{};
+    std::array<float, kMaxProfile> profileR{};
+    float maxStep = 0.02f;                   // the longest cylinder a taper is cut into
+
+    bool tapered() const {
+        for (int i = 1; i < numProfile && i < kMaxProfile; ++i)
+            if (profileR[i] != profileR[0]) return true;
+        return false;
+    }
+    double radiusAt(double x) const {   // on the profile
+        const int n = numProfile < kMaxProfile ? numProfile : kMaxProfile;
+        if (x <= profileX[0]) return profileR[0];
+        for (int i = 1; i < n; ++i)
+            if (x <= profileX[i])
+                return profileR[i - 1] + (x - profileX[i - 1]) / (double(profileX[i]) - profileX[i - 1]) *
+                                             (double(profileR[i]) - profileR[i - 1]);
+        return profileR[n - 1];
+    }
 };
 
 struct Settings {
@@ -319,7 +345,7 @@ struct Settings {
 class Whistle {
 public:
     // Bore segments need far less delay than the jet: 1024 samples is 3.6 m of bore at 96 kHz
-    // (1.8 m at 192 kHz), and keeps the whole model near 100 KB instead of 344 KB.
+    // (1.8 m at 192 kHz). With kMaxSegs segments for a conical bore the whole model is about 210 KB.
     static constexpr int kSegN = 1024;
     static constexpr int kJetN = 4096;
 
@@ -340,17 +366,63 @@ public:
         x[0] = 0.f;
         for (int i = 0; i < nh_; ++i) x[i + 1] = g.holePos[i];
         x[nh_ + 1] = g.length;
+        bool ok = g.boreRadius > 0.f && g.length > 0.f && s.sampleRate > 0.f;
+        // Holes in bore order with room between them, checked before any taper is cut into segments.
+        for (int k = 0; k < nh_ + 1; ++k) {
+            const float d = (x[k + 1] - x[k]) / c_ * s.sampleRate;
+            if (!(d >= 2.f && d <= float(kSegN - 3))) ok = false;
+        }
+        // The bore's segments: one between neighbouring holes, more where it tapers (JS vwTaperNodes).
+        taper_ = ok && g.tapered();
+        float nodes[kMaxSegs + 1];
+        ns_ = nh_ + 1;
+        for (int k = 0; k <= ns_; ++k) nodes[k] = x[k];
+        for (int i = 0; i < nh_; ++i) holeNode_[i] = i + 1;
+        if (taper_) {
+            const double minLen = 2.05 * c_ / s.sampleRate;
+            double step = g.maxStep > 0.f ? g.maxStep : 0.02;
+            for (;; step *= 1.25) {
+                double cut[kMaxSegs + 1] = {0.0};
+                int n = 0;
+                bool fits = true;
+                for (int i = 1; i <= nh_ + 1 && fits; ++i) {
+                    const double x0 = x[i - 1], len = double(x[i]) - x0;
+                    const double most = std::floor(len / minLen), want = std::ceil(len / step - 1e-3);
+                    const int parts = int(std::max(1.0, std::min(want, most)));
+                    if (n + parts > kMaxSegs) { fits = false; break; }
+                    for (int j = 1; j < parts; ++j) cut[++n] = x0 + len * j / parts;
+                    cut[++n] = x[i];
+                    if (i <= nh_) holeNode_[i - 1] = n;
+                }
+                if (fits) {
+                    ns_ = n;
+                    for (int k = 0; k <= n; ++k) nodes[k] = float(cut[k]);
+                    break;
+                }
+            }
+        }
+        for (int k = 0; k < ns_; ++k)
+            segR_[k] = taper_ ? float(g.radiusAt(0.5 * (double(nodes[k]) + nodes[k + 1]))) : g.boreRadius;
+        topR_ = taper_ ? float(g.radiusAt(0.0)) : g.boreRadius;
+        footR_ = taper_ ? float(g.radiusAt(g.length)) : g.boreRadius;
+        // Each junction's admittance shares (as the chanter's) and each hole's bore radius.
+        holeAt_.fill(-1);
+        for (int i = 0; i < nh_; ++i)
+            if (holeNode_[i] < kMaxSegs) holeAt_[holeNode_[i]] = i;
+        for (int n = 1; n < ns_; ++n) {
+            const double Y1 = double(segR_[n - 1]) * segR_[n - 1], Y2 = double(segR_[n]) * segR_[n], Yb = 0.5 * (Y1 + Y2);
+            k1_[n] = float(Y1 / Yb);
+            k2_[n] = float(Y2 / Yb);
+            nodeR_[n] = Y1 == Y2 ? segR_[n] : float(std::sqrt(Yb));
+        }
         // Visco-thermal wall loss per segment (Benade: alpha ~ 3e-5 sqrt(f) / r per metre),
         // evaluated at lossRefHz and applied as a broadband gain on each pass.
-        const float alpha = s.lossRefHz > 0.f ? 3.0e-5f * std::sqrt(s.lossRefHz) / g.boreRadius : 0.f;
-        for (int k = 0; k < nh_ + 1; ++k) {
-            segLen_[k] = x[k + 1] - x[k];
-            segDelay_[k] = (x[k + 1] - x[k]) / c_ * s.sampleRate;
-            segGain_[k] = std::exp(-alpha * (x[k + 1] - x[k]));
+        for (int k = 0; k < ns_; ++k) {
+            const float alpha = s.lossRefHz > 0.f ? 3.0e-5f * std::sqrt(s.lossRefHz) / segR_[k] : 0.f;
+            segLen_[k] = nodes[k + 1] - nodes[k];
+            segDelay_[k] = (nodes[k + 1] - nodes[k]) / c_ * s.sampleRate;
+            segGain_[k] = std::exp(-alpha * (nodes[k + 1] - nodes[k]));
         }
-        bool ok = g.boreRadius > 0.f && g.length > 0.f && s.sampleRate > 0.f;
-        for (int k = 0; k < nh_ + 1; ++k)
-            if (!(segDelay_[k] >= 2.f && segDelay_[k] <= float(kSegN - 3))) ok = false;
 
         for (auto& d : right_) d.clear();
         for (auto& d : left_) d.clear();
@@ -396,9 +468,9 @@ public:
         s_.wallLoss = scale > 0.f ? scale : 0.f;
         s_.wallReleaseOnly = releaseOnly;
         if (s_.wallLoss <= 0.f) return;
-        for (int k = 0; k < nh_ + 1; ++k) {
+        for (int k = 0; k < ns_; ++k) {
             OnePole f;
-            fitWallLoss(segLen_[k], g_.boreRadius, s_.wallLoss, s_.sampleRate, f);
+            fitWallLoss(segLen_[k], segR_[k], s_.wallLoss, s_.sampleRate, f);
             for (OnePole* flt : {&wallR_[k], &wallL_[k]}) {
                 flt->k = f.k;
                 flt->a = f.a;
@@ -449,8 +521,9 @@ public:
         }
 
         // Read every wave arriving at a boundary this sample.
-        float rOut[kMaxHoles + 1], lOut[kMaxHoles + 1];
-        for (int k = 0; k < nh_ + 1; ++k) {
+        float rOut[kMaxSegs], lOut[kMaxSegs];
+        const int last = ns_ - 1;
+        for (int k = 0; k < ns_; ++k) {
             rOut[k] = segGain_[k] * right_[k].read(segDelay_[k]);
             lOut[k] = segGain_[k] * left_[k].read(segDelay_[k]);
         }
@@ -464,7 +537,7 @@ public:
                 wallMix_ += d > step ? step : (d < -step ? -step : d);
                 m = wallMix_;
             }
-            for (int k = 0; k < nh_ + 1; ++k) {
+            for (int k = 0; k < ns_; ++k) {
                 const float r = wallR_[k].process(rOut[k]), l = wallL_[k].process(lOut[k]);
                 rOut[k] += m * (r - rOut[k]);
                 lOut[k] += m * (l - lOut[k]);
@@ -573,18 +646,30 @@ public:
         lastTopOut_ = pTopOut;
 
         // Toneholes: shunt junction between segment k-1 and segment k.
-        for (int i = 0; i < nh_; ++i) {
-            const float a = rOut[i];      // arriving from the window side
-            const float b = lOut[i + 1];  // arriving from the foot side
-            const float pJ = holeFilt_[i].process(a + b);
-            left_[i].write(pJ - a);
-            right_[i + 1].write(pJ - b);
+        if (taper_) {
+            // A junction at every boundary: where the radius changes it scatters, and a hole there shunts it.
+            for (int n = 1; n <= last; ++n) {
+                const float a = rOut[n - 1], b = lOut[n];
+                const float w = k1_[n] * a + k2_[n] * b;
+                const int h = holeAt_[n];
+                const float pJ = h < 0 ? w : holeFilt_[h].process(w);
+                left_[n - 1].write(pJ - a);
+                right_[n].write(pJ - b);
+            }
+        } else {
+            for (int i = 0; i < nh_; ++i) {
+                const float a = rOut[i];      // arriving from the window side
+                const float b = lOut[i + 1];  // arriving from the foot side
+                const float pJ = holeFilt_[i].process(a + b);
+                left_[i].write(pJ - a);
+                right_[i + 1].write(pJ - b);
+            }
         }
 
         // Foot: unflanged radiation reflectance with lumped losses.
-        float rFoot = footFilt_.process(rOut[nh_]);
-        if (footLive_) rFoot += footCover_ * (footStop_.process(rOut[nh_]) - rFoot);   // JS: the finger's glide
-        left_[nh_].write(s_.footLoss * rFoot);
+        float rFoot = footFilt_.process(rOut[last]);
+        if (footLive_) rFoot += footCover_ * (footStop_.process(rOut[last]) - rFoot);   // JS: the finger's glide
+        left_[last].write(s_.footLoss * rFoot);
 
         // Radiated sound ~ rate of change of window pressure. The source
         // strength grows with jet speed and frequency; levelComp evens that out
@@ -625,13 +710,13 @@ public:
 
 private:
     void designHole(int i) {
-        designToneHole(holeFilt_[i], open_[i], g_.boreRadius, g_.holeRadius[i], g_.chimney[i], c_, s_.radiation,
+        designToneHole(holeFilt_[i], open_[i], nodeR_[holeNode_[i]], g_.holeRadius[i], g_.chimney[i], c_, s_.radiation,
                        s_.sampleRate, s_.fingerLoss);
     }
 
     void designWindow() {
         // Top end reflectance R = (Zw - Z0)/(Zw + Z0), Zw/Z0 = s tauW.
-        const double Sb = kPi * g_.boreRadius * g_.boreRadius;
+        const double Sb = kPi * topR_ * topR_;
         const double Sw = g_.windowLength * g_.windowWidth;
         const double rw = std::sqrt(Sw / kPi);
         const double le = g_.windowScale * (g_.windowWall + 1.7 * rw);
@@ -653,7 +738,7 @@ private:
     void designFoot() { designFootFilter(footFilt_, 0.0); }
     void designFootFilter(Biquad& f, double cov) {
         if (cov > 0.0) {
-            const double a = g_.boreRadius, c = c_;
+            const double a = footR_, c = c_;
             const double sq = std::sqrt(std::max(1.0 - cov, kFootSeal));   // orifice radius / bore radius
             const double tl = a * sq / c, tau = 0.5 * (1.2266 * a / (c * sq) - tl), g = 1.0 - kFootAbsorb * cov;
             f.setAnalog(-g, g * tau, 0, 1, tau + tl, tau * tl, s_.sampleRate);
@@ -663,7 +748,7 @@ private:
         //   |R| ~ 1 - (ka)^2/2  -> one-pole lowpass with time constant a/c
         //   phase ~ end correction 0.6133 a -> round-trip delay 1.2266 a/c, split between
         //   the lowpass (a/c) and a first-order allpass (2 tauA).
-        const double a = g_.boreRadius;
+        const double a = footR_;
         const double tl = a / c_;
         const double tauA = 0.1133 * a / c_;
         // R = -(1 - s tauA) / ((1 + s tauA)(1 + s tl))
@@ -681,11 +766,17 @@ private:
     Settings s_;
     float c_ = 343.f, rho_ = 1.2f;
     int nh_ = 0;
-    std::array<DelayLine<kSegN>, kMaxHoles + 1> right_{}, left_{};
-    std::array<float, kMaxHoles + 1> segDelay_{};
-    std::array<float, kMaxHoles + 1> segGain_{};
-    std::array<float, kMaxHoles + 1> segLen_{};
-    std::array<OnePole, kMaxHoles + 1> wallR_{}, wallL_{};
+    int ns_ = 1;   // bore segments
+    bool taper_ = false;
+    float topR_ = 0.0059f, footR_ = 0.0059f;
+    std::array<DelayLine<kSegN>, kMaxSegs> right_{}, left_{};
+    std::array<float, kMaxSegs> segDelay_{};
+    std::array<float, kMaxSegs> segGain_{};
+    std::array<float, kMaxSegs> segLen_{};
+    std::array<float, kMaxSegs> segR_{}, k1_{}, k2_{}, nodeR_{};
+    std::array<int, kMaxSegs> holeAt_{};
+    std::array<int, kMaxHoles> holeNode_{};
+    std::array<OnePole, kMaxSegs> wallR_{}, wallL_{};
     float wallMix_ = 0.f;
     bool valid_ = false;
     std::array<Biquad, kMaxHoles> holeFilt_{};

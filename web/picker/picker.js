@@ -23,8 +23,6 @@
   ];
   // A card about the family's picture, ahead of its instruments, where the picture is none of them.
   const ABOUT = {
-    whistles: { title: 'Copeland whistle', pics: ['whistle', 'whistle-mark'],
-      text: 'A silver conical whistle in the Clarke tradition, made in Philadelphia. The close-up shows its window and maker’s mark. This instrument is in development but will be available shortly.' },
     cornemuses: { title: 'Inlaid cornemuse', pics: ['cornemuse'],
       text: 'A 3D model of the pipes and bag of a cornemuse by the great maker Jean Sautivet: plum wood inlaid with pewter, the chanter inscribed “Sautivet 1844”. The chanter voices are modeled on a different, older instrument.' },
     duduks: { title: 'Balaban', pics: ['duduk'],
@@ -32,6 +30,9 @@
   };
   // Per card (the instrument id without its pitch and tuning endings).
   const CARDS = {
+    'generation-d': { pics: ['generation-d'] },
+    'copeland-d': { title: 'Copeland whistle', pics: ['whistle', 'whistle-mark'],
+      text: 'A silver conical whistle in the Clarke tradition, made in Philadelphia. The close-up shows its window and maker’s mark.' },
     'tabor-pipe-d-kennedy': { title: 'Kennedy “Bampton” pipe', pics: ['pipe-kennedy', 'pipe-manning'],
       text: 'A three-hole tabor pipe from Bampton, 305 mm long.',
       more: { title: 'Manning pipe (right)',
@@ -53,13 +54,15 @@
   const SITE = 'https://www.sohl.com/2026/11/30/playing-virtual-woodwind/';
   const PAGES = { 'shawm-treble': SITE + 'shawms/#treble-shawm', 'shawm-alto': SITE + 'shawms/#alto-shawm',
     'shawm-tenor': SITE + 'shawms/#tenor-shawm', 'shawm-bass': SITE + 'shawms/#bass-shawm' };
-  const ORDER = ['generation-d', 'generation-d-low-c', 'tabor-pipe-d-kennedy', 'galoubet-a-fabre', 'tabor-pipe-d-potter',
+  const ORDER = ['generation-d', 'copeland-d', 'tabor-pipe-d-kennedy', 'galoubet-a-fabre', 'tabor-pipe-d-potter',
     'shawm-treble', 'shawm-alto', 'shawm-tenor', 'shawm-bass',
     'sax-c-soprano', ...(APP.sopranos || []), 'sax-alto', 'sax-tenor', 'sax-baritone',
     'cornemuse-23-c', 'cornemuse-16-g', 'duduk-a', 'duduk-a-extended', 'willow-flute-d', 'willow-flute-c'];
 
   const idOf = (k) => Object.keys(VW_PAGE_KEYS).find((f) => VW_PAGE_KEYS[f] === k) || k;
-  const groupOf = (id) => id.replace(/-(ramp|440|466|authentic|equal)(?=-|$)/g, '');
+  // the Generation D extended to low C is a second button on the Generation D card (Norm, 2026-12-31: "Can it just be
+  // a second button on the regular generation card")
+  const groupOf = (id) => id.replace(/-(ramp|440|466|authentic|equal)(?=-|$)/g, '').replace(/^generation-d-low-c$/, 'generation-d');
   function familyOf(v, id) {
     const folder = (v.folder || [])[0] || '';
     if (/^shawm/.test(id) || /shawm/i.test(folder)) return 'shawms';
@@ -70,6 +73,7 @@
   // What a card's button says for one of its versions.
   function versionLabel(v, id, alone) {
     const parts = [];
+    if (id === 'generation-d-low-c') parts.push('extended to low C');
     if (/-ramp(-|$)/.test(id)) parts.push('breath ramp');
     if (/-466$/.test(id)) parts.push('A 466');
     else if (/-440$/.test(id) || /\bA 440\b/.test(v.name)) parts.push('A 440');
@@ -370,7 +374,9 @@
       const card = nowFam.cards.find((c) => c.versions.some((x) => x.k === inst));
       const info = CARDS[card.id] || {}, me = card.versions.find((x) => x.k === inst);
       const bar = el('div', 'vp-bar');
-      for (const n of info.pics ? info.pics.slice(0, 2) : info.nopic ? [] : [nowFam.pic && nowFam.pic + '-tile']) if (n) bar.append(picture(n, ''));
+      // the Whistles family picture is the Copeland itself, so no other whistle borrows it (Norm, 2026-12-31: "Has the
+      // wrong picture still", with Generation D playing)
+      for (const n of info.pics ? info.pics.slice(0, 2) : info.nopic || nowFam.id === 'whistles' ? [] : [nowFam.pic && nowFam.pic + '-tile']) if (n) bar.append(picture(n, ''));
       const text = el('div', 'vp-bartext');
       const version = card.versions.length > 1 ? versionLabel(me.v, me.id, false).replace(/^Play( · )?/, '') : '';
       text.append(el('small', '', nowFam.label), el('b', '', (info.title || plainName(me.v.name)) + (version ? ' · ' + version : '')));
