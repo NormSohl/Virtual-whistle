@@ -27,6 +27,10 @@ final class MIDIEngine {
     private var pending: [(String, [UInt8])] = []    // guarded by lock
     private var flushScheduled = false               // guarded by lock
 
+    deinit {   // the client is kept (disposing an app's clients is best left to the system)
+        if started { MIDIPortDispose(inPort); MIDIPortDispose(outPort) }
+    }
+
     func start() -> Bool {
         if started { return true }
         var status = MIDIClientCreateWithBlock("Virtual Woodwinds" as CFString, &client) { [weak self] note in

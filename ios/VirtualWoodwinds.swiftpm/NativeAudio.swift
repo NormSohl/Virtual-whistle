@@ -57,6 +57,14 @@ final class NativeAudio: NSObject, WKScriptMessageHandler {
         }
     }
 
+    /// The page is going away: stop for good (a new page gets a new NativeAudio).
+    func shutDown() {
+        wantRun = false
+        webView = nil
+        collector?.invalidate(); collector = nil
+        audio.stop()
+    }
+
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard let body = message.body as? [String: Any], let op = body["op"] as? String else { return }
         switch op {

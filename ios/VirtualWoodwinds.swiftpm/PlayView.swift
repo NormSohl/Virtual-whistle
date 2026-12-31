@@ -66,6 +66,12 @@ struct PlayView: UIViewRepresentable {
 
     func updateUIView(_ web: WKWebView, context: Context) {}
 
+    /// Leaving the page (for the breath recorder): stop its sound and the native engine's.
+    static func dismantleUIView(_ web: WKWebView, coordinator: MIDIBridge) {
+        coordinator.native.shutDown()
+        web.loadHTMLString("", baseURL: nil)
+    }
+
     /// Resources/play.html, wherever the build put it: the app itself or a SwiftPM resource bundle inside it.
     /// (Looked up by hand rather than with Bundle.module, which stops the app if its bundle is missing.)
     static func bundledPage() -> URL? {

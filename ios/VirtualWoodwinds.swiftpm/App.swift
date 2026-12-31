@@ -14,11 +14,29 @@ struct VirtualWoodwindsApp: App {
 
     var body: some Scene {
         WindowGroup {
-            PlayView()
-                .ignoresSafeArea(.container, edges: .bottom)
+            RootView()
                 .statusBarHidden(true)
                 .persistentSystemOverlays(.hidden)
                 .onAppear { UIApplication.shared.isIdleTimerDisabled = true }   // no screen lock while playing
+        }
+    }
+}
+
+/// The play page, or the breath recorder in its place (the page is then unloaded, so it makes no sound).
+struct RootView: View {
+    @State private var recording = false
+
+    var body: some View {
+        if recording {
+            BreathRecorderView { recording = false }
+        } else {
+            PlayView()
+                .ignoresSafeArea(.container, edges: .bottom)
+                .overlay(alignment: .bottomTrailing) {
+                    Button { recording = true } label: { Label("Record", systemImage: "mic") }
+                        .buttonStyle(.borderedProminent)
+                        .padding(20)
+                }
         }
     }
 }
