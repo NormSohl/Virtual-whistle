@@ -204,3 +204,8 @@ One line each: date, decision, reason.
 - 2026-12-29 (Norm: keep the 23 pouces as it sounds, add a variant): "23 pouces (C), authentic" (cornemuse_c_staple_authentic), after Blanc on the old inlaid chanters: bell vents 20 mm toward the reed, so the all-closed note is about 3/4 tone under the tonic (-152 c; the 23 pouces has -202), and a forked minor sixth in the chart (xxoxoooo, about 802 c, no hole tuned for it). Other notes within 10 c. Same loudness (raw_peak pinned in the preset). Just intonation only.
 - 2026-12-29 (Norm: "Add forked minor sixth to chart"): Ab4 (xxoxoooo, about 802 c) named on the 23 pouces; sound unchanged (raw_peak pinned). Not on the equal tempered one, where that fingering sounds about 37 c sharp.
 - 2026-12-30 (Norm: "We have been rerendering with more perspective and shine to the shawms"): the shawm pictures in the picker (four cards and the family tile) are remade from the re-rendered ones published on sohl.com the same evening. make_pictures.py can now rebuild only the pictures named, and closes up highlights as bright as the backdrop.
+- 2026-12-31 (Norm: "Let's start with the Copeland"): the flue model takes a conical bore (engine 1.12.0), step 1 of
+  plan-copeland-extended.md: short cylinders (20 mm at most, 24 segments at most) with a scattering junction between, holes
+  designed on the local bore; `acoustics/tmm.py` the same from `Bore.from_profile`. On a test taper (13 to 10 mm) the
+  real-time resonances sit within about 1 cent of the impedance model once the cylinder's own offset is taken off, and the
+  taper itself moves them 23 to 95 cents. Cylindrical instruments are bit-identical (tools/instruments/null-test.js).
