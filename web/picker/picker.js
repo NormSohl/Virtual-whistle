@@ -23,8 +23,6 @@
   ];
   // A card about the family's picture, ahead of its instruments, where the picture is none of them.
   const ABOUT = {
-    whistles: { title: 'Copeland whistle', pics: ['whistle', 'whistle-mark'],
-      text: 'A silver conical whistle in the Clarke tradition, made in Philadelphia. The close-up shows its window and maker’s mark. This instrument is in development but will be available shortly.' },
     cornemuses: { title: 'Inlaid cornemuse', pics: ['cornemuse'],
       text: 'A 3D model of the pipes and bag of a cornemuse by the great maker Jean Sautivet: plum wood inlaid with pewter, the chanter inscribed “Sautivet 1844”. The chanter voices are modeled on a different, older instrument.' },
     duduks: { title: 'Balaban', pics: ['duduk'],
@@ -32,6 +30,8 @@
   };
   // Per card (the instrument id without its pitch and tuning endings).
   const CARDS = {
+    'copeland-d': { title: 'Copeland whistle', pics: ['whistle', 'whistle-mark'],
+      text: 'A silver conical whistle in the Clarke tradition, made in Philadelphia. The close-up shows its window and maker’s mark.' },
     'tabor-pipe-d-kennedy': { title: 'Kennedy “Bampton” pipe', pics: ['pipe-kennedy', 'pipe-manning'],
       text: 'A three-hole tabor pipe from Bampton, 305 mm long.',
       more: { title: 'Manning pipe (right)',
@@ -52,7 +52,7 @@
   const SITE = 'https://www.sohl.com/2026/11/30/playing-virtual-woodwind/';
   const PAGES = { 'shawm-treble': SITE + 'shawms/#treble-shawm', 'shawm-alto': SITE + 'shawms/#alto-shawm',
     'shawm-tenor': SITE + 'shawms/#tenor-shawm', 'shawm-bass': SITE + 'shawms/#bass-shawm' };
-  const ORDER = ['generation-d', 'generation-d-low-c', 'tabor-pipe-d-kennedy', 'galoubet-a-fabre', 'tabor-pipe-d-potter',
+  const ORDER = ['generation-d', 'generation-d-low-c', 'copeland-d', 'tabor-pipe-d-kennedy', 'galoubet-a-fabre', 'tabor-pipe-d-potter',
     'shawm-treble', 'shawm-alto', 'shawm-tenor', 'shawm-bass',
     'sax-c-soprano', ...(APP.sopranos || []), 'sax-alto', 'sax-tenor', 'sax-baritone',
     'cornemuse-23-c', 'cornemuse-16-g', 'duduk-a', 'duduk-a-extended', 'willow-flute-d', 'willow-flute-c'];
