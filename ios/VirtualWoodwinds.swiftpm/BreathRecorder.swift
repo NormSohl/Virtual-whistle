@@ -166,6 +166,11 @@ final class BreathRecorder: ObservableObject {
     @Published var seconds = 0
     @Published var message = "Plug the WARBL into the iPad."
     @Published var file: URL?
+    /// The microphone's input gain, 0...1, where iOS lets the app set it. Kept between uses, and in the file's name,
+    /// so that the loudness of takes can be compared.
+    @Published var gain: Float = 0.25 { didSet { applyGain() } }
+    @Published var gainSettable = false
+    @Published var clipped = false
 
     private let take = BreathTake()
     private let midi = MIDIEngine()
@@ -210,6 +215,8 @@ final class BreathRecorder: ObservableObject {
             try session.setCategory(.record, mode: .measurement, options: [])   // no gain control or filtering
             try session.setPreferredSampleRate(48000)
             try session.setActive(true)
+            gainSettable = session.isInputGainSettable
+            gain = UserDefaults.standard.object(forKey: "breathMicGain") as? Float ?? 0.25
             let format = audio.inputNode.outputFormat(forBus: 0)
             guard format.sampleRate > 0, format.channelCount > 0 else { message = "No microphone found."; return }
             Self.install(on: audio.inputNode, format: format, take: take)
@@ -218,6 +225,12 @@ final class BreathRecorder: ObservableObject {
         } catch let err {
             message = "The microphone did not start: \(err.localizedDescription)"
         }
+    }
+
+    private func applyGain() {
+        guard gainSettable else { return }
+        try? AVAudioSession.sharedInstance().setInputGain(gain)
+        UserDefaults.standard.set(gain, forKey: "breathMicGain")
     }
 
     /// Made outside the main actor: the block runs on an audio thread.
@@ -249,6 +262,7 @@ final class BreathRecorder: ObservableObject {
         let m = take.meters()
         pa = m.pa
         mic = m.mic
+        if m.mic >= 0.98 { clipped = true }
         meterLive = m.live ? 5 : max(0, meterLive - 1)
         warblLive = meterLive > 0
         if recording {
@@ -262,6 +276,7 @@ final class BreathRecorder: ObservableObject {
 
     func start() {
         file = nil
+        clipped = false
         take.begin()
         began = Date()
         seconds = 0
@@ -276,7 +291,7 @@ final class BreathRecorder: ObservableObject {
         stamp.locale = Locale(identifier: "en_US_POSIX")
         stamp.dateFormat = "yyyyMMdd-HHmmss"
         let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("breath-\(stamp.string(from: Date())).wav")
+            .appendingPathComponent("breath-\(stamp.string(from: Date()))\(gainSettable ? "-gain\(Int((gain * 100).rounded()))" : "").wav")
         do { try r.wav.write(to: url) } catch let err { message = "Could not save: \(err.localizedDescription)"; return }
         file = url
         var note = "Saved \(Int(r.seconds.rounded())) seconds, peak breath \(Int(r.peakPa)) Pa."
@@ -304,6 +319,16 @@ struct BreathRecorderView: View {
                 .monospacedDigit()
             ProgressView(value: min(recorder.pa, 3000), total: 3000) { Text("Breath at the WARBL") }
             ProgressView(value: Double(min(1, recorder.mic.squareRoot()))) { Text("Microphone") }
+            if recorder.gainSettable {
+                Slider(value: $recorder.gain, in: 0...1) { Text("Microphone sensitivity") }
+                    minimumValueLabel: { Text("Less") } maximumValueLabel: { Text("More") }
+                    .disabled(recorder.recording)
+            }
+            if recorder.clipped {
+                Text(recorder.gainSettable ? "The microphone clipped: turn it down, or move the iPad farther away."
+                                           : "The microphone clipped: move the iPad farther away.")
+                    .foregroundStyle(.red).multilineTextAlignment(.center)
+            }
             Button {
                 if recorder.recording { recorder.stop() } else { recorder.start() }
             } label: {
