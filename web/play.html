@@ -181,6 +181,7 @@ button.key:focus-visible, .btn:focus-visible { outline: 3px solid var(--covered)
 .btn.on { background: var(--covered); border-color: var(--covered); color: var(--panel); }
 .field.drone-part { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; color: var(--muted); min-width: 0; }
 label.field { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; color: var(--muted); min-width: 0; }
+label.field[hidden] { display: none; }   /* the line above would otherwise show a hidden one, like the app's own settings on the web */
 select { font-family: var(--display); font-size: 1rem; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line);
   background: var(--bg); color: var(--ink); max-width: 100%; }
 select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
