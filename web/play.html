@@ -6649,7 +6649,7 @@ if (typeof module !== 'undefined') module.exports = { VW_SENSORS, VW_ENGINE_VERS
 </script>
 
 <script>
-const PICTURES = {"cornemuse-tile":["pictures/cornemuse-tile.webp?v=2d76f43a",1531,1200],"cornemuse":["pictures/cornemuse.webp?v=678cf820",1630,1200],"duduk-tile":["pictures/duduk-tile.webp?v=c32d0bba",503,1200],"duduk":["pictures/duduk.webp?v=555090dd",558,1200],"galoubet-mark":["pictures/galoubet-mark.webp?v=0a406d8b",576,1200],"galoubet-tile":["pictures/galoubet-tile.webp?v=f08317e0",503,1200],"galoubet":["pictures/galoubet.webp?v=569e48ce",536,1200],"pipe-kennedy":["pictures/pipe-kennedy.webp?v=bf6a7aa1",517,1200],"pipe-manning-dark":["pictures/pipe-manning-dark.webp?v=b239fa54",574,1200],"pipe-manning":["pictures/pipe-manning.webp?v=5d0caf9f",574,1200],"pipe-potter":["pictures/pipe-potter.webp?v=5c89d577",531,1200],"shawm-alto":["pictures/shawm-alto.webp?v=26b9d447",779,1200],"shawm-bass":["pictures/shawm-bass.webp?v=409f2916",697,1200],"shawm-family-tile":["pictures/shawm-family-tile.webp?v=ba0525fa",616,1200],"shawm-tenor":["pictures/shawm-tenor.webp?v=499cd1e0",725,1200],"shawm-treble":["pictures/shawm-treble.webp?v=f030e2f2",821,1200],"whistle-mark":["pictures/whistle-mark.webp?v=8e6f49b2",469,1200],"whistle-tile":["pictures/whistle-tile.webp?v=bca1de3e",504,1200],"whistle":["pictures/whistle.webp?v=bca1de3e",504,1200],"willow-dark":["pictures/willow-dark.webp?v=09da368b",503,1200],"willow-tile-dark":["pictures/willow-tile-dark.webp?v=7075c468",503,1200],"willow-tile":["pictures/willow-tile.webp?v=ffd1f6be",503,1200],"willow":["pictures/willow.webp?v=b6918b46",503,1200]};
+const PICTURES = {"cornemuse-tile":["pictures/cornemuse-tile.webp?v=2d76f43a",1531,1200],"cornemuse":["pictures/cornemuse.webp?v=678cf820",1630,1200],"duduk-tile":["pictures/duduk-tile.webp?v=c32d0bba",503,1200],"duduk":["pictures/duduk.webp?v=555090dd",558,1200],"galoubet-mark":["pictures/galoubet-mark.webp?v=0a406d8b",576,1200],"galoubet-tile":["pictures/galoubet-tile.webp?v=f08317e0",503,1200],"galoubet":["pictures/galoubet.webp?v=569e48ce",536,1200],"pipe-kennedy":["pictures/pipe-kennedy.webp?v=bf6a7aa1",517,1200],"pipe-manning-dark":["pictures/pipe-manning-dark.webp?v=b239fa54",574,1200],"pipe-manning":["pictures/pipe-manning.webp?v=5d0caf9f",574,1200],"pipe-potter":["pictures/pipe-potter.webp?v=5c89d577",531,1200],"shawm-alto":["pictures/shawm-alto.webp?v=eb42a966",782,1200],"shawm-bass":["pictures/shawm-bass.webp?v=dd679fb6",698,1200],"shawm-family-tile":["pictures/shawm-family-tile.webp?v=b4f8a150",611,1200],"shawm-great-bass":["pictures/shawm-great-bass.webp?v=d567caeb",662,1200],"shawm-tenor":["pictures/shawm-tenor.webp?v=0596ab22",732,1200],"shawm-treble":["pictures/shawm-treble.webp?v=8200c60a",830,1200],"whistle-mark":["pictures/whistle-mark.webp?v=8e6f49b2",469,1200],"whistle-tile":["pictures/whistle-tile.webp?v=bca1de3e",504,1200],"whistle":["pictures/whistle.webp?v=bca1de3e",504,1200],"willow-dark":["pictures/willow-dark.webp?v=09da368b",503,1200],"willow-tile-dark":["pictures/willow-tile-dark.webp?v=7075c468",503,1200],"willow-tile":["pictures/willow-tile.webp?v=ffd1f6be",503,1200],"willow":["pictures/willow.webp?v=b6918b46",503,1200]};
 // The instrument picker (Norm, 2026-12-30): "a top row of all families, scrollable, only one selection at a time, with
 // the second row individual instruments and their descriptions, also scrollable if needed", and the rows fold away
 // while playing. First made for the iPad app; web/build.py now builds it into the page, and ios/sync.py carries it into
@@ -6697,15 +6697,17 @@ const PICTURES = {"cornemuse-tile":["pictures/cornemuse-tile.webp?v=2d76f43a",15
     'shawm-alto': { title: 'Alto shawm', pics: ['shawm-alto'], text: 'About 75 cm.' },
     'shawm-tenor': { title: 'Tenor shawm', pics: ['shawm-tenor'], text: 'About 133 cm.' },
     'shawm-bass': { title: 'Bass shawm', pics: ['shawm-bass'], text: 'About 183 cm.' },
+    'shawm-great-bass': { title: 'Great bass shawm', pics: ['shawm-great-bass'], text: 'About 288 cm.' },
   };
   // Each card and the folded bar link to the instrument's page on sohl.com (Norm, 2026-12-30: the Instrument panel
   // "can be replaced by putting the instrument link in the instrument selection block. And the link should be in all
   // regular instrument blocks too"). The instrument files name their pages; these are for ones that may not.
   const SITE = 'https://www.sohl.com/2026/11/30/playing-virtual-woodwind/';
   const PAGES = { 'shawm-treble': SITE + 'shawms/#treble-shawm', 'shawm-alto': SITE + 'shawms/#alto-shawm',
-    'shawm-tenor': SITE + 'shawms/#tenor-shawm', 'shawm-bass': SITE + 'shawms/#bass-shawm' };
+    'shawm-tenor': SITE + 'shawms/#tenor-shawm', 'shawm-bass': SITE + 'shawms/#bass-shawm',
+    'shawm-great-bass': SITE + 'shawms/#great-bass-shawm' };
   const ORDER = ['generation-d', 'generation-d-low-c', 'copeland-d', 'tabor-pipe-d-kennedy', 'galoubet-a-fabre', 'tabor-pipe-d-potter',
-    'shawm-treble', 'shawm-alto', 'shawm-tenor', 'shawm-bass',
+    'shawm-treble', 'shawm-alto', 'shawm-tenor', 'shawm-bass', 'shawm-great-bass',
     'sax-c-soprano', ...(APP.sopranos || []), 'sax-alto', 'sax-tenor', 'sax-baritone',
     'cornemuse-23-c', 'cornemuse-16-g', 'duduk-a', 'duduk-a-extended', 'willow-flute-d', 'willow-flute-c'];
 

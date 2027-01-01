@@ -45,15 +45,17 @@
     'shawm-alto': { title: 'Alto shawm', pics: ['shawm-alto'], text: 'About 75 cm.' },
     'shawm-tenor': { title: 'Tenor shawm', pics: ['shawm-tenor'], text: 'About 133 cm.' },
     'shawm-bass': { title: 'Bass shawm', pics: ['shawm-bass'], text: 'About 183 cm.' },
+    'shawm-great-bass': { title: 'Great bass shawm', pics: ['shawm-great-bass'], text: 'About 288 cm.' },
   };
   // Each card and the folded bar link to the instrument's page on sohl.com (Norm, 2026-12-30: the Instrument panel
   // "can be replaced by putting the instrument link in the instrument selection block. And the link should be in all
   // regular instrument blocks too"). The instrument files name their pages; these are for ones that may not.
   const SITE = 'https://www.sohl.com/2026/11/30/playing-virtual-woodwind/';
   const PAGES = { 'shawm-treble': SITE + 'shawms/#treble-shawm', 'shawm-alto': SITE + 'shawms/#alto-shawm',
-    'shawm-tenor': SITE + 'shawms/#tenor-shawm', 'shawm-bass': SITE + 'shawms/#bass-shawm' };
+    'shawm-tenor': SITE + 'shawms/#tenor-shawm', 'shawm-bass': SITE + 'shawms/#bass-shawm',
+    'shawm-great-bass': SITE + 'shawms/#great-bass-shawm' };
   const ORDER = ['generation-d', 'generation-d-low-c', 'copeland-d', 'tabor-pipe-d-kennedy', 'galoubet-a-fabre', 'tabor-pipe-d-potter',
-    'shawm-treble', 'shawm-alto', 'shawm-tenor', 'shawm-bass',
+    'shawm-treble', 'shawm-alto', 'shawm-tenor', 'shawm-bass', 'shawm-great-bass',
     'sax-c-soprano', ...(APP.sopranos || []), 'sax-alto', 'sax-tenor', 'sax-baritone',
     'cornemuse-23-c', 'cornemuse-16-g', 'duduk-a', 'duduk-a-extended', 'willow-flute-d', 'willow-flute-c'];
 
