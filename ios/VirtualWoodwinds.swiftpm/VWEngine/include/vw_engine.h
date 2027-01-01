@@ -70,6 +70,19 @@ void vw_engine_render(vw_engine* e, float* left, float* right, int n);
 // Main thread, every so often (and before destroy): frees instruments the audio thread has let go.
 void vw_engine_collect(vw_engine* e);
 
+// Play recorder: what the instrument sounds (before the room and the mute) and the controls it played, to
+// replay a take offline through the same model. Main thread only; the audio thread fills buffers sized here.
+// start: up to `seconds` (returns 0 if already recording). stop: returns the samples recorded (at the engine's
+// sample rate; the take ends by itself when full). rows: one every 2 ms, VW_REC_COLS floats each:
+// time (s), holes in use, breath played, breath asked for, then 12 hole opennesses played, then 12 asked for.
+#define VW_REC_COLS 28
+int vw_engine_rec_start(vw_engine* e, double seconds);
+int vw_engine_rec_stop(vw_engine* e);
+int vw_engine_rec_seconds(const vw_engine* e);
+int vw_engine_rec_audio(vw_engine* e, float* out, int max);
+int vw_engine_rec_rows(vw_engine* e, float* out, int maxRows);
+void vw_engine_rec_free(vw_engine* e);
+
 // 1 while an instrument is loaded and sounding through this engine.
 int vw_engine_active(const vw_engine* e);
 

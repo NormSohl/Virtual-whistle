@@ -41,8 +41,13 @@ final class NativeAudio: NSObject, WKScriptMessageHandler {
     private var collector: Timer?
     private var error: String?
 
+    /// For the play recorder (PlayRecorder.swift): the running engine and its sample rate.
+    var enginePointer: OpaquePointer? { engine }
+    var engineSampleRate: Double { sampleRate > 0 ? sampleRate : 48000 }
+
     override init() {
         super.init()
+        PlayRecorder.shared.native = self
         NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: audio, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.configurationChanged() }
         }

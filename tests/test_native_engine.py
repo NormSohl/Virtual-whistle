@@ -2,6 +2,7 @@
 page's worklet does: same pitch and level per note, with the page's 128-frame blocks and with the app's
 smaller IO buffer (64 frames); and its room reverb must be the page's (same impulse response, same mix)."""
 import shutil
+import os
 import subprocess
 from pathlib import Path
 
@@ -110,3 +111,25 @@ def test_native_room_matches_page(harness, tmp_path, name):
         want = ref + wet * fftconvolve(ref, ir.astype(np.float64))[: len(ref)]
         err = nat[s, ch] - want[s]
         assert np.sqrt(np.mean(err ** 2)) < 1e-3 * np.sqrt(np.mean(want[s] ** 2)), ch
+
+
+def test_play_recorder_keeps_what_it_played(harness, tmp_path):
+    """The app's play recorder (vw_engine_rec_*, 2027-01-01): the recorded sound is the instrument's output sample
+    for sample, and the control rows (every 2 ms) hold the breath and holes it was asked for and played."""
+    subprocess.run(["node", str(ROOT / "tests/native-engine-ref.js"), str(ROOT / "data/instruments/generation-d.json"),
+                    str(tmp_path), str(SR), "128"], check=True)
+    env = dict(os.environ, VW_REC=str(tmp_path / "take"))
+    subprocess.run([str(harness), str(tmp_path / "spec.txt"), str(tmp_path / "control.txt"), str(tmp_path / "nat.raw"),
+                    str(SR), "128", "64"], check=True, env=env)
+    nat = np.fromfile(tmp_path / "nat.raw", np.float32).reshape(-1, 2)[:, 0]
+    rec = np.fromfile(tmp_path / "take.audio", np.float32)
+    assert len(rec) == len(nat) and np.array_equal(rec, nat)
+    rows = np.fromfile(tmp_path / "take.rows", np.float32).reshape(-1, 28)
+    gap = np.diff(rows[:, 0])
+    assert gap.min() >= 0.002 - 1e-6 and gap.max() <= 0.003 and rows[-1, 0] > len(nat) / SR - 0.01   # every 2 ms, or the next block
+    assert np.all(rows[:, 1] == 6)
+    ctl = np.loadtxt(tmp_path / "control.txt", usecols=range(13))
+    i = ((np.rint(rows[:, 0] * SR) - 1) // 128).astype(int)       # the control block each row was taken in
+    ok = i < len(ctl)
+    assert np.allclose(rows[ok, 3], ctl[i[ok], 0], atol=1e-6)    # breath asked for
+    assert np.allclose(rows[ok, 16:22], ctl[i[ok], 1:7], atol=1e-6)   # holes asked for
