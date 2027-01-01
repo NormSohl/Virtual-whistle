@@ -40,6 +40,9 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "room refused\n");
         return 1;
     }
+    // VW_REC=<path>: run the play recorder over the whole take, then write <path>.audio and <path>.rows (float32).
+    const char* recPath = std::getenv("VW_REC");
+    if (recPath) vw_engine_rec_start(e, 60);
     std::ifstream ctl(argv[2]);
     std::vector<float> out, bl(rb), br(rb);
     while (std::getline(ctl, line)) {
@@ -47,6 +50,13 @@ int main(int argc, char** argv) {
         float b; s >> b;
         vw_engine_set_breath(e, b);
         for (int i = 0; i < 12; ++i) { float o; s >> o; vw_engine_set_hole(e, i, o); }
+        // Plain MIDI keys (tests/native-engine-ref.js ... keys): "ratio <pitch ratio>".
+        {
+            const auto at = s.tellg();
+            std::string word; double r;
+            if (s >> word && word == "ratio" && s >> r) vw_engine_set_ratio(e, (float)r);
+            else { s.clear(); s.seekg(at); }
+        }
         // Reeds (tests/native-reed-ref.js): lip, then the drone settings (dam note or -).
         float lip; int on; double level, petit; std::string note;
         if (s >> lip >> on >> level >> petit >> note) {
@@ -58,6 +68,17 @@ int main(int argc, char** argv) {
             for (int k = 0; k < rb; ++k) { out.push_back(bl[k]); out.push_back(br[k]); }
         }
         vw_engine_collect(e);
+    }
+    if (recPath) {
+        const int n = vw_engine_rec_stop(e);
+        std::vector<float> a(n), rows((size_t)(60 / 0.002 + 16) * VW_REC_COLS);
+        vw_engine_rec_audio(e, a.data(), n);
+        const int nr = vw_engine_rec_rows(e, rows.data(), (int)(rows.size() / VW_REC_COLS));
+        std::FILE* fa = std::fopen((std::string(recPath) + ".audio").c_str(), "wb");
+        std::fwrite(a.data(), sizeof(float), a.size(), fa); std::fclose(fa);
+        std::FILE* fr = std::fopen((std::string(recPath) + ".rows").c_str(), "wb");
+        std::fwrite(rows.data(), sizeof(float), (size_t)nr * VW_REC_COLS, fr); std::fclose(fr);
+        vw_engine_rec_free(e);
     }
     std::FILE* f = std::fopen(argv[3], "wb");
     std::fwrite(out.data(), sizeof(float), out.size(), f);

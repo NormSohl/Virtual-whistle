@@ -31,6 +31,9 @@ let package = Package(
                 .landscapeLeft,
                 .portraitUpsideDown(.when(deviceFamilies: [.pad]))
             ],
+            capabilities: [
+                .microphone(purposeString: "Records your playing beside the WARBL's breath pressure.")
+            ],
             appCategory: .music
         )
     ],

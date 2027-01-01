@@ -154,6 +154,16 @@ class Bore:
     length: float
     sections: list[tuple[float, float]]
 
+    @classmethod
+    def from_profile(cls, points: list[tuple[float, float]], step: float = 0.002) -> "Bore":
+        """A conical bore from (position_m, radius_m) points, straight lines between them, cut into short cylinders
+        (their chain tends to the cone as step shrinks)."""
+        xs, rs = [p[0] for p in points], [p[1] for p in points]
+        length = xs[-1]
+        n = max(1, int(np.ceil(length / step)))
+        sections = [(length * i / n, float(np.interp(length * (i + 0.5) / n, xs, rs))) for i in range(n)]
+        return cls(length, sections)
+
     def radius_at(self, x: float) -> float:
         r = self.sections[0][1]
         for start, radius in self.sections:

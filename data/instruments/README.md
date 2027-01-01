@@ -121,3 +121,6 @@ as extra files: `node tools/web/page-with-instruments.js <play.html> <out.html> 
 them added after any the app downloaded, checked as a download would be. `tools/web/publish-page.sh` uses it to put
 the web page on woodwind.sohl.com, and `tools/ipad/install-with-private.sh` to build the iPad app; both run on the Mac.
 Anyone who opens the published page can read those files, as with every instrument there.
+- 0.2.15 lets a `vw.flue/1` file's `bore.profile_mm` taper (engine 1.12.0, a conical whistle): 2 to 8 [position, diameter]
+  points from the window to the foot, straight lines between them. The engines cut it into cylinders of at most 20 mm with
+  a scattering junction wherever two meet. A file with one diameter all along plays exactly as before.

@@ -827,8 +827,41 @@ function vwFingerStep(c, t, steps) {
   return Math.max(t, n);
 }
 
+// Tapered bore (a conical whistle, the Copeland; plan of 2026-11-10). g.profile = [[position, radius], ...] in metres from
+// the window, straight lines between the points. The bore is then a chain of short cylinders, at most VW_TAPER_STEP long,
+// with a scattering junction wherever two meet. No profile, or one radius all along, is the cylinder of boreRadius,
+// computed exactly as before.
+const VW_TAPER_STEP = 0.02;    // m
+const VW_MAX_SEGMENTS = 24;    // as kMaxSegs in the C++; a long bore gets longer steps to fit
+const vwTapered = (g) => !!(g.profile && g.profile.length > 1 && g.profile.some((q) => q[1] !== g.profile[0][1]));
+function vwRadiusAt(profile, x) {
+  if (x <= profile[0][0]) return profile[0][1];
+  for (let i = 1; i < profile.length; i++) {
+    const [x0, r0] = profile[i - 1], [x1, r1] = profile[i];
+    if (x <= x1) return r0 + (x - x0) / (x1 - x0) * (r1 - r0);
+  }
+  return profile[profile.length - 1][1];
+}
+// Segment boundaries of a tapered bore: fixed = [window, holes in bore order, foot]; each stretch between them is split
+// into equal parts no longer than step and no shorter than minLen. holeNode[i]: the boundary of hole i.
+function vwTaperNodes(fixed, minLen, step) {
+  for (;;) {
+    const nodes = [0], holeNode = [];
+    for (let i = 1; i < fixed.length; i++) {
+      const x0 = fixed[i - 1], len = fixed[i] - x0;
+      const k = Math.max(1, Math.min(Math.ceil(len / step - 1e-3), Math.floor(len / minLen)));
+      for (let j = 1; j < k; j++) nodes.push(x0 + len * j / k);
+      nodes.push(fixed[i]);
+      if (i < fixed.length - 1) holeNode.push(nodes.length - 1);
+    }
+    if (nodes.length - 1 <= VW_MAX_SEGMENTS) return { nodes, holeNode };
+    step *= 1.25;
+  }
+}
+
 class VwWhistle {
-  // g: {boreRadius, length, holePos[n], holeRadius[n], chimney[n], windowLength, windowWidth, windowWall, windowScale} (metres)
+  // g: {boreRadius, length, holePos[n], holeRadius[n], chimney[n], windowLength, windowWidth, windowWall, windowScale} (metres),
+  // and for a conical bore profile and maxStep (above)
   // n = holePos.length, up to 9 (VW_MAX_HOLES), holes in bore order from the window.
   constructor(g, s = {}) {
     this.g = g;
@@ -843,9 +876,28 @@ class VwWhistle {
       const d = (x[k + 1] - x[k]) / this.c * S.sampleRate;
       if (!(d >= 2 && d <= 1021)) throw new Error(`VwWhistle: segment ${k} is ${d.toFixed(2)} samples of travel; holes must be in bore order and at least 2 samples (${(2000 * this.c / S.sampleRate).toFixed(1)} mm) apart`);
     }
+    // The bore's segments: one between neighbouring holes, more where it tapers.
+    this.taper = vwTapered(g);
+    let nodes = x;
+    this.holeNode = Array.from({ length: this.nh }, (_, i) => i + 1);
+    if (this.taper) ({ nodes, holeNode: this.holeNode } = vwTaperNodes(x, 2.05 * this.c / S.sampleRate, g.maxStep || VW_TAPER_STEP));
+    this.ns = nodes.length - 1;
+    this.segR = [];
+    for (let k = 0; k < this.ns; k++) this.segR.push(this.taper ? vwRadiusAt(g.profile, 0.5 * (nodes[k] + nodes[k + 1])) : g.boreRadius);
+    this.topR = this.taper ? vwRadiusAt(g.profile, 0) : g.boreRadius;
+    this.footR = this.taper ? vwRadiusAt(g.profile, g.length) : g.boreRadius;
+    // Each junction's admittance shares (as the chanter's) and each hole's bore radius.
+    this.holeAt = new Int32Array(this.ns).fill(-1);
+    this.holeNode.forEach((n, i) => { this.holeAt[n] = i; });
+    this.k1 = new Float64Array(this.ns); this.k2 = new Float64Array(this.ns); this.nodeR = new Float64Array(this.ns);
+    for (let n = 1; n < this.ns; n++) {
+      const Y1 = this.segR[n - 1] ** 2, Y2 = this.segR[n] ** 2, Yb = 0.5 * (Y1 + Y2);
+      this.k1[n] = Y1 / Yb; this.k2[n] = Y2 / Yb;
+      this.nodeR[n] = Y1 === Y2 ? this.segR[n] : Math.sqrt(Yb);
+    }
     this.segDelay = []; this.right = []; this.left = [];
-    for (let k = 0; k < this.nh + 1; k++) {
-      this.segDelay.push((x[k + 1] - x[k]) / this.c * S.sampleRate);
+    for (let k = 0; k < this.ns; k++) {
+      this.segDelay.push((nodes[k + 1] - nodes[k]) / this.c * S.sampleRate);
       this.right.push(new VwDelay()); this.left.push(new VwDelay());
     }
     this.jetDelay = new VwDelay();
@@ -860,10 +912,10 @@ class VwWhistle {
     this.jetLpCoef = 1 - Math.exp(-2 * Math.PI * S.jetCutoffHz / S.sampleRate);
     this.lastTopOut = 0; this.lastSplit = 0; this.lastUjet = 0; this.lastBreathForLp = -1; this.jdSmooth = 2000;
     this.noise = 22222 >>> 0;
-    this.rOut = new Float64Array(this.nh + 1); this.lOut = new Float64Array(this.nh + 1);
-    this.segLen = []; for (let k = 0; k < this.nh + 1; k++) this.segLen.push(x[k + 1] - x[k]);
-    this.wallR = Array.from({ length: this.nh + 1 }, () => new VwOnePole());
-    this.wallL = Array.from({ length: this.nh + 1 }, () => new VwOnePole());
+    this.rOut = new Float64Array(this.ns); this.lOut = new Float64Array(this.ns);
+    this.segLen = []; for (let k = 0; k < this.ns; k++) this.segLen.push(nodes[k + 1] - nodes[k]);
+    this.wallR = Array.from({ length: this.ns }, () => new VwOnePole());
+    this.wallL = Array.from({ length: this.ns }, () => new VwOnePole());
     this.setWallLoss(S.wallLoss);
     this.designWindow(); this.designFoot();
     for (let i = 0; i < this.nh; i++) this.setOpenness(i, 0, true);
@@ -898,8 +950,8 @@ class VwWhistle {
     this.wallScale = scale > 0 ? scale : 0;
     this.wallFit = [];
     if (!this.wallScale) return;
-    for (let k = 0; k < this.nh + 1; k++) {
-      const f = vwFitWallLoss(this.segLen[k], this.g.boreRadius, this.wallScale, this.s.sampleRate);
+    for (let k = 0; k < this.ns; k++) {
+      const f = vwFitWallLoss(this.segLen[k], this.segR[k], this.wallScale, this.s.sampleRate);
       for (const flt of [this.wallR[k], this.wallL[k]]) { flt.k = f.k; flt.a = f.a; flt.b = f.b; }
       this.wallFit.push(f);
     }
@@ -917,7 +969,8 @@ class VwWhistle {
   process() {
     const S = this.s, g = this.g, fs = S.sampleRate;
     if (this.footCover !== this.footTarget) this.stepFoot();
-    for (let k = 0; k < this.nh + 1; k++) {
+    const last = this.ns - 1;
+    for (let k = 0; k < this.ns; k++) {
       this.rOut[k] = this.right[k].read(this.segDelay[k]);
       this.lOut[k] = this.left[k].read(this.segDelay[k]);
     }
@@ -929,7 +982,7 @@ class VwWhistle {
         this.wallMix += Math.max(-step, Math.min(step, target - this.wallMix));
         m = this.wallMix;
       }
-      for (let k = 0; k < this.nh + 1; k++) {
+      for (let k = 0; k < this.ns; k++) {
         const r = this.wallR[k].process(this.rOut[k]), l = this.wallL[k].process(this.lOut[k]);
         this.rOut[k] += m * (r - this.rOut[k]);
         this.lOut[k] += m * (l - this.lOut[k]);
@@ -988,15 +1041,26 @@ class VwWhistle {
     this.right[0].write(pTopOut);
     this.lastTopOut = pTopOut;
 
-    for (let i = 0; i < this.nh; i++) {
-      const a = this.rOut[i], b = this.lOut[i + 1];
-      const pJ = this.holeFilt[i].process(a + b);
-      this.left[i].write(pJ - a);
-      this.right[i + 1].write(pJ - b);
+    if (this.taper) {
+      // A junction at every boundary: where the radius changes it scatters, and a hole there shunts it.
+      for (let n = 1; n <= last; n++) {
+        const a = this.rOut[n - 1], b = this.lOut[n], h = this.holeAt[n];
+        const w = this.k1[n] * a + this.k2[n] * b;
+        const pJ = h < 0 ? w : this.holeFilt[h].process(w);
+        this.left[n - 1].write(pJ - a);
+        this.right[n].write(pJ - b);
+      }
+    } else {
+      for (let i = 0; i < this.nh; i++) {
+        const a = this.rOut[i], b = this.lOut[i + 1];
+        const pJ = this.holeFilt[i].process(a + b);
+        this.left[i].write(pJ - a);
+        this.right[i + 1].write(pJ - b);
+      }
     }
-    let rFoot = this.footFilt.process(this.rOut[this.nh]);
-    if (this.footStop) { const u = this.footCover; rFoot += u * (this.footStop.process(this.rOut[this.nh]) - rFoot); }
-    this.left[this.nh].write(S.footLoss * rFoot);
+    let rFoot = this.footFilt.process(this.rOut[last]);
+    if (this.footStop) { const u = this.footCover; rFoot += u * (this.footStop.process(this.rOut[last]) - rFoot); }
+    this.left[last].write(S.footLoss * rFoot);
 
     let pWin = aTop + pTopOut;
     if (S.outputFlow) {
@@ -1014,7 +1078,7 @@ class VwWhistle {
 
   designHole(i) {
     const o = this.open[i], g = this.g, c = this.c, fs = this.s.sampleRate;
-    const a = g.boreRadius, b = g.holeRadius[i], t = g.chimney[i];
+    const a = this.nodeR[this.holeNode[i]], b = g.holeRadius[i], t = g.chimney[i];
     const Sb = Math.PI * a * a, Sh = Math.PI * b * b;
     const ti = (br) => { const d = br / a; return br * (0.82 - 0.193 * d - 1.09 * d * d + 1.27 * d ** 3 - 0.71 * d ** 4); };
     const tauC = (Sh / Sb) * (t + ti(b)) / c;
@@ -1036,7 +1100,7 @@ class VwWhistle {
 
   designWindow() {
     const g = this.g, c = this.c, fs = this.s.sampleRate;
-    const Sb = Math.PI * g.boreRadius ** 2, Sw = g.windowLength * g.windowWidth;
+    const Sb = Math.PI * this.topR ** 2, Sw = g.windowLength * g.windowWidth;
     const rw = Math.sqrt(Sw / Math.PI);
     const le = g.windowScale * (g.windowWall + 1.7 * rw);
     const B = Sb / Sw, tauWr = 0.61 * rw / c, tauWi = le / c - tauWr;
@@ -1077,7 +1141,7 @@ class VwWhistle {
 
   designFoot() { this.designFootFilter(this.footFilt, 0); }
   designFootFilter(f, cov) {
-    const a = this.g.boreRadius, c = this.c;
+    const a = this.footR, c = this.c;
     if (cov <= 0) {   // open end, as every instrument before the willow flute (bit-identical)
       const tl = a / c, tauA = 0.1133 * a / c;
       f.setAnalog(-1, tauA, 0, 1, tauA + tl, tauA * tl, this.s.sampleRate);
@@ -1146,6 +1210,26 @@ function vwGenerationDLowC() {
   g.chimney.push(0.4 / 1000);
   return g;
 }
+
+// Norm's silver Copeland whistle (Philadelphia) in D, conical (engine 1.12.0), from his measurements (2026-12-31): block (top
+// of the window) to foot 264 mm with the tuning slide out 3 mm, window 4.5 x 10 mm, so the labium (the model's origin, as
+// Generation D's) is 259.5 mm from the foot; holes 6 to 1 from the foot to their lower edges; bore 10 mm at the foot (outside
+// 12, so a 1 mm wall). Fitted to a recording of the whistle with its mouth pressure (2026-12-31, both octaves): the taper's
+// start (21 mm below the labium), the top bore (14.5 mm) and the window calibration (0.90). Jet as Generation D's.
+const VW_COPELAND_D = { length: 259.5, edge: [146.2, 122.4, 99.3, 80.4, 61, 38], dia: [5.84, 6.8, 6.65, 4.6, 7.2, 4.8], wall: 1.0,
+  profile: [[0, 14.5], [21, 14.5], [259.5, 10]] };   // mm; profile: [from the labium, bore diameter]
+function vwCopelandD() {
+  const t = VW_COPELAND_D;
+  return {
+    boreRadius: t.profile[0][1] / 2 / 1000, length: t.length / 1000,
+    holePos: t.edge.map((e, i) => (t.length - (e + t.dia[i] / 2)) / 1000),
+    holeRadius: t.dia.map((d) => d / 2 / 1000),
+    chimney: t.dia.map(() => t.wall / 1000),
+    windowLength: 4.5 / 1000, windowWidth: 10 / 1000, windowWall: 2.0 / 1000, windowScale: 0.90,
+    profile: t.profile.map(([x, d]) => [x / 1000, d / 2 / 1000]),
+  };
+}
+const VW_COPELAND_D_RAW_PEAK = 147000;   // Generation D's 133000 x the two raw peaks over the chart in one harness (1.11)
 
 // Ivory tabor pipe in D by Potter, English fingering (three-hole pipe; Norm 2026-12-14). Sized from photographs of
 // the Potter ivory pipe in the Library of Congress (Dayton C. Miller Collection, DCM 1339): front holes 41.1 and
@@ -1331,6 +1415,7 @@ const VW_TABOR_KENNEDY_MEASURED_CHART = [
 const VW_INSTRUMENTS = {
   generationD: { name: 'Generation D', geometry: vwGenerationD, holes: 6, settings: VW_GENERATION_D_SETTINGS, rawGain: 1100 / VW_GENERATION_D_RAW_PEAK },
   generationDLowC: { name: 'Generation D + low C (R4)', geometry: vwGenerationDLowC, holes: 7, settings: VW_GENERATION_D_SETTINGS, rawGain: 1100 / VW_GENERATION_D_RAW_PEAK },
+  copelandD: { name: 'Copeland D', geometry: vwCopelandD, holes: 6, settings: VW_GENERATION_D_SETTINGS, rawGain: 1100 / VW_COPELAND_D_RAW_PEAK },
   taborPipeD: { name: 'Ivory tabor pipe in D, by Potter (English fingering)', geometry: vwTaborPipeD, holes: 2,
     sensors: ['T', 'L1', 'L2'], pipeChart: VW_TABOR_D_CHART, settings: VW_TABOR_D_SETTINGS, ownVoice: true,
     rawGain: 1100 / VW_TABOR_D_RAW_PEAK, midiNote: 93, tracker: { fmin: 900, fmax: 4000 } },
@@ -1388,6 +1473,8 @@ function vwNativeSpec(mode, inst = 'generationD') {
     if (typeof x === 'number' && Number.isFinite(x)) params[k] = x;
   }
   const holes = g.holePos.map((x, i) => [x, g.holeRadius[i], g.chimney[i]]);
+  // A conical bore (engine 1.12.0): its profile's points.
+  if (vwTapered(g)) g.profile.forEach(([x, r], i) => { params['profileX' + i] = x; params['profileR' + i] = r; });
   // A pipe: the WARBL sensor of each hole (0 thumb, 1-7 L1-R4), so the app can finger it from the WARBL itself.
   if (e.sensors) e.sensors.forEach((sn, i) => { params['sensor' + i] = ['T', 'L1', 'L2', 'L3', 'R1', 'R2', 'R3', 'R4'].indexOf(sn); });
   // A stopped foot (the willow flute): its sensor (8 the bell) and the curve from its coverage to the finger's cover.
@@ -1401,7 +1488,7 @@ function vwNativeSpec(mode, inst = 'generationD') {
   return { params, holes, rawGain, wall: mode === 'release' && !e.ownVoice ? 1 : 0, wallScale: 1 };
 }
 
-if (typeof module !== 'undefined') module.exports = { VW_GENERATION_D_SETTINGS, VW_GENERATION_D_RAW_PEAK, VW_WILLOW_C, VW_WILLOW_C_SETTINGS, VW_WILLOW_C_RAW_PEAK, VW_WILLOW_C_CHART, vwWillowFluteC, VW_WILLOW_D, VW_WILLOW_D_SETTINGS, VW_WILLOW_D_RAW_PEAK, VW_WILLOW_FOOT_CURVE, VW_WILLOW_D_CHART, vwWillowFluteD, VW_FOOT_SEAL, VW_FOOT_ABSORB, VW_FOOT_RAMP_MS, VW_FOOT_HOLD_MS, VW_TABOR_D, VW_TABOR_D_SETTINGS, VW_TABOR_D_RAW_PEAK, VW_TABOR_D_CHART, vwTaborPipeD, VW_TABOR_KENNEDY, VW_TABOR_KENNEDY_SETTINGS, VW_TABOR_KENNEDY_RAW_PEAK, VW_TABOR_KENNEDY_CHART, vwTaborPipeKennedy, VW_GALOUBET_FABRE, VW_GALOUBET_FABRE_SETTINGS, VW_GALOUBET_FABRE_RAW_PEAK, VW_GALOUBET_FABRE_CHART, vwGaloubetFabre, VW_GALOUBET_FABRE_MEASURED, VW_GALOUBET_FABRE_MEASURED_RAW_PEAK, VW_GALOUBET_FABRE_MEASURED_CHART, vwGaloubetFabreMeasured, VW_TABOR_KENNEDY_MEASURED, VW_TABOR_KENNEDY_MEASURED_RAW_PEAK, VW_TABOR_KENNEDY_MEASURED_CHART, vwTaborPipeKennedyMeasured, vwPipeGeometry, vwFingerStep, vwFingerSteps, VW_FINGER_MS, VW_TAIL, VW_TAIL_MS, VwWhistle, vwGenerationD, vwGenerationDLowC, VW_INSTRUMENTS, VW_DEFAULT_SETTINGS, VW_MAX_HOLES, VW_HOLE_LEAK, vwFitWallLoss, VW_PRESETS, vwMakeVariant, vwNativeSpec };
+if (typeof module !== 'undefined') module.exports = { VW_COPELAND_D, VW_COPELAND_D_RAW_PEAK, vwCopelandD, VW_TAPER_STEP, VW_MAX_SEGMENTS, vwRadiusAt, vwTaperNodes, VW_GENERATION_D_SETTINGS, VW_GENERATION_D_RAW_PEAK, VW_WILLOW_C, VW_WILLOW_C_SETTINGS, VW_WILLOW_C_RAW_PEAK, VW_WILLOW_C_CHART, vwWillowFluteC, VW_WILLOW_D, VW_WILLOW_D_SETTINGS, VW_WILLOW_D_RAW_PEAK, VW_WILLOW_FOOT_CURVE, VW_WILLOW_D_CHART, vwWillowFluteD, VW_FOOT_SEAL, VW_FOOT_ABSORB, VW_FOOT_RAMP_MS, VW_FOOT_HOLD_MS, VW_TABOR_D, VW_TABOR_D_SETTINGS, VW_TABOR_D_RAW_PEAK, VW_TABOR_D_CHART, vwTaborPipeD, VW_TABOR_KENNEDY, VW_TABOR_KENNEDY_SETTINGS, VW_TABOR_KENNEDY_RAW_PEAK, VW_TABOR_KENNEDY_CHART, vwTaborPipeKennedy, VW_GALOUBET_FABRE, VW_GALOUBET_FABRE_SETTINGS, VW_GALOUBET_FABRE_RAW_PEAK, VW_GALOUBET_FABRE_CHART, vwGaloubetFabre, VW_GALOUBET_FABRE_MEASURED, VW_GALOUBET_FABRE_MEASURED_RAW_PEAK, VW_GALOUBET_FABRE_MEASURED_CHART, vwGaloubetFabreMeasured, VW_TABOR_KENNEDY_MEASURED, VW_TABOR_KENNEDY_MEASURED_RAW_PEAK, VW_TABOR_KENNEDY_MEASURED_CHART, vwTaborPipeKennedyMeasured, vwPipeGeometry, vwFingerStep, vwFingerSteps, VW_FINGER_MS, VW_TAIL, VW_TAIL_MS, VwWhistle, vwGenerationD, vwGenerationDLowC, VW_INSTRUMENTS, VW_DEFAULT_SETTINGS, VW_MAX_HOLES, VW_HOLE_LEAK, vwFitWallLoss, VW_PRESETS, vwMakeVariant, vwNativeSpec };
 
 // JavaScript port of dsp/reed.hpp (reed exciter + reed instrument), plus the duduk's control layer for
 // the play page (VwDuduk: breath map, lip bends). Kept line-for-line close to the C++ so the two can be
@@ -2396,9 +2483,131 @@ class VwPitchTracker {
 
 if (typeof module !== 'undefined') module.exports = { VwPitchTracker };
 
+// Plain MIDI controllers play the whistles (Norm 2026-12-30): note = fingering and register, velocity (or CC 2, CC 11,
+// the mod wheel) = breath, the usual 2-semitone pitch bend. No MPE, no wide bends. Pure logic, no DOM: the page and its
+// worklet inline this file, tests load it in node. A WARBL never comes through here.
+const VwKeys = (() => {
+  const BEND_SEMIS = 2;
+  const D5 = 74, D7 = 98, C5 = 72;   // MIDI note numbers; C5 only on the low C instrument (R4)
+  // Sounding note -> [fingering L1..R3 (and R4), register]. Notes between these take the fingering above, bent down.
+  const FINGERED = {
+    72: ['xxxxxxx', 0],
+    74: ['xxxxxx', 0], 76: ['xxxxxo', 0], 78: ['xxxxoo', 0], 79: ['xxxooo', 0], 81: ['xxoooo', 0], 83: ['xooooo', 0], 85: ['oooooo', 0],
+    86: ['oxxxxx', 1], 88: ['xxxxxo', 1], 90: ['xxxxoo', 1], 91: ['xxxooo', 1], 93: ['xxoooo', 1], 95: ['xooooo', 1], 97: ['oooooo', 1],
+  };
+  // Breath for a level 0..1: this part of the fingering's register band (page units, fraction of 1500 Pa).
+  const BAND = [0.3, 0.7];
+  // Cents added to each fingered note so that keys play at concert pitch (A 440). The whistle itself keeps the real
+  // Generation D's tuning (up to about 70 cents sharp), which is what the WARBL plays. Measured by
+  // tools/instruments/key-tuning.js at the middle level; tests/test_midi_keys.py checks them against the model.
+  const CENTS = {
+    generationD: { 74: -33, 76: -30, 78: -13, 79: -49, 81: -34, 83: -73, 85: -72, 86: -58, 88: -32, 90: -17, 91: -53, 93: -37, 95: -75, 97: -65 },
+    generationDLowC: { 72: -33, 74: -32, 76: -29, 78: -13, 79: -49, 81: -34, 83: -73, 85: -72, 86: -57, 88: -32, 90: -17, 91: -53, 93: -37, 95: -75, 97: -65 },
+  };
+
+  // A key as the whistle plays it: fold by octaves into range, pick the fingering, and the semitones to bend it.
+  function voice(note, lowC) {
+    const low = lowC ? C5 : D5;
+    let n = note;
+    while (n < low) n += 12;
+    while (n > D7) n -= 12;
+    const has = (k) => FINGERED[k] && (lowC || k !== C5);
+    for (const d of [0, 1, -1, 2, -2]) if (has(n + d)) return { note: n, base: n + d, pattern: FINGERED[n + d][0], register: FINGERED[n + d][1], semis: -d };
+    return null;
+  }
+
+  const breathFor = (band, level) => band[0] + (band[1] - band[0]) * (BAND[0] + (BAND[1] - BAND[0]) * level);
+
+  // One player, one note at a time: the newest key wins, and releasing it goes back to the one still held.
+  class Player {
+    constructor(reg) { this.reg = reg; this.reset(); }
+    reset() {
+      this.held = [];          // { note, velocity, up: released while the pedal is down }
+      this.pedal = false; this.breathCc = null; this.mod = 0; this.bend = 0;
+      this.last = null;        // the last key played: its fingering and pitch stay while the note dies away
+    }
+    holding() { return this.held.length > 0; }
+    // One MIDI message. True when it changes what the whistle should be doing.
+    message(data) {
+      const st = data[0] & 0xF0, d1 = data[1], d2 = data[2];
+      if (st === 0x90 && d2 > 0) {
+        this.held = this.held.filter((h) => h.note !== d1);
+        this.held.push({ note: d1, velocity: d2, up: false });
+        this.last = this.held[this.held.length - 1];
+        return true;
+      }
+      if (st === 0x80 || st === 0x90) return this.release(d1);
+      if (st === 0xE0) { this.bend = Math.max(-1, Math.min(1, ((d2 << 7 | d1) - 8192) / 8192)); return this.last !== null; }
+      if (st !== 0xB0) return false;
+      if (d1 === 2 || d1 === 11) this.breathCc = d2;              // a breath controller: 0 is silent
+      else if (d1 === 1) this.mod = d2;                           // the wheel at rest hands breath back to velocity
+      else if (d1 === 64) { this.pedal = d2 >= 64; if (!this.pedal) this.drop((h) => h.up); }
+      else if (d1 === 120 || d1 === 123) { this.pedal = false; this.drop(() => true); }
+      else if (d1 === 121) { this.pedal = false; this.breathCc = null; this.mod = 0; this.bend = 0; this.drop((h) => h.up); }
+      else return false;
+      return this.last !== null;
+    }
+    release(note) {
+      const h = this.held.find((k) => k.note === note);
+      if (!h) return false;
+      if (this.pedal) h.up = true; else this.drop((k) => k === h);
+      return true;
+    }
+    drop(which) {
+      this.held = this.held.filter((h) => !which(h));
+      if (this.held.length) this.last = this.held[this.held.length - 1];
+    }
+    // What the whistle does now: { holes: seven covers (1 = closed), breath, ratio (pitch, 1 = the model's own), note }.
+    // inst: the page's instrument key. null before the first key.
+    state(inst) {
+      if (!this.last) return null;
+      const lowC = inst === 'generationDLowC';
+      const v = voice(this.last.note, lowC);
+      const band = this.reg[v.pattern][v.register];
+      const level = this.breathCc !== null ? this.breathCc / 127 : this.mod > 0 ? this.mod / 127 : this.last.velocity / 127;
+      const cents = ((CENTS[inst] || {})[v.base] || 0) + 100 * (v.semis + this.bend * BEND_SEMIS);
+      const holes = [0, 0, 0, 0, 0, 0, 0];
+      [...v.pattern].forEach((c, i) => { holes[i] = c === 'x' ? 1 : 0; });
+      return { holes, breath: this.held.length && level > 0 ? breathFor(band, level) : 0, ratio: Math.pow(2, cents / 1200), note: v.note };
+    }
+  }
+  return { BEND_SEMIS, FINGERED, BAND, CENTS, voice, breathFor, Player };
+})();
+
+// Plays a source at `ratio` times its own speed (cubic interpolation), so the whistle's sound is bent without touching
+// the model. source.sample() produces the next sample as source.sv (heard) and source.sd (what MIDI out tracks).
+// Until a ratio other than 1 is asked for it passes the source straight through, sample for sample.
+class VwShift {
+  constructor() { this.v = new Float64Array(4); this.d = new Float64Array(4); this.t = 0; this.r = 1; this.on = false; this.first = false; this.wet = 0; this.dry = 0; }
+  pull(source) {
+    const v = this.v, d = this.d;
+    source.sample();
+    v[0] = v[1]; v[1] = v[2]; v[2] = v[3]; v[3] = source.sv;
+    d[0] = d[1]; d[1] = d[2]; d[2] = d[3]; d[3] = source.sd;
+  }
+  // One output sample into this.wet / this.dry. k: how fast the ratio follows (per sample, 0..1).
+  step(source, ratio, k) {
+    if (!this.on) {
+      if (ratio === 1) { this.pull(source); this.wet = this.v[3]; this.dry = this.d[3]; return; }
+      this.on = true; this.first = true; this.r = 1; this.t = 0;
+      this.pull(source); this.pull(source); this.pull(source);   // the next output is the source's next sample
+    }
+    this.r += (ratio - this.r) * k;
+    if (this.first) this.first = false;
+    else { this.t += this.r; while (this.t >= 1) { this.pull(source); this.t -= 1; } }
+    this.wet = vwCubic(this.v, this.t);
+    this.dry = vwCubic(this.d, this.t);
+  }
+}
+function vwCubic(p, t) {   // Catmull-Rom between p[1] and p[2]
+  return p[1] + 0.5 * t * (p[2] - p[0] + t * (2 * p[0] - 5 * p[1] + 4 * p[2] - p[3] + t * (3 * (p[1] - p[2]) + p[3] - p[0])));
+}
+if (typeof module !== 'undefined') module.exports = { VwKeys, VwShift };
+
 const VW_BUILTIN_FILES = [
 {"format":"vw-instrument","schema_version":"0.2.8","id":"generation-d","version":"2026.12.19","engine":{"model":"vw.flue/1","min_engine":"1.6.0"},"meta":{"a4_hz":440,"name":"Generation D","folder":["Whistles"],"page":"https://www.sohl.com/2026/11/30/playing-virtual-woodwind/whistles/#generation-d","family":"whistle","tuning":"as measured","description":"Norm's Generation D penny whistle, from the calibrated impedance model."},"air":{"temp_c":30,"dispersion":0.991,"wall_loss":1,"wall_loss_mode":"release_only"},"bore":{"origin":"window","profile_mm":[[0,11.8],[263.4,11.8]]},"holes":[{"id":"1","pos_mm":116.52499999999998,"dia_mm":4.45,"chimney_mm":0.4,"side":"front"},{"id":"2","pos_mm":136.89999999999998,"dia_mm":5.8,"chimney_mm":0.4,"side":"front"},{"id":"3","pos_mm":160.2,"dia_mm":5.1,"chimney_mm":0.4,"side":"front"},{"id":"4","pos_mm":181.52499999999998,"dia_mm":4.75,"chimney_mm":0.4,"side":"front"},{"id":"5","pos_mm":200.24999999999997,"dia_mm":6,"chimney_mm":0.4,"side":"front"},{"id":"6","pos_mm":225.39999999999998,"dia_mm":6,"chimney_mm":0.4,"side":"front"}],"exciter":{"type":"jet","window_length_mm":5,"window_width_mm":7.7,"window_wall_mm":2,"window_scale":0.92,"max_pressure_pa":1500,"jet_ratio":0.855,"jet_reflection":0.0208,"jet_gain":-921,"noise_gain":0.002,"jet_offset":0.665,"jet_strouhal":0.0131,"jet_lowpass_order":2,"jet_cutoff_hz":8000,"jet_delay_rise":0.003,"foot_loss":1,"radiation":true,"output_pressure":true,"jet_onset":1,"jet_poles_on_deflection":1,"jet_post_ratio":38.3,"output_flow":true},"controls":{"holes":[{"hole":"1","sensor":"L1","curve":[[0,0],[1,1]]},{"hole":"2","sensor":"L2","curve":[[0,0],[1,1]]},{"hole":"3","sensor":"L3","curve":[[0,0],[1,1]]},{"hole":"4","sensor":"R1","curve":[[0,0],[1,1]]},{"hole":"5","sensor":"R2","curve":[[0,0],[1,1]]},{"hole":"6","sensor":"R3","curve":[[0,0],[1,1]]}],"breath":{"unit":"max_pressure","gate_pa":8,"pad_max":1.25}},"fingerings":{"notation":"warbl9","chart":[{"note":"D","pattern":"-xxxxxx--","breath_bands":[[0.05,0.15],[0.2,0.5]]},{"note":"E","pattern":"-xxxxxo--","breath_bands":[[0.1,0.2],[0.25,0.6]]},{"note":"F#","pattern":"-xxxxoo--","breath_bands":[[0.1,0.25],[0.3,0.8]]},{"note":"G","pattern":"-xxxooo--","breath_bands":[[0.1,0.25],[0.3,0.9]]},{"note":"A","pattern":"-xxoooo--","breath_bands":[[0.1,0.35],[0.4,1.1]]},{"note":"B","pattern":"-xooooo--","breath_bands":[[0.15,0.45],[0.5,1.25]]},{"note":"C#","pattern":"-oooooo--","breath_bands":[[0.15,0.5],[0.55,1.25]]},{"note":"D'","pattern":"-oxxxxx--","breath_bands":[null,[0.25,0.6]]}]},"output":{"raw_peak":133000,"target_peak":1100,"pitch_tracker":{},"midi_center_note":86}},
 {"format":"vw-instrument","schema_version":"0.2.8","id":"generation-d-low-c","version":"2026.12.19","engine":{"model":"vw.flue/1","min_engine":"1.6.0"},"meta":{"a4_hz":440,"name":"Generation D + low C (R4)","folder":["Whistles"],"page":"https://www.sohl.com/2026/11/30/playing-virtual-woodwind/whistles/#generation-d--low-c-r4","family":"whistle","tuning":"as measured","description":"Generation D lengthened with a low C hole for the R4 little finger (open by default)."},"air":{"temp_c":30,"dispersion":0.991,"wall_loss":1,"wall_loss_mode":"release_only"},"bore":{"origin":"window","profile_mm":[[0,11.8],[298.2,11.8]]},"holes":[{"id":"1","pos_mm":116.52499999999998,"dia_mm":4.45,"chimney_mm":0.4,"side":"front"},{"id":"2","pos_mm":136.89999999999998,"dia_mm":5.8,"chimney_mm":0.4,"side":"front"},{"id":"3","pos_mm":160.2,"dia_mm":5.1,"chimney_mm":0.4,"side":"front"},{"id":"4","pos_mm":181.52499999999998,"dia_mm":4.75,"chimney_mm":0.4,"side":"front"},{"id":"5","pos_mm":200.24999999999997,"dia_mm":6,"chimney_mm":0.4,"side":"front"},{"id":"6","pos_mm":225.39999999999998,"dia_mm":6,"chimney_mm":0.4,"side":"front"},{"id":"R4","pos_mm":259.6,"dia_mm":8.4,"chimney_mm":0.4,"side":"front"}],"exciter":{"type":"jet","window_length_mm":5,"window_width_mm":7.7,"window_wall_mm":2,"window_scale":0.92,"max_pressure_pa":1500,"jet_ratio":0.855,"jet_reflection":0.0208,"jet_gain":-921,"noise_gain":0.002,"jet_offset":0.665,"jet_strouhal":0.0131,"jet_lowpass_order":2,"jet_cutoff_hz":8000,"jet_delay_rise":0.003,"foot_loss":1,"radiation":true,"output_pressure":true,"jet_onset":1,"jet_poles_on_deflection":1,"jet_post_ratio":38.3,"output_flow":true},"controls":{"holes":[{"hole":"1","sensor":"L1","curve":[[0,0],[1,1]]},{"hole":"2","sensor":"L2","curve":[[0,0],[1,1]]},{"hole":"3","sensor":"L3","curve":[[0,0],[1,1]]},{"hole":"4","sensor":"R1","curve":[[0,0],[1,1]]},{"hole":"5","sensor":"R2","curve":[[0,0],[1,1]]},{"hole":"6","sensor":"R3","curve":[[0,0],[1,1]]},{"hole":"R4","sensor":"R4","curve":[[0,0],[1,1]]}],"breath":{"unit":"max_pressure","gate_pa":8,"pad_max":1.25}},"fingerings":{"notation":"warbl9","chart":[{"note":"D","pattern":"-xxxxxx--","breath_bands":[[0.05,0.15],[0.2,0.5]]},{"note":"E","pattern":"-xxxxxo--","breath_bands":[[0.1,0.2],[0.25,0.6]]},{"note":"F#","pattern":"-xxxxoo--","breath_bands":[[0.1,0.25],[0.3,0.8]]},{"note":"G","pattern":"-xxxooo--","breath_bands":[[0.1,0.25],[0.3,0.9]]},{"note":"A","pattern":"-xxoooo--","breath_bands":[[0.1,0.35],[0.4,1.1]]},{"note":"B","pattern":"-xooooo--","breath_bands":[[0.15,0.45],[0.5,1.25]]},{"note":"C#","pattern":"-oooooo--","breath_bands":[[0.15,0.5],[0.55,1.25]]},{"note":"D'","pattern":"-oxxxxx--","breath_bands":[null,[0.25,0.6]]},{"note":"C","pattern":"-xxxxxxx-","breath_bands":[[0.05,0.12],[0.14,0.44]]}]},"output":{"raw_peak":133000,"target_peak":1100,"pitch_tracker":{},"midi_center_note":86}},
+{"format":"vw-instrument","schema_version":"0.2.15","id":"copeland-d","version":"2026.12.31.2","engine":{"model":"vw.flue/1","min_engine":"1.12.0"},"meta":{"a4_hz":440,"name":"Copeland D","folder":["Whistles"],"page":"https://www.sohl.com/2026/11/30/playing-virtual-woodwind/whistles/#copeland-d","family":"whistle","tuning":"as measured","description":"Norm's silver Copeland whistle in D, conical, from his measurements, tuned to a recording of it.","news":"Copeland D: a first model of Norm's silver conical whistle, from its measurements."},"air":{"temp_c":30,"dispersion":0.991,"wall_loss":1,"wall_loss_mode":"release_only"},"bore":{"origin":"window","profile_mm":[[0,14.5],[21,14.5],[259.5,10]]},"holes":[{"id":"1","pos_mm":110.38000000000002,"dia_mm":5.84,"chimney_mm":1,"side":"front"},{"id":"2","pos_mm":133.7,"dia_mm":6.8,"chimney_mm":1,"side":"front"},{"id":"3","pos_mm":156.875,"dia_mm":6.65,"chimney_mm":1,"side":"front"},{"id":"4","pos_mm":176.8,"dia_mm":4.6,"chimney_mm":1,"side":"front"},{"id":"5","pos_mm":194.9,"dia_mm":7.2,"chimney_mm":1,"side":"front"},{"id":"6","pos_mm":219.1,"dia_mm":4.8,"chimney_mm":1,"side":"front"}],"exciter":{"type":"jet","window_length_mm":4.5,"window_width_mm":10,"window_wall_mm":2,"window_scale":0.9,"max_pressure_pa":1500,"jet_ratio":0.855,"jet_reflection":0.0208,"jet_gain":-921,"noise_gain":0.002,"jet_offset":0.665,"jet_strouhal":0.0131,"jet_lowpass_order":2,"jet_cutoff_hz":8000,"jet_delay_rise":0.003,"foot_loss":1,"radiation":true,"output_pressure":true,"jet_onset":1,"jet_poles_on_deflection":1,"jet_post_ratio":38.3,"output_flow":true},"controls":{"holes":[{"hole":"1","sensor":"L1","curve":[[0,0],[1,1]]},{"hole":"2","sensor":"L2","curve":[[0,0],[1,1]]},{"hole":"3","sensor":"L3","curve":[[0,0],[1,1]]},{"hole":"4","sensor":"R1","curve":[[0,0],[1,1]]},{"hole":"5","sensor":"R2","curve":[[0,0],[1,1]]},{"hole":"6","sensor":"R3","curve":[[0,0],[1,1]]}],"breath":{"unit":"max_pressure","gate_pa":8,"pad_max":1.25}},"fingerings":{"notation":"warbl9","chart":[{"note":"D","pattern":"-xxxxxx--","breath_bands":[[0.05,0.13],[0.15,0.39]]},{"note":"E","pattern":"-xxxxxo--","breath_bands":[[0.05,0.17],[0.19,0.51]]},{"note":"F#","pattern":"-xxxxoo--","breath_bands":[[0.07,0.21],[0.23,0.65]]},{"note":"G","pattern":"-xxxooo--","breath_bands":[[0.07,0.25],[0.27,0.75]]},{"note":"A","pattern":"-xxoooo--","breath_bands":[[0.09,0.31],[0.33,0.89]]},{"note":"B","pattern":"-xooooo--","breath_bands":[[0.11,0.39],[0.43,1.03]]},{"note":"C#","pattern":"-oooooo--","breath_bands":[[0.13,0.49],[0.65,1.09]]},{"note":"D'","pattern":"-oxxxxx--","breath_bands":[null,[0.15,0.51]]}]},"output":{"raw_peak":147000,"target_peak":1100,"pitch_tracker":{},"midi_center_note":86}},
 {"format":"vw-instrument","schema_version":"0.2.14","id":"tabor-pipe-d-potter","version":"2026.12.27","engine":{"model":"vw.flue/1","min_engine":"1.11.0"},"meta":{"a4_hz":440,"name":"Ivory tabor pipe in D, by Potter (English fingering)","folder":["Three-hole pipes"],"page":"https://www.sohl.com/2026/11/30/playing-virtual-woodwind/three-hole-pipes/#ivory-tabor-pipe-in-d-by-potter","family":"three-hole pipe","tuning":"English fingering, A = 440","description":"English tabor pipe in D after the ivory pipe by Potter (Library of Congress, Dayton C. Miller Collection, DCM 1339), sized from its photographs."},"air":{"temp_c":30,"dispersion":0.996712,"wall_loss":1,"wall_loss_mode":"always"},"bore":{"origin":"window","profile_mm":[[0,8],[277.93,8]]},"holes":[{"id":"thumb","pos_mm":200.39,"dia_mm":4.99,"chimney_mm":3,"side":"back"},{"id":"index","pos_mm":214.56,"dia_mm":6.48,"chimney_mm":3,"side":"front"},{"id":"middle","pos_mm":238.3,"dia_mm":6.34,"chimney_mm":3,"side":"front"}],"exciter":{"type":"jet","window_length_mm":2.4,"window_width_mm":8,"window_wall_mm":1.5,"window_scale":1,"max_pressure_pa":1500,"jet_ratio":0.838098,"jet_reflection":1,"jet_gain":-20,"noise_gain":0.002,"jet_offset":0.209474,"jet_strouhal":0.07977,"jet_lowpass_order":2,"jet_cutoff_hz":8000,"jet_delay_rise":0.003,"foot_loss":1,"radiation":true,"output_pressure":true,"finger_loss":0,"breath_curve":{"start":0.25,"from":0.28,"lin":1.05,"quad":0.5491},"jet_onset":1},"controls":{"holes":[{"hole":"thumb","sensor":"T","curve":[[0,0],[1,1]]},{"hole":"index","sensor":"L1","curve":[[0,0],[1,1]]},{"hole":"middle","sensor":"L2","curve":[[0,0],[1,1]]}],"breath":{"unit":"max_pressure","gate_pa":8,"pad_max":1.25}},"fingerings":{"notation":"warbl9","chart":[{"note":"D6","pattern":"xxx------","breath_band":[0.25,0.36]},{"note":"E6","pattern":"xxo------","breath_band":[0.25,0.43]},{"note":"F#6","pattern":"xoo------","breath_band":[0.25,0.49]},{"note":"G6","pattern":"ooo------","breath_band":[0.29,0.54]},{"note":"A6","pattern":"xxx------","breath_band":[0.4,0.57]},{"note":"B6","pattern":"xxo------","breath_band":[0.47,0.66]},{"note":"C#7","pattern":"xoo------","breath_band":[0.53,0.79]},{"note":"D7","pattern":"ooo------","breath_band":[0.57,0.85]},{"note":"D7","pattern":"xxx------","breath_band":[0.61,0.78]},{"note":"E7","pattern":"xxo------","breath_band":[0.71,1]},{"note":"F#7","pattern":"xoo------","breath_band":[0.82,1.03]},{"note":"G7","pattern":"ooo------","breath_band":[0.89,1.02]},{"note":"A7","pattern":"xxx------","breath_band":[1.02,1.17]}]},"output":{"raw_peak":84,"target_peak":1100,"pitch_tracker":{"fmin":900,"fmax":4000},"midi_center_note":93}},
 {"format":"vw-instrument","schema_version":"0.2.14","id":"tabor-pipe-d-kennedy","version":"2026.12.27","engine":{"model":"vw.flue/1","min_engine":"1.11.0"},"meta":{"a4_hz":440,"name":"Kennedy 'Bampton' pipe in D, A 440 (English fingering)","folder":["Three-hole pipes"],"page":"https://www.sohl.com/2026/11/30/playing-virtual-woodwind/three-hole-pipes/#kennedy-bampton-pipe-in-d","family":"three-hole pipe","tuning":"English fingering, A = 440","description":"English morris tabor pipe after the Kennedy family's 'Bampton' pipe (Vaughan Williams Memorial Library), from Richard Sermon's measurements (Folk Music Journal, 2021), refit to play in tune."},"air":{"temp_c":30,"dispersion":0.996712,"wall_loss":1,"wall_loss_mode":"always"},"bore":{"origin":"window","profile_mm":[[0,8.5],[276.05,8.5]]},"holes":[{"id":"thumb","pos_mm":194.97000000000003,"dia_mm":4,"chimney_mm":2.5,"side":"back"},{"id":"index","pos_mm":215.12,"dia_mm":7.26,"chimney_mm":2.5,"side":"front"},{"id":"middle","pos_mm":240.69,"dia_mm":7.1,"chimney_mm":2.5,"side":"front"}],"exciter":{"type":"jet","window_length_mm":3.5,"window_width_mm":5.5,"window_wall_mm":1.5,"window_scale":1,"max_pressure_pa":3000,"jet_ratio":0.838098,"jet_reflection":1,"jet_gain":-20,"noise_gain":0.002,"jet_offset":0.209474,"jet_strouhal":0.07977,"jet_lowpass_order":2,"jet_cutoff_hz":8000,"jet_delay_rise":0.003,"foot_loss":1,"radiation":true,"output_pressure":true,"finger_loss":0,"breath_curve":{"start":0.25,"from":0.28,"lin":1.05,"quad":0.4388},"jet_onset":1},"controls":{"holes":[{"hole":"thumb","sensor":"T","curve":[[0,0],[1,1]]},{"hole":"index","sensor":"L1","curve":[[0,0],[1,1]]},{"hole":"middle","sensor":"L2","curve":[[0,0],[1,1]]}],"breath":{"unit":"max_pressure","gate_pa":8,"pad_max":1.25}},"fingerings":{"notation":"warbl9","chart":[{"note":"D6","pattern":"xxx------","breath_band":[0.25,0.37]},{"note":"E6","pattern":"xxo------","breath_band":[0.25,0.43]},{"note":"F#6","pattern":"xoo------","breath_band":[0.27,0.51]},{"note":"G6","pattern":"ooo------","breath_band":[0.29,0.55]},{"note":"A6","pattern":"xxx------","breath_band":[0.41,0.57]},{"note":"B6","pattern":"xxo------","breath_band":[0.47,0.67]},{"note":"C#7","pattern":"xoo------","breath_band":[0.54,0.77]},{"note":"D7","pattern":"ooo------","breath_band":[0.58,0.84]},{"note":"D7","pattern":"xxx------","breath_band":[0.62,0.78]},{"note":"E7","pattern":"xxo------","breath_band":[0.71,0.92]},{"note":"F#7","pattern":"xoo------","breath_band":[0.8,1.12]},{"note":"G7","pattern":"ooo------","breath_band":[0.87,1.13]},{"note":"A7","pattern":"xxx------","breath_band":[1.04,1.17]}]},"output":{"raw_peak":122,"target_peak":1100,"pitch_tracker":{"fmin":900,"fmax":4000},"midi_center_note":93}},
 {"format":"vw-instrument","schema_version":"0.2.14","id":"tabor-pipe-d-kennedy-authentic","version":"2026.12.27","engine":{"model":"vw.flue/1","min_engine":"1.11.0"},"meta":{"a4_hz":440,"name":"Kennedy 'Bampton' pipe in D, authentic (English fingering)","folder":["Three-hole pipes"],"page":"https://www.sohl.com/2026/11/30/playing-virtual-woodwind/three-hole-pipes/#kennedy-bampton-pipe-in-d","family":"three-hole pipe","tuning":"English fingering, its own pitch and temperament","description":"English morris tabor pipe after the Kennedy family's 'Bampton' pipe (Vaughan Williams Memorial Library), at Richard Sermon's measured sizes (Folk Music Journal, 2021), not refit."},"air":{"temp_c":30,"dispersion":0.996712,"wall_loss":1,"wall_loss_mode":"always"},"bore":{"origin":"window","profile_mm":[[0,8.5],[277,8.5]]},"holes":[{"id":"thumb","pos_mm":195.5,"dia_mm":5.5,"chimney_mm":2.5,"side":"back"},{"id":"index","pos_mm":218.5,"dia_mm":6,"chimney_mm":2.5,"side":"front"},{"id":"middle","pos_mm":241,"dia_mm":6,"chimney_mm":2.5,"side":"front"}],"exciter":{"type":"jet","window_length_mm":3.5,"window_width_mm":5.5,"window_wall_mm":1.5,"window_scale":1,"max_pressure_pa":3000,"jet_ratio":0.838098,"jet_reflection":1,"jet_gain":-20,"noise_gain":0.002,"jet_offset":0.209474,"jet_strouhal":0.07977,"jet_lowpass_order":2,"jet_cutoff_hz":8000,"jet_delay_rise":0.003,"foot_loss":1,"radiation":true,"output_pressure":true,"finger_loss":0,"breath_curve":{"start":0.25,"from":0.28,"lin":1.05,"quad":0.4388},"jet_onset":1},"controls":{"holes":[{"hole":"thumb","sensor":"T","curve":[[0,0],[1,1]]},{"hole":"index","sensor":"L1","curve":[[0,0],[1,1]]},{"hole":"middle","sensor":"L2","curve":[[0,0],[1,1]]}],"breath":{"unit":"max_pressure","gate_pa":8,"pad_max":1.25}},"fingerings":{"notation":"warbl9","chart":[{"note":"D6","pattern":"xxx------","breath_band":[0.25,0.37]},{"note":"E6","pattern":"xxo------","breath_band":[0.25,0.43]},{"note":"F#6","pattern":"xoo------","breath_band":[0.25,0.48]},{"note":"G6","pattern":"ooo------","breath_band":[0.3,0.56]},{"note":"A6","pattern":"xxx------","breath_band":[0.41,0.58]},{"note":"B6","pattern":"xxo------","breath_band":[0.47,0.65]},{"note":"C#7","pattern":"xoo------","breath_band":[0.52,0.75]},{"note":"D7","pattern":"ooo------","breath_band":[0.58,0.89]},{"note":"D7","pattern":"xxx------","breath_band":[0.62,0.77]},{"note":"E7","pattern":"xxo------","breath_band":[0.7,0.95]},{"note":"F#7","pattern":"xoo------","breath_band":[0.78,1.05]},{"note":"G7","pattern":"ooo------","breath_band":[0.93,1.07]},{"note":"A7","pattern":"xxx------","breath_band":[1.02,1.22]}]},"output":{"raw_peak":111,"target_peak":1100,"pitch_tracker":{"fmin":900,"fmax":4000},"midi_center_note":93}},
@@ -2425,11 +2634,11 @@ const VW_BUILTIN_FILES = [
 // the hand-written entries in the model files (tools/instruments/null-test.js checks the page's own audio path).
 // A downloaded file goes through the same functions: vwInstallInstruments keeps the bundled file whenever another fails.
 const VW_SENSORS = ['T', 'L1', 'L2', 'L3', 'R1', 'R2', 'R3', 'R4', 'B'];
-const VW_ENGINE_VERSION = '1.11.0';   // 1.11.0: exciter.breath_curve; 1.10.0: controls.sax; 1.9.0: lips.dip's third number (damp); 1.8.0: controls.lips.ramp; 1.7.0: controls.lips (shawms); 1.1.0: vw.flue/1 pipes (thumb-played holes, own wall losses); 1.2.0: a foot a sensor stops (controls.foot); 1.3.0: exciter.breath_power; 1.4.0: exciter.output_pressure, exciter.finger_loss; 1.5.0: exciter.breath_offset, exciter.jet_onset; 1.6.0: exciter.jet_poles_on_deflection, exciter.jet_post_ratio, exciter.output_flow, and a whistle's own output scale
-const VW_SCHEMA = [0, 2];   // major.minor of the format this loader reads (any 0.2.x; 0.2.1 added meta.folder; 0.2.3 controls.foot; 0.2.4 meta.page; 0.2.5 exciter.breath_power; 0.2.6 exciter.output_pressure, exciter.finger_loss; 0.2.7 exciter.breath_offset, exciter.jet_onset; 0.2.8 exciter.jet_poles_on_deflection, exciter.jet_post_ratio, exciter.output_flow; 0.2.9 meta.news)
+const VW_ENGINE_VERSION = '1.12.0';   // 1.12.0: a conical vw.flue/1 bore; 1.11.0: exciter.breath_curve; 1.10.0: controls.sax; 1.9.0: lips.dip's third number (damp); 1.8.0: controls.lips.ramp; 1.7.0: controls.lips (shawms); 1.1.0: vw.flue/1 pipes (thumb-played holes, own wall losses); 1.2.0: a foot a sensor stops (controls.foot); 1.3.0: exciter.breath_power; 1.4.0: exciter.output_pressure, exciter.finger_loss; 1.5.0: exciter.breath_offset, exciter.jet_onset; 1.6.0: exciter.jet_poles_on_deflection, exciter.jet_post_ratio, exciter.output_flow, and a whistle's own output scale
+const VW_SCHEMA = [0, 2];   // major.minor of the format this loader reads (any 0.2.x; 0.2.1 added meta.folder; 0.2.3 controls.foot; 0.2.4 meta.page; 0.2.5 exciter.breath_power; 0.2.6 exciter.output_pressure, exciter.finger_loss; 0.2.7 exciter.breath_offset, exciter.jet_onset; 0.2.8 exciter.jet_poles_on_deflection, exciter.jet_post_ratio, exciter.output_flow; 0.2.9 meta.news; 0.2.15 a conical vw.flue/1 bore)
 const VW_MODELS = ['vw.flue/1', 'vw.reed/1', 'vw.chanter/1'];   // the engines this build can play
 // Page keys of the bundled instruments, kept so saved choices, the help notes and the tests still find them.
-const VW_PAGE_KEYS = { 'generation-d': 'generationD', 'generation-d-low-c': 'generationDLowC', 'tabor-pipe-d-potter': 'taborPipeD', 'tabor-pipe-d-kennedy': 'taborPipeKennedy', 'tabor-pipe-d-kennedy-authentic': 'taborPipeKennedyMeasured', 'galoubet-a-fabre': 'galoubetFabre', 'galoubet-a-fabre-authentic': 'galoubetFabreMeasured', 'willow-flute-d': 'willowFluteD', 'willow-flute-c': 'willowFluteC', 'duduk-a': 'duduk', 'duduk-a-extended': 'dudukX',
+const VW_PAGE_KEYS = { 'generation-d': 'generationD', 'generation-d-low-c': 'generationDLowC', 'copeland-d': 'copelandD', 'tabor-pipe-d-potter': 'taborPipeD', 'tabor-pipe-d-kennedy': 'taborPipeKennedy', 'tabor-pipe-d-kennedy-authentic': 'taborPipeKennedyMeasured', 'galoubet-a-fabre': 'galoubetFabre', 'galoubet-a-fabre-authentic': 'galoubetFabreMeasured', 'willow-flute-d': 'willowFluteD', 'willow-flute-c': 'willowFluteC', 'duduk-a': 'duduk', 'duduk-a-extended': 'dudukX',
   'cornemuse-23-c': 'cornemuseCOctave', 'cornemuse-23-c-equal': 'cornemuseCOctaveEqual', 'cornemuse-23-c-authentic': 'cornemuseCOctaveAuthentic', 'cornemuse-16-g': 'cornemuseGStaple', 'cornemuse-16-g-equal': 'cornemuseGStapleEqual' };
 // Lowest model rate the page runs at (44.1 kHz x 2): hole spacing is checked there.
 const VW_MIN_MODEL_RATE = 88200;
@@ -2475,7 +2684,11 @@ function vwCheckInstrument(f, files = {}, sampleRate = VW_MIN_MODEL_RATE) {
   if (!f.meta || !f.air || !f.exciter || !f.output || !num(f.output.raw_peak)) return ['missing meta, air, exciter or output'];
   if (!Array.isArray(prof) || prof.length < 2 || !prof.every((q) => Array.isArray(q) && num(q[0]) && num(q[1]) && q[1] > 0)) return ['bad bore profile'];
   for (let i = 1; i < prof.length; i++) if (!(prof[i][0] > prof[i - 1][0])) p.push('bore profile not increasing at point ' + i);
-  if (model === 'vw.flue/1' && new Set(prof.map((q) => q[1])).size !== 1) p.push('vw.flue/1 takes a cylindrical bore only');
+  // A conical vw.flue/1 bore (engine 1.12.0): from the window to the foot, at most 8 points (the engines' kMaxProfile).
+  if (model === 'vw.flue/1' && new Set(prof.map((q) => q[1])).size !== 1) {
+    if (vwOlder(f.engine.min_engine, '1.12.0')) p.push('a conical vw.flue/1 bore needs min_engine 1.12.0');
+    if (prof[0][0] !== 0 || prof.length > 8) p.push('a conical vw.flue/1 bore has 2 to 8 points, the first at the window');
+  }
   if (f.exciter.breath_power !== undefined && !(num(f.exciter.breath_power) && f.exciter.breath_power > 0 && f.exciter.breath_power <= 4)) p.push('bad breath_power');
   if (f.exciter.output_pressure !== undefined && typeof f.exciter.output_pressure !== 'boolean') p.push('bad output_pressure');
   if (f.exciter.finger_loss !== undefined && !(num(f.exciter.finger_loss) && f.exciter.finger_loss >= 0 && f.exciter.finger_loss <= 50)) p.push('bad finger_loss');
@@ -2630,7 +2843,8 @@ function vwPageEntry(f, files = {}) {
       geometry: () => ({
         boreRadius: d / 2 / 1000, length: L / 1000,
         holePos: f.holes.map((h) => h.pos_mm / 1000), holeRadius: f.holes.map((h) => h.dia_mm / 2 / 1000), chimney: f.holes.map((h) => h.chimney_mm / 1000),
-        windowLength: X.window_length_mm / 1000, windowWidth: X.window_width_mm / 1000, windowWall: X.window_wall_mm / 1000, windowScale: X.window_scale }),
+        windowLength: X.window_length_mm / 1000, windowWidth: X.window_width_mm / 1000, windowWall: X.window_wall_mm / 1000, windowScale: X.window_scale,
+        ...(prof.some((q) => q[1] !== d) ? { profile: prof.map((q) => [q[0] / 1000, q[1] / 2 / 1000]) } : {}) }),
       settings: { tempC: f.air.temp_c, dispersion: f.air.dispersion, footLoss: X.foot_loss, radiation: X.radiation, jetRatio: X.jet_ratio,
         jetReflection: X.jet_reflection, jetGain: X.jet_gain, noiseGain: X.noise_gain, jetOffset: X.jet_offset, jetStrouhal: X.jet_strouhal,
         jetLpOrder: X.jet_lowpass_order, maxPressurePa: X.max_pressure_pa, jetDelayRise: X.jet_delay_rise, jetCutoffHz: X.jet_cutoff_hz,
@@ -3094,7 +3308,7 @@ function update() {
   const reg = REG[chartKey(p)];
   let name = NAME[chartKey(p)] || '–';
   if (reg && breath > 0 && reg[1] && breath >= reg[1][0] && name !== "D'") name = name + "'";
-  document.getElementById('noteOut').textContent = name;
+  document.getElementById('noteOut').textContent = keyDrive ? keyName : name;
   keyEls.forEach(([b, kp]) => b.classList.toggle('active', kp === chartKey(p) && (kp.length === 7 || nHoles() === 6 || holes[6] < 0.5)));
   drawBands();
   send();
@@ -3141,6 +3355,8 @@ class WhistleProc extends AudioWorkletProcessor {
     this.tHoles = [0,0,0,0,0,0,1,0,0,0,0,0]; this.cHoles = [0,0,0,0,0,0,1,0,0,0,0,0];   // up to 12 holes (duduk: 10)
     this.tBreath = 0; this.cBreath = 0; this.lip = 0;
     this.tFoot = 1; this.cFoot = 1;   // the foot's openness (willow flute; 1 = open, every other instrument)
+    // Plain MIDI keys (web/midi-keys.js) bend the sound by reading it faster or slower; 1 = straight through.
+    this.ratio = 1; this.shift = new VwShift(); this.kS = 1 - Math.exp(-1 / (0.003 * sampleRate)); this.fSteps = null;
     this.gain = 0.0006;   // raw model peaks ~1100 at full second-octave breath
     // Whistles: soft notes lifted (Norm 2026-12-12: the low octave was too weak beside the reeds). A slow level
     // follower adds up to LIFT_MAX dB below LIFT_T dBFS (2:1), none for tails and near-silence; reeds unchanged.
@@ -3164,14 +3380,42 @@ class WhistleProc extends AudioWorkletProcessor {
         for (let i = 0; i < v.w.nh; i++) v.w.setOpenness(i, this.cHoles[i], true);
         if (this.cFoot < 1 && v.w.setFootCover) v.w.setFootCover(1 - this.cFoot, true);
         this.w = v.w; this.gain = 0.0006 * v.rawGain; this.lift = !VW_INSTRUMENTS[e.data.inst].reed;
+        this.ratio = 1; this.shift = new VwShift();
         if (this.w.setDrone) this.w.setDrone(this.droneCfg || null);
         this.tr = new VwPitchTracker(sampleRate, VW_INSTRUMENTS[e.data.inst].tracker || {});
         return;
       }
-      this.tHoles = e.data.holes; this.tBreath = e.data.breath; this.lip = e.data.lip || 0;
+      this.tHoles = e.data.holes; this.tBreath = e.data.breath; this.lip = e.data.lip || 0; this.ratio = e.data.ratio || 1;
       this.tFoot = e.data.foot === undefined ? 1 : e.data.foot;
       this.droneCfg = e.data.drone || null; if (this.w.setDrone) this.w.setDrone(this.droneCfg);
     };
+  }
+  // The model's next output sample: sv as heard (lifted, soft limited), sd the instrument alone for MIDI out.
+  sample() {
+    const fSteps = this.fSteps;
+    let acc = 0, dry = 0;
+    for (let j = 0; j < this.factor; j++) {
+      for (let i = 0; i < this.w.nh; i++) {
+        const t = this.tHoles[i];
+        if (t === undefined) continue;   // old instrument's message, fewer holes (see 'wall' above)
+        const d = t - this.cHoles[i];
+        if (d !== 0) { this.cHoles[i] = vwFingerStep(this.cHoles[i], this.tHoles[i], fSteps); this.w.setOpenness(i, this.cHoles[i]); }
+      }
+      if (this.tFoot !== this.cFoot && this.w.setFootCover) { this.cFoot = vwFingerStep(this.cFoot, this.tFoot, fSteps); this.w.setFootCover(1 - this.cFoot); }
+      const v = this.w.process();
+      acc += v; dry += this.w.dry === undefined ? v : this.w.dry;   // drones: the tracker hears the chanter only
+    }
+    this.sd = this.gain * dry / this.factor;
+    let v = this.gain * acc / this.factor;
+    if (this.lift) {
+      const m = v * v; this.env += (m > this.env ? this.kA : this.kR) * (m - this.env);
+      const L = 10 * Math.log10(this.env + 1e-20);
+      let g = L < VW_LIFT_T ? Math.min(VW_LIFT_MAX, 0.5 * (VW_LIFT_T - L)) : 0;
+      g *= Math.min(1, Math.max(0, (L + 60) / 15));   // fades out between -45 and -60 dBFS
+      this.lg += this.kG * (g - this.lg);
+      v *= Math.pow(10, this.lg / 20);
+    }
+    this.sv = Math.tanh(v);   // soft limit
   }
   process(inputs, outputs) {
     const out = outputs[0][0];
@@ -3180,7 +3424,8 @@ class WhistleProc extends AudioWorkletProcessor {
     // Fingers follow within 2 ms (vwFingerStep: the 15 % nearest closed takes 4 ms); breath ~8 ms.
     // Fingers ramp per model sample (a hole's filter changes fastest just before it closes, and
     // block-sized steps there click); breath per block.
-    const fSteps = vwFingerSteps(sampleRate * this.factor), bStep = n / (0.008 * sampleRate);
+    this.fSteps = vwFingerSteps(sampleRate * this.factor);
+    const bStep = n / (0.008 * sampleRate);
     const db = this.tBreath - this.cBreath;
     // Up: scaled to the target so second-octave attacks are as quick as low ones. Down: scaled to the
     // current level, so any release takes ~8 ms (a tongue stop) instead of sliding through the low register.
@@ -3189,29 +3434,9 @@ class WhistleProc extends AudioWorkletProcessor {
     this.w.setBreath(this.cBreath);
     if (this.w.setLip) this.w.setLip(this.lip);
     for (let k = 0; k < n; k++) {
-      let acc = 0, dry = 0;
-      for (let j = 0; j < this.factor; j++) {
-        for (let i = 0; i < this.w.nh; i++) {
-          const t = this.tHoles[i];
-          if (t === undefined) continue;   // old instrument's message, fewer holes (see 'wall' above)
-          const d = t - this.cHoles[i];
-          if (d !== 0) { this.cHoles[i] = vwFingerStep(this.cHoles[i], this.tHoles[i], fSteps); this.w.setOpenness(i, this.cHoles[i]); }
-        }
-        if (this.tFoot !== this.cFoot && this.w.setFootCover) { this.cFoot = vwFingerStep(this.cFoot, this.tFoot, fSteps); this.w.setFootCover(1 - this.cFoot); }
-        const v = this.w.process();
-        acc += v; dry += this.w.dry === undefined ? v : this.w.dry;   // drones: the tracker hears the chanter only
-      }
-      this.lin[k] = this.gain * dry / this.factor;
-      let v = this.gain * acc / this.factor;
-      if (this.lift) {
-        const m = v * v; this.env += (m > this.env ? this.kA : this.kR) * (m - this.env);
-        const L = 10 * Math.log10(this.env + 1e-20);
-        let g = L < VW_LIFT_T ? Math.min(VW_LIFT_MAX, 0.5 * (VW_LIFT_T - L)) : 0;
-        g *= Math.min(1, Math.max(0, (L + 60) / 15));   // fades out between -45 and -60 dBFS
-        this.lg += this.kG * (g - this.lg);
-        v *= Math.pow(10, this.lg / 20);
-      }
-      this.y[k] = Math.tanh(v);   // soft limit
+      this.shift.step(this, this.ratio, this.kS);
+      this.lin[k] = this.shift.dry;
+      this.y[k] = this.shift.wet;
       out[k] = this.mute ? 0 : this.y[k];
     }
     if (this.track) {
@@ -3232,13 +3457,13 @@ registerProcessor('whistle', WhistleProc);
 `;
 
 // The model wants openness (1 - cover), in its own hole order.
-function message() { return { holes: isReed() ? dudukOpen() : isPipe() ? pipeOpen() : holes.map((h) => 1 - h), breath, lip, drone: droneCfg(), foot: 1 - footCover() }; }
+function message() { return { holes: isReed() ? dudukOpen() : isPipe() ? pipeOpen() : holes.map((h) => 1 - h), breath, lip, drone: droneCfg(), foot: 1 - footCover(), ratio: keyDrive ? keyRatio : 1 }; }
 // seq: the WARBL stream sample this comes from (the app times the page's path by it); otherwise the send
 // time, for touch.
 function send(seq) {
   const m = message();
   if (node) node.port.postMessage(m); if (sp) sp.target = m;
-  if (nativeOn()) nativePost(Object.assign({ op: 'ctl', holes: hasFoot() ? m.holes.concat([m.foot]) : m.holes, breath: m.breath, lip: m.lip || 0, drone: m.drone }, seq === undefined ? { t: Date.now() } : { seq }));
+  if (nativeOn()) nativePost(Object.assign({ op: 'ctl', holes: hasFoot() ? m.holes.concat([m.foot]) : m.holes, breath: m.breath, lip: m.lip || 0, drone: m.drone, ratio: m.ratio }, seq === undefined ? { t: Date.now() } : { seq }));
 }
 
 // ---------------------------------------------------------------- Instrument data (iPad app)
@@ -3442,6 +3667,7 @@ async function start() {
     const cur = { holes: [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0], breath: 0, foot: 1 };
     sp.cur = cur;
     sp.tracker = new VwPitchTracker(ctx.sampleRate, VW_INSTRUMENTS[inst].tracker || {});
+    const spShift = new VwShift(), spKs = 1 - Math.exp(-1 / (0.003 * ctx.sampleRate));
     let spFrame = 0;
     sp.onaudioprocess = (ev) => {
       const L = ev.outputBuffer.getChannelData(0), R = ev.outputBuffer.getChannelData(1);
@@ -3453,7 +3679,7 @@ async function start() {
         const d = sp.target.breath - cur.breath; cur.breath += Math.abs(d) <= s ? d : Math.sign(d) * s; w.setBreath(cur.breath);
         if (w.setLip) w.setLip(sp.target.lip);
         if (w.setDrone) w.setDrone(sp.target.drone || null);
-        for (let k = b; k < b + 32; k++) {
+        const src = { sv: 0, sd: 0, sample: () => {
           let a = 0, dry = 0;
           for (let j = 0; j < factor; j++) {
             for (let i = 0; i < w.nh; i++) { if (sp.target.holes[i] === undefined) continue; const dh = sp.target.holes[i] - cur.holes[i]; if (dh !== 0) { cur.holes[i] = vwFingerStep(cur.holes[i], sp.target.holes[i], f); w.setOpenness(i, cur.holes[i]); } }
@@ -3461,8 +3687,12 @@ async function start() {
             if (tf !== cur.foot && w.setFootCover) { cur.foot = vwFingerStep(cur.foot, tf, f); w.setFootCover(1 - cur.foot); }
             const v = w.process(); a += v; dry += w.dry === undefined ? v : w.dry;
           }
-          sp.lin[k] = gain * dry / factor;
-          const y = Math.tanh(gain * a / factor); sp.y[k] = y;
+          src.sd = gain * dry / factor; src.sv = Math.tanh(gain * a / factor);
+        } };
+        for (let k = b; k < b + 32; k++) {
+          spShift.step(src, sp.target.ratio || 1, spKs);
+          sp.lin[k] = spShift.dry;
+          const y = spShift.wet; sp.y[k] = y;
           L[k] = R[k] = muted ? 0 : y;
         }
       }
@@ -3751,6 +3981,8 @@ droneSel.addEventListener('change', () => { droneState.sel = droneSel.value; sav
 instSel.addEventListener('change', () => {
   if (rec) toggleRecord();   // a take keeps one instrument (and one CSV column count)
   inst = instSel.value;
+  if (keyDrive) breath = 0;
+  keysReset();
   try { localStorage.setItem(INST_KEY, inst); } catch (e) {}
   stat('instrument', { instrument: inst });
   newsPicked(inst);
@@ -3914,13 +4146,15 @@ async function connectMidi() {
       clearInterval(keepalive);
       keepalive = setInterval(ask, 1000);                       // the WARBL stops 3 s after the last renewal
     }
-    chip.textContent = 'WARBL: waiting'; chip.className = 'chip';
+    // With no port named for a WARBL, say which controller is connected instead.
+    keysLabel = ins.some(isWarblName) ? '' : 'MIDI: ' + ins.map((i) => i.name).join(', ');
+    chip.textContent = keysLabel || 'WARBL: waiting'; chip.className = keysLabel ? 'chip on' : 'chip';
     setTimeout(() => {
       if (rawSeen || !warblOn) return;   // got the stream, or disconnected meanwhile
       stopStream();
       warblOuts().forEach((o) => o.send([0xB6, 102, 126]));    // older firmware: Config Tool mode
-      chip.textContent = 'WARBL: no sensor stream (on/off holes; firmware 4.8+ streams)'; chip.className = 'chip on';
-      stat('warbl-connect', { input: 'on-off' });
+      chip.textContent = keysLabel || 'WARBL: no sensor stream (on/off holes; firmware 4.8+ streams)'; chip.className = 'chip on';
+      stat('warbl-connect', { input: keysLabel ? 'keys' : 'on-off' });
     }, 600);
     if (!ctx || ctx.state === 'suspended') start();
   } catch (e) { chip.textContent = 'MIDI blocked'; chip.className = 'chip err'; stat('warbl-connect', { input: 'blocked' }); }
@@ -3966,6 +4200,7 @@ function onStreamMessage(d, type) {
   }
   if (!rawSeen) {
     rawSeen = true;
+    keysReset();
     const chip = document.getElementById('midiChip'); chip.textContent = 'WARBL: sensor stream'; chip.className = 'chip on';
     clearInterval(rawTimer); rawTimer = setInterval(showRawStats, 1000);
     stat('warbl-connect', { input: 'sensor-stream' });
@@ -3982,19 +4217,53 @@ function onStreamMessage(d, type) {
   send(fresh.seq);                                     // to the audio engine every frame
   scheduleUi();                                        // screen at display rate
 }
+// ---------------------------------------------------------------- Plain MIDI controllers (web/midi-keys.js)
+// Norm 2026-12-30: for players without a WARBL. Keys play the whistles only, and never while a WARBL is streaming.
+const keys = new VwKeys.Player(REG);
+let keyDrive = false, keyRatio = 1, keyName = '', keysLabel = '';
+const warblPorts = new Set();   // inputs that have sent a WARBL's own messages
+const isWarblName = (p) => /warbl/i.test((p && p.name) || '');
+function keysReset() { keys.reset(); keyDrive = false; keyRatio = 1; }
+// A finger on the page takes the instrument back once no key is held.
+for (const t of ['pointerdown', 'keydown']) window.addEventListener(t, () => { if (!keys.holding()) keyDrive = false; }, { capture: true });
+function applyKeys() {
+  const chip = document.getElementById('midiChip');
+  if (isReed() || isPipe()) { keyDrive = false; chip.textContent = 'MIDI keys play the whistles only'; chip.className = 'chip err'; return; }
+  const s = keys.state(inst);
+  if (!s) return;
+  if (keysLabel && chip.textContent !== keysLabel) { chip.textContent = keysLabel; chip.className = 'chip on'; }
+  s.holes.forEach((c, i) => { holes[i] = c; });
+  keyDrive = true; keyRatio = s.ratio;
+  keyName = NOTE_NAMES[s.note % 12] + (s.note >= 98 ? "''" : s.note >= 86 ? "'" : '');
+  breath = Math.min(MAX_BREATH, s.breath);
+  send();
+  scheduleUi();
+}
+// True when the message is a keyboard's and has been dealt with.
+function keysInput(ev) {
+  const p = ev.target, d = ev.data, st = d[0] & 0xF0;
+  if (rawSeen || isWarblName(p) || warblPorts.has(p && p.id)) return false;
+  if (midiOn && midiOut && p && p.name === midiOut.name) return false;   // MIDI out looped back to us
+  if (st !== 0x90 && st !== 0x80 && st !== 0xE0 && !(st === 0xB0 && [1, 2, 11, 64, 120, 121, 123].includes(d[1]))) return false;
+  if (keys.message(d)) applyKeys();
+  return true;
+}
 function onMidi(ev) {
   const d = ev.data;
   if (d[0] === 0xF0) {
     const type = WS.messageType(d);
     if (type === null) return;
     const id = ev.target && ev.target.id;
+    warblPorts.add(id);
     if (rawInputId === null) rawInputId = id;
     if (id === rawInputId) onStreamMessage(d, type);
     return;
   }
+  if (keysInput(ev)) return;
   if (rawSeen) return;
   const [st, d1, d2] = d;
   if ((st & 0xF0) !== 0xB0 || (st & 0x0F) !== 6) return;   // CCs on channel 7
+  if (d1 >= 114 && d1 <= 118) warblPorts.add(ev.target && ev.target.id);
   if (d1 === 114) msb114 = d2;
   else if (d1 === 115) {
     const covered = (msb114 << 7) | d2;
@@ -4024,6 +4293,7 @@ function disconnectWarbl() {
   midiIns = [];
   clearInterval(rawTimer); rawTimer = null;
   rawSeen = false; rawInputId = null; streamInfo = null; rawStats.lastSeq = -1; rawStats.lastTs = -1;
+  keysReset(); keysLabel = ''; warblPorts.clear();
   breath = 0; send();                                           // no note left hanging from the last breath
   const chip = document.getElementById('midiChip'); chip.textContent = 'WARBL not connected'; chip.className = 'chip'; chip.title = '';
   showWarbl(false);
@@ -4475,8 +4745,41 @@ function vwFingerStep(c, t, steps) {
   return Math.max(t, n);
 }
 
+// Tapered bore (a conical whistle, the Copeland; plan of 2026-11-10). g.profile = [[position, radius], ...] in metres from
+// the window, straight lines between the points. The bore is then a chain of short cylinders, at most VW_TAPER_STEP long,
+// with a scattering junction wherever two meet. No profile, or one radius all along, is the cylinder of boreRadius,
+// computed exactly as before.
+const VW_TAPER_STEP = 0.02;    // m
+const VW_MAX_SEGMENTS = 24;    // as kMaxSegs in the C++; a long bore gets longer steps to fit
+const vwTapered = (g) => !!(g.profile && g.profile.length > 1 && g.profile.some((q) => q[1] !== g.profile[0][1]));
+function vwRadiusAt(profile, x) {
+  if (x <= profile[0][0]) return profile[0][1];
+  for (let i = 1; i < profile.length; i++) {
+    const [x0, r0] = profile[i - 1], [x1, r1] = profile[i];
+    if (x <= x1) return r0 + (x - x0) / (x1 - x0) * (r1 - r0);
+  }
+  return profile[profile.length - 1][1];
+}
+// Segment boundaries of a tapered bore: fixed = [window, holes in bore order, foot]; each stretch between them is split
+// into equal parts no longer than step and no shorter than minLen. holeNode[i]: the boundary of hole i.
+function vwTaperNodes(fixed, minLen, step) {
+  for (;;) {
+    const nodes = [0], holeNode = [];
+    for (let i = 1; i < fixed.length; i++) {
+      const x0 = fixed[i - 1], len = fixed[i] - x0;
+      const k = Math.max(1, Math.min(Math.ceil(len / step - 1e-3), Math.floor(len / minLen)));
+      for (let j = 1; j < k; j++) nodes.push(x0 + len * j / k);
+      nodes.push(fixed[i]);
+      if (i < fixed.length - 1) holeNode.push(nodes.length - 1);
+    }
+    if (nodes.length - 1 <= VW_MAX_SEGMENTS) return { nodes, holeNode };
+    step *= 1.25;
+  }
+}
+
 class VwWhistle {
-  // g: {boreRadius, length, holePos[n], holeRadius[n], chimney[n], windowLength, windowWidth, windowWall, windowScale} (metres)
+  // g: {boreRadius, length, holePos[n], holeRadius[n], chimney[n], windowLength, windowWidth, windowWall, windowScale} (metres),
+  // and for a conical bore profile and maxStep (above)
   // n = holePos.length, up to 9 (VW_MAX_HOLES), holes in bore order from the window.
   constructor(g, s = {}) {
     this.g = g;
@@ -4491,9 +4794,28 @@ class VwWhistle {
       const d = (x[k + 1] - x[k]) / this.c * S.sampleRate;
       if (!(d >= 2 && d <= 1021)) throw new Error(`VwWhistle: segment ${k} is ${d.toFixed(2)} samples of travel; holes must be in bore order and at least 2 samples (${(2000 * this.c / S.sampleRate).toFixed(1)} mm) apart`);
     }
+    // The bore's segments: one between neighbouring holes, more where it tapers.
+    this.taper = vwTapered(g);
+    let nodes = x;
+    this.holeNode = Array.from({ length: this.nh }, (_, i) => i + 1);
+    if (this.taper) ({ nodes, holeNode: this.holeNode } = vwTaperNodes(x, 2.05 * this.c / S.sampleRate, g.maxStep || VW_TAPER_STEP));
+    this.ns = nodes.length - 1;
+    this.segR = [];
+    for (let k = 0; k < this.ns; k++) this.segR.push(this.taper ? vwRadiusAt(g.profile, 0.5 * (nodes[k] + nodes[k + 1])) : g.boreRadius);
+    this.topR = this.taper ? vwRadiusAt(g.profile, 0) : g.boreRadius;
+    this.footR = this.taper ? vwRadiusAt(g.profile, g.length) : g.boreRadius;
+    // Each junction's admittance shares (as the chanter's) and each hole's bore radius.
+    this.holeAt = new Int32Array(this.ns).fill(-1);
+    this.holeNode.forEach((n, i) => { this.holeAt[n] = i; });
+    this.k1 = new Float64Array(this.ns); this.k2 = new Float64Array(this.ns); this.nodeR = new Float64Array(this.ns);
+    for (let n = 1; n < this.ns; n++) {
+      const Y1 = this.segR[n - 1] ** 2, Y2 = this.segR[n] ** 2, Yb = 0.5 * (Y1 + Y2);
+      this.k1[n] = Y1 / Yb; this.k2[n] = Y2 / Yb;
+      this.nodeR[n] = Y1 === Y2 ? this.segR[n] : Math.sqrt(Yb);
+    }
     this.segDelay = []; this.right = []; this.left = [];
-    for (let k = 0; k < this.nh + 1; k++) {
-      this.segDelay.push((x[k + 1] - x[k]) / this.c * S.sampleRate);
+    for (let k = 0; k < this.ns; k++) {
+      this.segDelay.push((nodes[k + 1] - nodes[k]) / this.c * S.sampleRate);
       this.right.push(new VwDelay()); this.left.push(new VwDelay());
     }
     this.jetDelay = new VwDelay();
@@ -4508,10 +4830,10 @@ class VwWhistle {
     this.jetLpCoef = 1 - Math.exp(-2 * Math.PI * S.jetCutoffHz / S.sampleRate);
     this.lastTopOut = 0; this.lastSplit = 0; this.lastUjet = 0; this.lastBreathForLp = -1; this.jdSmooth = 2000;
     this.noise = 22222 >>> 0;
-    this.rOut = new Float64Array(this.nh + 1); this.lOut = new Float64Array(this.nh + 1);
-    this.segLen = []; for (let k = 0; k < this.nh + 1; k++) this.segLen.push(x[k + 1] - x[k]);
-    this.wallR = Array.from({ length: this.nh + 1 }, () => new VwOnePole());
-    this.wallL = Array.from({ length: this.nh + 1 }, () => new VwOnePole());
+    this.rOut = new Float64Array(this.ns); this.lOut = new Float64Array(this.ns);
+    this.segLen = []; for (let k = 0; k < this.ns; k++) this.segLen.push(nodes[k + 1] - nodes[k]);
+    this.wallR = Array.from({ length: this.ns }, () => new VwOnePole());
+    this.wallL = Array.from({ length: this.ns }, () => new VwOnePole());
     this.setWallLoss(S.wallLoss);
     this.designWindow(); this.designFoot();
     for (let i = 0; i < this.nh; i++) this.setOpenness(i, 0, true);
@@ -4546,8 +4868,8 @@ class VwWhistle {
     this.wallScale = scale > 0 ? scale : 0;
     this.wallFit = [];
     if (!this.wallScale) return;
-    for (let k = 0; k < this.nh + 1; k++) {
-      const f = vwFitWallLoss(this.segLen[k], this.g.boreRadius, this.wallScale, this.s.sampleRate);
+    for (let k = 0; k < this.ns; k++) {
+      const f = vwFitWallLoss(this.segLen[k], this.segR[k], this.wallScale, this.s.sampleRate);
       for (const flt of [this.wallR[k], this.wallL[k]]) { flt.k = f.k; flt.a = f.a; flt.b = f.b; }
       this.wallFit.push(f);
     }
@@ -4565,7 +4887,8 @@ class VwWhistle {
   process() {
     const S = this.s, g = this.g, fs = S.sampleRate;
     if (this.footCover !== this.footTarget) this.stepFoot();
-    for (let k = 0; k < this.nh + 1; k++) {
+    const last = this.ns - 1;
+    for (let k = 0; k < this.ns; k++) {
       this.rOut[k] = this.right[k].read(this.segDelay[k]);
       this.lOut[k] = this.left[k].read(this.segDelay[k]);
     }
@@ -4577,7 +4900,7 @@ class VwWhistle {
         this.wallMix += Math.max(-step, Math.min(step, target - this.wallMix));
         m = this.wallMix;
       }
-      for (let k = 0; k < this.nh + 1; k++) {
+      for (let k = 0; k < this.ns; k++) {
         const r = this.wallR[k].process(this.rOut[k]), l = this.wallL[k].process(this.lOut[k]);
         this.rOut[k] += m * (r - this.rOut[k]);
         this.lOut[k] += m * (l - this.lOut[k]);
@@ -4636,15 +4959,26 @@ class VwWhistle {
     this.right[0].write(pTopOut);
     this.lastTopOut = pTopOut;
 
-    for (let i = 0; i < this.nh; i++) {
-      const a = this.rOut[i], b = this.lOut[i + 1];
-      const pJ = this.holeFilt[i].process(a + b);
-      this.left[i].write(pJ - a);
-      this.right[i + 1].write(pJ - b);
+    if (this.taper) {
+      // A junction at every boundary: where the radius changes it scatters, and a hole there shunts it.
+      for (let n = 1; n <= last; n++) {
+        const a = this.rOut[n - 1], b = this.lOut[n], h = this.holeAt[n];
+        const w = this.k1[n] * a + this.k2[n] * b;
+        const pJ = h < 0 ? w : this.holeFilt[h].process(w);
+        this.left[n - 1].write(pJ - a);
+        this.right[n].write(pJ - b);
+      }
+    } else {
+      for (let i = 0; i < this.nh; i++) {
+        const a = this.rOut[i], b = this.lOut[i + 1];
+        const pJ = this.holeFilt[i].process(a + b);
+        this.left[i].write(pJ - a);
+        this.right[i + 1].write(pJ - b);
+      }
     }
-    let rFoot = this.footFilt.process(this.rOut[this.nh]);
-    if (this.footStop) { const u = this.footCover; rFoot += u * (this.footStop.process(this.rOut[this.nh]) - rFoot); }
-    this.left[this.nh].write(S.footLoss * rFoot);
+    let rFoot = this.footFilt.process(this.rOut[last]);
+    if (this.footStop) { const u = this.footCover; rFoot += u * (this.footStop.process(this.rOut[last]) - rFoot); }
+    this.left[last].write(S.footLoss * rFoot);
 
     let pWin = aTop + pTopOut;
     if (S.outputFlow) {
@@ -4662,7 +4996,7 @@ class VwWhistle {
 
   designHole(i) {
     const o = this.open[i], g = this.g, c = this.c, fs = this.s.sampleRate;
-    const a = g.boreRadius, b = g.holeRadius[i], t = g.chimney[i];
+    const a = this.nodeR[this.holeNode[i]], b = g.holeRadius[i], t = g.chimney[i];
     const Sb = Math.PI * a * a, Sh = Math.PI * b * b;
     const ti = (br) => { const d = br / a; return br * (0.82 - 0.193 * d - 1.09 * d * d + 1.27 * d ** 3 - 0.71 * d ** 4); };
     const tauC = (Sh / Sb) * (t + ti(b)) / c;
@@ -4684,7 +5018,7 @@ class VwWhistle {
 
   designWindow() {
     const g = this.g, c = this.c, fs = this.s.sampleRate;
-    const Sb = Math.PI * g.boreRadius ** 2, Sw = g.windowLength * g.windowWidth;
+    const Sb = Math.PI * this.topR ** 2, Sw = g.windowLength * g.windowWidth;
     const rw = Math.sqrt(Sw / Math.PI);
     const le = g.windowScale * (g.windowWall + 1.7 * rw);
     const B = Sb / Sw, tauWr = 0.61 * rw / c, tauWi = le / c - tauWr;
@@ -4725,7 +5059,7 @@ class VwWhistle {
 
   designFoot() { this.designFootFilter(this.footFilt, 0); }
   designFootFilter(f, cov) {
-    const a = this.g.boreRadius, c = this.c;
+    const a = this.footR, c = this.c;
     if (cov <= 0) {   // open end, as every instrument before the willow flute (bit-identical)
       const tl = a / c, tauA = 0.1133 * a / c;
       f.setAnalog(-1, tauA, 0, 1, tauA + tl, tauA * tl, this.s.sampleRate);
@@ -4794,6 +5128,26 @@ function vwGenerationDLowC() {
   g.chimney.push(0.4 / 1000);
   return g;
 }
+
+// Norm's silver Copeland whistle (Philadelphia) in D, conical (engine 1.12.0), from his measurements (2026-12-31): block (top
+// of the window) to foot 264 mm with the tuning slide out 3 mm, window 4.5 x 10 mm, so the labium (the model's origin, as
+// Generation D's) is 259.5 mm from the foot; holes 6 to 1 from the foot to their lower edges; bore 10 mm at the foot (outside
+// 12, so a 1 mm wall). Fitted to a recording of the whistle with its mouth pressure (2026-12-31, both octaves): the taper's
+// start (21 mm below the labium), the top bore (14.5 mm) and the window calibration (0.90). Jet as Generation D's.
+const VW_COPELAND_D = { length: 259.5, edge: [146.2, 122.4, 99.3, 80.4, 61, 38], dia: [5.84, 6.8, 6.65, 4.6, 7.2, 4.8], wall: 1.0,
+  profile: [[0, 14.5], [21, 14.5], [259.5, 10]] };   // mm; profile: [from the labium, bore diameter]
+function vwCopelandD() {
+  const t = VW_COPELAND_D;
+  return {
+    boreRadius: t.profile[0][1] / 2 / 1000, length: t.length / 1000,
+    holePos: t.edge.map((e, i) => (t.length - (e + t.dia[i] / 2)) / 1000),
+    holeRadius: t.dia.map((d) => d / 2 / 1000),
+    chimney: t.dia.map(() => t.wall / 1000),
+    windowLength: 4.5 / 1000, windowWidth: 10 / 1000, windowWall: 2.0 / 1000, windowScale: 0.90,
+    profile: t.profile.map(([x, d]) => [x / 1000, d / 2 / 1000]),
+  };
+}
+const VW_COPELAND_D_RAW_PEAK = 147000;   // Generation D's 133000 x the two raw peaks over the chart in one harness (1.11)
 
 // Ivory tabor pipe in D by Potter, English fingering (three-hole pipe; Norm 2026-12-14). Sized from photographs of
 // the Potter ivory pipe in the Library of Congress (Dayton C. Miller Collection, DCM 1339): front holes 41.1 and
@@ -4979,6 +5333,7 @@ const VW_TABOR_KENNEDY_MEASURED_CHART = [
 const VW_INSTRUMENTS = {
   generationD: { name: 'Generation D', geometry: vwGenerationD, holes: 6, settings: VW_GENERATION_D_SETTINGS, rawGain: 1100 / VW_GENERATION_D_RAW_PEAK },
   generationDLowC: { name: 'Generation D + low C (R4)', geometry: vwGenerationDLowC, holes: 7, settings: VW_GENERATION_D_SETTINGS, rawGain: 1100 / VW_GENERATION_D_RAW_PEAK },
+  copelandD: { name: 'Copeland D', geometry: vwCopelandD, holes: 6, settings: VW_GENERATION_D_SETTINGS, rawGain: 1100 / VW_COPELAND_D_RAW_PEAK },
   taborPipeD: { name: 'Ivory tabor pipe in D, by Potter (English fingering)', geometry: vwTaborPipeD, holes: 2,
     sensors: ['T', 'L1', 'L2'], pipeChart: VW_TABOR_D_CHART, settings: VW_TABOR_D_SETTINGS, ownVoice: true,
     rawGain: 1100 / VW_TABOR_D_RAW_PEAK, midiNote: 93, tracker: { fmin: 900, fmax: 4000 } },
@@ -5036,6 +5391,8 @@ function vwNativeSpec(mode, inst = 'generationD') {
     if (typeof x === 'number' && Number.isFinite(x)) params[k] = x;
   }
   const holes = g.holePos.map((x, i) => [x, g.holeRadius[i], g.chimney[i]]);
+  // A conical bore (engine 1.12.0): its profile's points.
+  if (vwTapered(g)) g.profile.forEach(([x, r], i) => { params['profileX' + i] = x; params['profileR' + i] = r; });
   // A pipe: the WARBL sensor of each hole (0 thumb, 1-7 L1-R4), so the app can finger it from the WARBL itself.
   if (e.sensors) e.sensors.forEach((sn, i) => { params['sensor' + i] = ['T', 'L1', 'L2', 'L3', 'R1', 'R2', 'R3', 'R4'].indexOf(sn); });
   // A stopped foot (the willow flute): its sensor (8 the bell) and the curve from its coverage to the finger's cover.
@@ -5049,7 +5406,7 @@ function vwNativeSpec(mode, inst = 'generationD') {
   return { params, holes, rawGain, wall: mode === 'release' && !e.ownVoice ? 1 : 0, wallScale: 1 };
 }
 
-if (typeof module !== 'undefined') module.exports = { VW_GENERATION_D_SETTINGS, VW_GENERATION_D_RAW_PEAK, VW_WILLOW_C, VW_WILLOW_C_SETTINGS, VW_WILLOW_C_RAW_PEAK, VW_WILLOW_C_CHART, vwWillowFluteC, VW_WILLOW_D, VW_WILLOW_D_SETTINGS, VW_WILLOW_D_RAW_PEAK, VW_WILLOW_FOOT_CURVE, VW_WILLOW_D_CHART, vwWillowFluteD, VW_FOOT_SEAL, VW_FOOT_ABSORB, VW_FOOT_RAMP_MS, VW_FOOT_HOLD_MS, VW_TABOR_D, VW_TABOR_D_SETTINGS, VW_TABOR_D_RAW_PEAK, VW_TABOR_D_CHART, vwTaborPipeD, VW_TABOR_KENNEDY, VW_TABOR_KENNEDY_SETTINGS, VW_TABOR_KENNEDY_RAW_PEAK, VW_TABOR_KENNEDY_CHART, vwTaborPipeKennedy, VW_GALOUBET_FABRE, VW_GALOUBET_FABRE_SETTINGS, VW_GALOUBET_FABRE_RAW_PEAK, VW_GALOUBET_FABRE_CHART, vwGaloubetFabre, VW_GALOUBET_FABRE_MEASURED, VW_GALOUBET_FABRE_MEASURED_RAW_PEAK, VW_GALOUBET_FABRE_MEASURED_CHART, vwGaloubetFabreMeasured, VW_TABOR_KENNEDY_MEASURED, VW_TABOR_KENNEDY_MEASURED_RAW_PEAK, VW_TABOR_KENNEDY_MEASURED_CHART, vwTaborPipeKennedyMeasured, vwPipeGeometry, vwFingerStep, vwFingerSteps, VW_FINGER_MS, VW_TAIL, VW_TAIL_MS, VwWhistle, vwGenerationD, vwGenerationDLowC, VW_INSTRUMENTS, VW_DEFAULT_SETTINGS, VW_MAX_HOLES, VW_HOLE_LEAK, vwFitWallLoss, VW_PRESETS, vwMakeVariant, vwNativeSpec };
+if (typeof module !== 'undefined') module.exports = { VW_COPELAND_D, VW_COPELAND_D_RAW_PEAK, vwCopelandD, VW_TAPER_STEP, VW_MAX_SEGMENTS, vwRadiusAt, vwTaperNodes, VW_GENERATION_D_SETTINGS, VW_GENERATION_D_RAW_PEAK, VW_WILLOW_C, VW_WILLOW_C_SETTINGS, VW_WILLOW_C_RAW_PEAK, VW_WILLOW_C_CHART, vwWillowFluteC, VW_WILLOW_D, VW_WILLOW_D_SETTINGS, VW_WILLOW_D_RAW_PEAK, VW_WILLOW_FOOT_CURVE, VW_WILLOW_D_CHART, vwWillowFluteD, VW_FOOT_SEAL, VW_FOOT_ABSORB, VW_FOOT_RAMP_MS, VW_FOOT_HOLD_MS, VW_TABOR_D, VW_TABOR_D_SETTINGS, VW_TABOR_D_RAW_PEAK, VW_TABOR_D_CHART, vwTaborPipeD, VW_TABOR_KENNEDY, VW_TABOR_KENNEDY_SETTINGS, VW_TABOR_KENNEDY_RAW_PEAK, VW_TABOR_KENNEDY_CHART, vwTaborPipeKennedy, VW_GALOUBET_FABRE, VW_GALOUBET_FABRE_SETTINGS, VW_GALOUBET_FABRE_RAW_PEAK, VW_GALOUBET_FABRE_CHART, vwGaloubetFabre, VW_GALOUBET_FABRE_MEASURED, VW_GALOUBET_FABRE_MEASURED_RAW_PEAK, VW_GALOUBET_FABRE_MEASURED_CHART, vwGaloubetFabreMeasured, VW_TABOR_KENNEDY_MEASURED, VW_TABOR_KENNEDY_MEASURED_RAW_PEAK, VW_TABOR_KENNEDY_MEASURED_CHART, vwTaborPipeKennedyMeasured, vwPipeGeometry, vwFingerStep, vwFingerSteps, VW_FINGER_MS, VW_TAIL, VW_TAIL_MS, VwWhistle, vwGenerationD, vwGenerationDLowC, VW_INSTRUMENTS, VW_DEFAULT_SETTINGS, VW_MAX_HOLES, VW_HOLE_LEAK, vwFitWallLoss, VW_PRESETS, vwMakeVariant, vwNativeSpec };
 
 // JavaScript port of dsp/reed.hpp (reed exciter + reed instrument), plus the duduk's control layer for
 // the play page (VwDuduk: breath map, lip bends). Kept line-for-line close to the C++ so the two can be
@@ -6044,9 +6401,131 @@ class VwPitchTracker {
 
 if (typeof module !== 'undefined') module.exports = { VwPitchTracker };
 
+// Plain MIDI controllers play the whistles (Norm 2026-12-30): note = fingering and register, velocity (or CC 2, CC 11,
+// the mod wheel) = breath, the usual 2-semitone pitch bend. No MPE, no wide bends. Pure logic, no DOM: the page and its
+// worklet inline this file, tests load it in node. A WARBL never comes through here.
+const VwKeys = (() => {
+  const BEND_SEMIS = 2;
+  const D5 = 74, D7 = 98, C5 = 72;   // MIDI note numbers; C5 only on the low C instrument (R4)
+  // Sounding note -> [fingering L1..R3 (and R4), register]. Notes between these take the fingering above, bent down.
+  const FINGERED = {
+    72: ['xxxxxxx', 0],
+    74: ['xxxxxx', 0], 76: ['xxxxxo', 0], 78: ['xxxxoo', 0], 79: ['xxxooo', 0], 81: ['xxoooo', 0], 83: ['xooooo', 0], 85: ['oooooo', 0],
+    86: ['oxxxxx', 1], 88: ['xxxxxo', 1], 90: ['xxxxoo', 1], 91: ['xxxooo', 1], 93: ['xxoooo', 1], 95: ['xooooo', 1], 97: ['oooooo', 1],
+  };
+  // Breath for a level 0..1: this part of the fingering's register band (page units, fraction of 1500 Pa).
+  const BAND = [0.3, 0.7];
+  // Cents added to each fingered note so that keys play at concert pitch (A 440). The whistle itself keeps the real
+  // Generation D's tuning (up to about 70 cents sharp), which is what the WARBL plays. Measured by
+  // tools/instruments/key-tuning.js at the middle level; tests/test_midi_keys.py checks them against the model.
+  const CENTS = {
+    generationD: { 74: -33, 76: -30, 78: -13, 79: -49, 81: -34, 83: -73, 85: -72, 86: -58, 88: -32, 90: -17, 91: -53, 93: -37, 95: -75, 97: -65 },
+    generationDLowC: { 72: -33, 74: -32, 76: -29, 78: -13, 79: -49, 81: -34, 83: -73, 85: -72, 86: -57, 88: -32, 90: -17, 91: -53, 93: -37, 95: -75, 97: -65 },
+  };
+
+  // A key as the whistle plays it: fold by octaves into range, pick the fingering, and the semitones to bend it.
+  function voice(note, lowC) {
+    const low = lowC ? C5 : D5;
+    let n = note;
+    while (n < low) n += 12;
+    while (n > D7) n -= 12;
+    const has = (k) => FINGERED[k] && (lowC || k !== C5);
+    for (const d of [0, 1, -1, 2, -2]) if (has(n + d)) return { note: n, base: n + d, pattern: FINGERED[n + d][0], register: FINGERED[n + d][1], semis: -d };
+    return null;
+  }
+
+  const breathFor = (band, level) => band[0] + (band[1] - band[0]) * (BAND[0] + (BAND[1] - BAND[0]) * level);
+
+  // One player, one note at a time: the newest key wins, and releasing it goes back to the one still held.
+  class Player {
+    constructor(reg) { this.reg = reg; this.reset(); }
+    reset() {
+      this.held = [];          // { note, velocity, up: released while the pedal is down }
+      this.pedal = false; this.breathCc = null; this.mod = 0; this.bend = 0;
+      this.last = null;        // the last key played: its fingering and pitch stay while the note dies away
+    }
+    holding() { return this.held.length > 0; }
+    // One MIDI message. True when it changes what the whistle should be doing.
+    message(data) {
+      const st = data[0] & 0xF0, d1 = data[1], d2 = data[2];
+      if (st === 0x90 && d2 > 0) {
+        this.held = this.held.filter((h) => h.note !== d1);
+        this.held.push({ note: d1, velocity: d2, up: false });
+        this.last = this.held[this.held.length - 1];
+        return true;
+      }
+      if (st === 0x80 || st === 0x90) return this.release(d1);
+      if (st === 0xE0) { this.bend = Math.max(-1, Math.min(1, ((d2 << 7 | d1) - 8192) / 8192)); return this.last !== null; }
+      if (st !== 0xB0) return false;
+      if (d1 === 2 || d1 === 11) this.breathCc = d2;              // a breath controller: 0 is silent
+      else if (d1 === 1) this.mod = d2;                           // the wheel at rest hands breath back to velocity
+      else if (d1 === 64) { this.pedal = d2 >= 64; if (!this.pedal) this.drop((h) => h.up); }
+      else if (d1 === 120 || d1 === 123) { this.pedal = false; this.drop(() => true); }
+      else if (d1 === 121) { this.pedal = false; this.breathCc = null; this.mod = 0; this.bend = 0; this.drop((h) => h.up); }
+      else return false;
+      return this.last !== null;
+    }
+    release(note) {
+      const h = this.held.find((k) => k.note === note);
+      if (!h) return false;
+      if (this.pedal) h.up = true; else this.drop((k) => k === h);
+      return true;
+    }
+    drop(which) {
+      this.held = this.held.filter((h) => !which(h));
+      if (this.held.length) this.last = this.held[this.held.length - 1];
+    }
+    // What the whistle does now: { holes: seven covers (1 = closed), breath, ratio (pitch, 1 = the model's own), note }.
+    // inst: the page's instrument key. null before the first key.
+    state(inst) {
+      if (!this.last) return null;
+      const lowC = inst === 'generationDLowC';
+      const v = voice(this.last.note, lowC);
+      const band = this.reg[v.pattern][v.register];
+      const level = this.breathCc !== null ? this.breathCc / 127 : this.mod > 0 ? this.mod / 127 : this.last.velocity / 127;
+      const cents = ((CENTS[inst] || {})[v.base] || 0) + 100 * (v.semis + this.bend * BEND_SEMIS);
+      const holes = [0, 0, 0, 0, 0, 0, 0];
+      [...v.pattern].forEach((c, i) => { holes[i] = c === 'x' ? 1 : 0; });
+      return { holes, breath: this.held.length && level > 0 ? breathFor(band, level) : 0, ratio: Math.pow(2, cents / 1200), note: v.note };
+    }
+  }
+  return { BEND_SEMIS, FINGERED, BAND, CENTS, voice, breathFor, Player };
+})();
+
+// Plays a source at `ratio` times its own speed (cubic interpolation), so the whistle's sound is bent without touching
+// the model. source.sample() produces the next sample as source.sv (heard) and source.sd (what MIDI out tracks).
+// Until a ratio other than 1 is asked for it passes the source straight through, sample for sample.
+class VwShift {
+  constructor() { this.v = new Float64Array(4); this.d = new Float64Array(4); this.t = 0; this.r = 1; this.on = false; this.first = false; this.wet = 0; this.dry = 0; }
+  pull(source) {
+    const v = this.v, d = this.d;
+    source.sample();
+    v[0] = v[1]; v[1] = v[2]; v[2] = v[3]; v[3] = source.sv;
+    d[0] = d[1]; d[1] = d[2]; d[2] = d[3]; d[3] = source.sd;
+  }
+  // One output sample into this.wet / this.dry. k: how fast the ratio follows (per sample, 0..1).
+  step(source, ratio, k) {
+    if (!this.on) {
+      if (ratio === 1) { this.pull(source); this.wet = this.v[3]; this.dry = this.d[3]; return; }
+      this.on = true; this.first = true; this.r = 1; this.t = 0;
+      this.pull(source); this.pull(source); this.pull(source);   // the next output is the source's next sample
+    }
+    this.r += (ratio - this.r) * k;
+    if (this.first) this.first = false;
+    else { this.t += this.r; while (this.t >= 1) { this.pull(source); this.t -= 1; } }
+    this.wet = vwCubic(this.v, this.t);
+    this.dry = vwCubic(this.d, this.t);
+  }
+}
+function vwCubic(p, t) {   // Catmull-Rom between p[1] and p[2]
+  return p[1] + 0.5 * t * (p[2] - p[0] + t * (2 * p[0] - 5 * p[1] + 4 * p[2] - p[3] + t * (3 * (p[1] - p[2]) + p[3] - p[0])));
+}
+if (typeof module !== 'undefined') module.exports = { VwKeys, VwShift };
+
 const VW_BUILTIN_FILES = [
 {"format":"vw-instrument","schema_version":"0.2.8","id":"generation-d","version":"2026.12.19","engine":{"model":"vw.flue/1","min_engine":"1.6.0"},"meta":{"a4_hz":440,"name":"Generation D","folder":["Whistles"],"page":"https://www.sohl.com/2026/11/30/playing-virtual-woodwind/whistles/#generation-d","family":"whistle","tuning":"as measured","description":"Norm's Generation D penny whistle, from the calibrated impedance model."},"air":{"temp_c":30,"dispersion":0.991,"wall_loss":1,"wall_loss_mode":"release_only"},"bore":{"origin":"window","profile_mm":[[0,11.8],[263.4,11.8]]},"holes":[{"id":"1","pos_mm":116.52499999999998,"dia_mm":4.45,"chimney_mm":0.4,"side":"front"},{"id":"2","pos_mm":136.89999999999998,"dia_mm":5.8,"chimney_mm":0.4,"side":"front"},{"id":"3","pos_mm":160.2,"dia_mm":5.1,"chimney_mm":0.4,"side":"front"},{"id":"4","pos_mm":181.52499999999998,"dia_mm":4.75,"chimney_mm":0.4,"side":"front"},{"id":"5","pos_mm":200.24999999999997,"dia_mm":6,"chimney_mm":0.4,"side":"front"},{"id":"6","pos_mm":225.39999999999998,"dia_mm":6,"chimney_mm":0.4,"side":"front"}],"exciter":{"type":"jet","window_length_mm":5,"window_width_mm":7.7,"window_wall_mm":2,"window_scale":0.92,"max_pressure_pa":1500,"jet_ratio":0.855,"jet_reflection":0.0208,"jet_gain":-921,"noise_gain":0.002,"jet_offset":0.665,"jet_strouhal":0.0131,"jet_lowpass_order":2,"jet_cutoff_hz":8000,"jet_delay_rise":0.003,"foot_loss":1,"radiation":true,"output_pressure":true,"jet_onset":1,"jet_poles_on_deflection":1,"jet_post_ratio":38.3,"output_flow":true},"controls":{"holes":[{"hole":"1","sensor":"L1","curve":[[0,0],[1,1]]},{"hole":"2","sensor":"L2","curve":[[0,0],[1,1]]},{"hole":"3","sensor":"L3","curve":[[0,0],[1,1]]},{"hole":"4","sensor":"R1","curve":[[0,0],[1,1]]},{"hole":"5","sensor":"R2","curve":[[0,0],[1,1]]},{"hole":"6","sensor":"R3","curve":[[0,0],[1,1]]}],"breath":{"unit":"max_pressure","gate_pa":8,"pad_max":1.25}},"fingerings":{"notation":"warbl9","chart":[{"note":"D","pattern":"-xxxxxx--","breath_bands":[[0.05,0.15],[0.2,0.5]]},{"note":"E","pattern":"-xxxxxo--","breath_bands":[[0.1,0.2],[0.25,0.6]]},{"note":"F#","pattern":"-xxxxoo--","breath_bands":[[0.1,0.25],[0.3,0.8]]},{"note":"G","pattern":"-xxxooo--","breath_bands":[[0.1,0.25],[0.3,0.9]]},{"note":"A","pattern":"-xxoooo--","breath_bands":[[0.1,0.35],[0.4,1.1]]},{"note":"B","pattern":"-xooooo--","breath_bands":[[0.15,0.45],[0.5,1.25]]},{"note":"C#","pattern":"-oooooo--","breath_bands":[[0.15,0.5],[0.55,1.25]]},{"note":"D'","pattern":"-oxxxxx--","breath_bands":[null,[0.25,0.6]]}]},"output":{"raw_peak":133000,"target_peak":1100,"pitch_tracker":{},"midi_center_note":86}},
 {"format":"vw-instrument","schema_version":"0.2.8","id":"generation-d-low-c","version":"2026.12.19","engine":{"model":"vw.flue/1","min_engine":"1.6.0"},"meta":{"a4_hz":440,"name":"Generation D + low C (R4)","folder":["Whistles"],"page":"https://www.sohl.com/2026/11/30/playing-virtual-woodwind/whistles/#generation-d--low-c-r4","family":"whistle","tuning":"as measured","description":"Generation D lengthened with a low C hole for the R4 little finger (open by default)."},"air":{"temp_c":30,"dispersion":0.991,"wall_loss":1,"wall_loss_mode":"release_only"},"bore":{"origin":"window","profile_mm":[[0,11.8],[298.2,11.8]]},"holes":[{"id":"1","pos_mm":116.52499999999998,"dia_mm":4.45,"chimney_mm":0.4,"side":"front"},{"id":"2","pos_mm":136.89999999999998,"dia_mm":5.8,"chimney_mm":0.4,"side":"front"},{"id":"3","pos_mm":160.2,"dia_mm":5.1,"chimney_mm":0.4,"side":"front"},{"id":"4","pos_mm":181.52499999999998,"dia_mm":4.75,"chimney_mm":0.4,"side":"front"},{"id":"5","pos_mm":200.24999999999997,"dia_mm":6,"chimney_mm":0.4,"side":"front"},{"id":"6","pos_mm":225.39999999999998,"dia_mm":6,"chimney_mm":0.4,"side":"front"},{"id":"R4","pos_mm":259.6,"dia_mm":8.4,"chimney_mm":0.4,"side":"front"}],"exciter":{"type":"jet","window_length_mm":5,"window_width_mm":7.7,"window_wall_mm":2,"window_scale":0.92,"max_pressure_pa":1500,"jet_ratio":0.855,"jet_reflection":0.0208,"jet_gain":-921,"noise_gain":0.002,"jet_offset":0.665,"jet_strouhal":0.0131,"jet_lowpass_order":2,"jet_cutoff_hz":8000,"jet_delay_rise":0.003,"foot_loss":1,"radiation":true,"output_pressure":true,"jet_onset":1,"jet_poles_on_deflection":1,"jet_post_ratio":38.3,"output_flow":true},"controls":{"holes":[{"hole":"1","sensor":"L1","curve":[[0,0],[1,1]]},{"hole":"2","sensor":"L2","curve":[[0,0],[1,1]]},{"hole":"3","sensor":"L3","curve":[[0,0],[1,1]]},{"hole":"4","sensor":"R1","curve":[[0,0],[1,1]]},{"hole":"5","sensor":"R2","curve":[[0,0],[1,1]]},{"hole":"6","sensor":"R3","curve":[[0,0],[1,1]]},{"hole":"R4","sensor":"R4","curve":[[0,0],[1,1]]}],"breath":{"unit":"max_pressure","gate_pa":8,"pad_max":1.25}},"fingerings":{"notation":"warbl9","chart":[{"note":"D","pattern":"-xxxxxx--","breath_bands":[[0.05,0.15],[0.2,0.5]]},{"note":"E","pattern":"-xxxxxo--","breath_bands":[[0.1,0.2],[0.25,0.6]]},{"note":"F#","pattern":"-xxxxoo--","breath_bands":[[0.1,0.25],[0.3,0.8]]},{"note":"G","pattern":"-xxxooo--","breath_bands":[[0.1,0.25],[0.3,0.9]]},{"note":"A","pattern":"-xxoooo--","breath_bands":[[0.1,0.35],[0.4,1.1]]},{"note":"B","pattern":"-xooooo--","breath_bands":[[0.15,0.45],[0.5,1.25]]},{"note":"C#","pattern":"-oooooo--","breath_bands":[[0.15,0.5],[0.55,1.25]]},{"note":"D'","pattern":"-oxxxxx--","breath_bands":[null,[0.25,0.6]]},{"note":"C","pattern":"-xxxxxxx-","breath_bands":[[0.05,0.12],[0.14,0.44]]}]},"output":{"raw_peak":133000,"target_peak":1100,"pitch_tracker":{},"midi_center_note":86}},
+{"format":"vw-instrument","schema_version":"0.2.15","id":"copeland-d","version":"2026.12.31.2","engine":{"model":"vw.flue/1","min_engine":"1.12.0"},"meta":{"a4_hz":440,"name":"Copeland D","folder":["Whistles"],"page":"https://www.sohl.com/2026/11/30/playing-virtual-woodwind/whistles/#copeland-d","family":"whistle","tuning":"as measured","description":"Norm's silver Copeland whistle in D, conical, from his measurements, tuned to a recording of it.","news":"Copeland D: a first model of Norm's silver conical whistle, from its measurements."},"air":{"temp_c":30,"dispersion":0.991,"wall_loss":1,"wall_loss_mode":"release_only"},"bore":{"origin":"window","profile_mm":[[0,14.5],[21,14.5],[259.5,10]]},"holes":[{"id":"1","pos_mm":110.38000000000002,"dia_mm":5.84,"chimney_mm":1,"side":"front"},{"id":"2","pos_mm":133.7,"dia_mm":6.8,"chimney_mm":1,"side":"front"},{"id":"3","pos_mm":156.875,"dia_mm":6.65,"chimney_mm":1,"side":"front"},{"id":"4","pos_mm":176.8,"dia_mm":4.6,"chimney_mm":1,"side":"front"},{"id":"5","pos_mm":194.9,"dia_mm":7.2,"chimney_mm":1,"side":"front"},{"id":"6","pos_mm":219.1,"dia_mm":4.8,"chimney_mm":1,"side":"front"}],"exciter":{"type":"jet","window_length_mm":4.5,"window_width_mm":10,"window_wall_mm":2,"window_scale":0.9,"max_pressure_pa":1500,"jet_ratio":0.855,"jet_reflection":0.0208,"jet_gain":-921,"noise_gain":0.002,"jet_offset":0.665,"jet_strouhal":0.0131,"jet_lowpass_order":2,"jet_cutoff_hz":8000,"jet_delay_rise":0.003,"foot_loss":1,"radiation":true,"output_pressure":true,"jet_onset":1,"jet_poles_on_deflection":1,"jet_post_ratio":38.3,"output_flow":true},"controls":{"holes":[{"hole":"1","sensor":"L1","curve":[[0,0],[1,1]]},{"hole":"2","sensor":"L2","curve":[[0,0],[1,1]]},{"hole":"3","sensor":"L3","curve":[[0,0],[1,1]]},{"hole":"4","sensor":"R1","curve":[[0,0],[1,1]]},{"hole":"5","sensor":"R2","curve":[[0,0],[1,1]]},{"hole":"6","sensor":"R3","curve":[[0,0],[1,1]]}],"breath":{"unit":"max_pressure","gate_pa":8,"pad_max":1.25}},"fingerings":{"notation":"warbl9","chart":[{"note":"D","pattern":"-xxxxxx--","breath_bands":[[0.05,0.13],[0.15,0.39]]},{"note":"E","pattern":"-xxxxxo--","breath_bands":[[0.05,0.17],[0.19,0.51]]},{"note":"F#","pattern":"-xxxxoo--","breath_bands":[[0.07,0.21],[0.23,0.65]]},{"note":"G","pattern":"-xxxooo--","breath_bands":[[0.07,0.25],[0.27,0.75]]},{"note":"A","pattern":"-xxoooo--","breath_bands":[[0.09,0.31],[0.33,0.89]]},{"note":"B","pattern":"-xooooo--","breath_bands":[[0.11,0.39],[0.43,1.03]]},{"note":"C#","pattern":"-oooooo--","breath_bands":[[0.13,0.49],[0.65,1.09]]},{"note":"D'","pattern":"-oxxxxx--","breath_bands":[null,[0.15,0.51]]}]},"output":{"raw_peak":147000,"target_peak":1100,"pitch_tracker":{},"midi_center_note":86}},
 {"format":"vw-instrument","schema_version":"0.2.14","id":"tabor-pipe-d-potter","version":"2026.12.27","engine":{"model":"vw.flue/1","min_engine":"1.11.0"},"meta":{"a4_hz":440,"name":"Ivory tabor pipe in D, by Potter (English fingering)","folder":["Three-hole pipes"],"page":"https://www.sohl.com/2026/11/30/playing-virtual-woodwind/three-hole-pipes/#ivory-tabor-pipe-in-d-by-potter","family":"three-hole pipe","tuning":"English fingering, A = 440","description":"English tabor pipe in D after the ivory pipe by Potter (Library of Congress, Dayton C. Miller Collection, DCM 1339), sized from its photographs."},"air":{"temp_c":30,"dispersion":0.996712,"wall_loss":1,"wall_loss_mode":"always"},"bore":{"origin":"window","profile_mm":[[0,8],[277.93,8]]},"holes":[{"id":"thumb","pos_mm":200.39,"dia_mm":4.99,"chimney_mm":3,"side":"back"},{"id":"index","pos_mm":214.56,"dia_mm":6.48,"chimney_mm":3,"side":"front"},{"id":"middle","pos_mm":238.3,"dia_mm":6.34,"chimney_mm":3,"side":"front"}],"exciter":{"type":"jet","window_length_mm":2.4,"window_width_mm":8,"window_wall_mm":1.5,"window_scale":1,"max_pressure_pa":1500,"jet_ratio":0.838098,"jet_reflection":1,"jet_gain":-20,"noise_gain":0.002,"jet_offset":0.209474,"jet_strouhal":0.07977,"jet_lowpass_order":2,"jet_cutoff_hz":8000,"jet_delay_rise":0.003,"foot_loss":1,"radiation":true,"output_pressure":true,"finger_loss":0,"breath_curve":{"start":0.25,"from":0.28,"lin":1.05,"quad":0.5491},"jet_onset":1},"controls":{"holes":[{"hole":"thumb","sensor":"T","curve":[[0,0],[1,1]]},{"hole":"index","sensor":"L1","curve":[[0,0],[1,1]]},{"hole":"middle","sensor":"L2","curve":[[0,0],[1,1]]}],"breath":{"unit":"max_pressure","gate_pa":8,"pad_max":1.25}},"fingerings":{"notation":"warbl9","chart":[{"note":"D6","pattern":"xxx------","breath_band":[0.25,0.36]},{"note":"E6","pattern":"xxo------","breath_band":[0.25,0.43]},{"note":"F#6","pattern":"xoo------","breath_band":[0.25,0.49]},{"note":"G6","pattern":"ooo------","breath_band":[0.29,0.54]},{"note":"A6","pattern":"xxx------","breath_band":[0.4,0.57]},{"note":"B6","pattern":"xxo------","breath_band":[0.47,0.66]},{"note":"C#7","pattern":"xoo------","breath_band":[0.53,0.79]},{"note":"D7","pattern":"ooo------","breath_band":[0.57,0.85]},{"note":"D7","pattern":"xxx------","breath_band":[0.61,0.78]},{"note":"E7","pattern":"xxo------","breath_band":[0.71,1]},{"note":"F#7","pattern":"xoo------","breath_band":[0.82,1.03]},{"note":"G7","pattern":"ooo------","breath_band":[0.89,1.02]},{"note":"A7","pattern":"xxx------","breath_band":[1.02,1.17]}]},"output":{"raw_peak":84,"target_peak":1100,"pitch_tracker":{"fmin":900,"fmax":4000},"midi_center_note":93}},
 {"format":"vw-instrument","schema_version":"0.2.14","id":"tabor-pipe-d-kennedy","version":"2026.12.27","engine":{"model":"vw.flue/1","min_engine":"1.11.0"},"meta":{"a4_hz":440,"name":"Kennedy 'Bampton' pipe in D, A 440 (English fingering)","folder":["Three-hole pipes"],"page":"https://www.sohl.com/2026/11/30/playing-virtual-woodwind/three-hole-pipes/#kennedy-bampton-pipe-in-d","family":"three-hole pipe","tuning":"English fingering, A = 440","description":"English morris tabor pipe after the Kennedy family's 'Bampton' pipe (Vaughan Williams Memorial Library), from Richard Sermon's measurements (Folk Music Journal, 2021), refit to play in tune."},"air":{"temp_c":30,"dispersion":0.996712,"wall_loss":1,"wall_loss_mode":"always"},"bore":{"origin":"window","profile_mm":[[0,8.5],[276.05,8.5]]},"holes":[{"id":"thumb","pos_mm":194.97000000000003,"dia_mm":4,"chimney_mm":2.5,"side":"back"},{"id":"index","pos_mm":215.12,"dia_mm":7.26,"chimney_mm":2.5,"side":"front"},{"id":"middle","pos_mm":240.69,"dia_mm":7.1,"chimney_mm":2.5,"side":"front"}],"exciter":{"type":"jet","window_length_mm":3.5,"window_width_mm":5.5,"window_wall_mm":1.5,"window_scale":1,"max_pressure_pa":3000,"jet_ratio":0.838098,"jet_reflection":1,"jet_gain":-20,"noise_gain":0.002,"jet_offset":0.209474,"jet_strouhal":0.07977,"jet_lowpass_order":2,"jet_cutoff_hz":8000,"jet_delay_rise":0.003,"foot_loss":1,"radiation":true,"output_pressure":true,"finger_loss":0,"breath_curve":{"start":0.25,"from":0.28,"lin":1.05,"quad":0.4388},"jet_onset":1},"controls":{"holes":[{"hole":"thumb","sensor":"T","curve":[[0,0],[1,1]]},{"hole":"index","sensor":"L1","curve":[[0,0],[1,1]]},{"hole":"middle","sensor":"L2","curve":[[0,0],[1,1]]}],"breath":{"unit":"max_pressure","gate_pa":8,"pad_max":1.25}},"fingerings":{"notation":"warbl9","chart":[{"note":"D6","pattern":"xxx------","breath_band":[0.25,0.37]},{"note":"E6","pattern":"xxo------","breath_band":[0.25,0.43]},{"note":"F#6","pattern":"xoo------","breath_band":[0.27,0.51]},{"note":"G6","pattern":"ooo------","breath_band":[0.29,0.55]},{"note":"A6","pattern":"xxx------","breath_band":[0.41,0.57]},{"note":"B6","pattern":"xxo------","breath_band":[0.47,0.67]},{"note":"C#7","pattern":"xoo------","breath_band":[0.54,0.77]},{"note":"D7","pattern":"ooo------","breath_band":[0.58,0.84]},{"note":"D7","pattern":"xxx------","breath_band":[0.62,0.78]},{"note":"E7","pattern":"xxo------","breath_band":[0.71,0.92]},{"note":"F#7","pattern":"xoo------","breath_band":[0.8,1.12]},{"note":"G7","pattern":"ooo------","breath_band":[0.87,1.13]},{"note":"A7","pattern":"xxx------","breath_band":[1.04,1.17]}]},"output":{"raw_peak":122,"target_peak":1100,"pitch_tracker":{"fmin":900,"fmax":4000},"midi_center_note":93}},
 {"format":"vw-instrument","schema_version":"0.2.14","id":"tabor-pipe-d-kennedy-authentic","version":"2026.12.27","engine":{"model":"vw.flue/1","min_engine":"1.11.0"},"meta":{"a4_hz":440,"name":"Kennedy 'Bampton' pipe in D, authentic (English fingering)","folder":["Three-hole pipes"],"page":"https://www.sohl.com/2026/11/30/playing-virtual-woodwind/three-hole-pipes/#kennedy-bampton-pipe-in-d","family":"three-hole pipe","tuning":"English fingering, its own pitch and temperament","description":"English morris tabor pipe after the Kennedy family's 'Bampton' pipe (Vaughan Williams Memorial Library), at Richard Sermon's measured sizes (Folk Music Journal, 2021), not refit."},"air":{"temp_c":30,"dispersion":0.996712,"wall_loss":1,"wall_loss_mode":"always"},"bore":{"origin":"window","profile_mm":[[0,8.5],[277,8.5]]},"holes":[{"id":"thumb","pos_mm":195.5,"dia_mm":5.5,"chimney_mm":2.5,"side":"back"},{"id":"index","pos_mm":218.5,"dia_mm":6,"chimney_mm":2.5,"side":"front"},{"id":"middle","pos_mm":241,"dia_mm":6,"chimney_mm":2.5,"side":"front"}],"exciter":{"type":"jet","window_length_mm":3.5,"window_width_mm":5.5,"window_wall_mm":1.5,"window_scale":1,"max_pressure_pa":3000,"jet_ratio":0.838098,"jet_reflection":1,"jet_gain":-20,"noise_gain":0.002,"jet_offset":0.209474,"jet_strouhal":0.07977,"jet_lowpass_order":2,"jet_cutoff_hz":8000,"jet_delay_rise":0.003,"foot_loss":1,"radiation":true,"output_pressure":true,"finger_loss":0,"breath_curve":{"start":0.25,"from":0.28,"lin":1.05,"quad":0.4388},"jet_onset":1},"controls":{"holes":[{"hole":"thumb","sensor":"T","curve":[[0,0],[1,1]]},{"hole":"index","sensor":"L1","curve":[[0,0],[1,1]]},{"hole":"middle","sensor":"L2","curve":[[0,0],[1,1]]}],"breath":{"unit":"max_pressure","gate_pa":8,"pad_max":1.25}},"fingerings":{"notation":"warbl9","chart":[{"note":"D6","pattern":"xxx------","breath_band":[0.25,0.37]},{"note":"E6","pattern":"xxo------","breath_band":[0.25,0.43]},{"note":"F#6","pattern":"xoo------","breath_band":[0.25,0.48]},{"note":"G6","pattern":"ooo------","breath_band":[0.3,0.56]},{"note":"A6","pattern":"xxx------","breath_band":[0.41,0.58]},{"note":"B6","pattern":"xxo------","breath_band":[0.47,0.65]},{"note":"C#7","pattern":"xoo------","breath_band":[0.52,0.75]},{"note":"D7","pattern":"ooo------","breath_band":[0.58,0.89]},{"note":"D7","pattern":"xxx------","breath_band":[0.62,0.77]},{"note":"E7","pattern":"xxo------","breath_band":[0.7,0.95]},{"note":"F#7","pattern":"xoo------","breath_band":[0.78,1.05]},{"note":"G7","pattern":"ooo------","breath_band":[0.93,1.07]},{"note":"A7","pattern":"xxx------","breath_band":[1.02,1.22]}]},"output":{"raw_peak":111,"target_peak":1100,"pitch_tracker":{"fmin":900,"fmax":4000},"midi_center_note":93}},
@@ -6073,11 +6552,11 @@ const VW_BUILTIN_FILES = [
 // the hand-written entries in the model files (tools/instruments/null-test.js checks the page's own audio path).
 // A downloaded file goes through the same functions: vwInstallInstruments keeps the bundled file whenever another fails.
 const VW_SENSORS = ['T', 'L1', 'L2', 'L3', 'R1', 'R2', 'R3', 'R4', 'B'];
-const VW_ENGINE_VERSION = '1.11.0';   // 1.11.0: exciter.breath_curve; 1.10.0: controls.sax; 1.9.0: lips.dip's third number (damp); 1.8.0: controls.lips.ramp; 1.7.0: controls.lips (shawms); 1.1.0: vw.flue/1 pipes (thumb-played holes, own wall losses); 1.2.0: a foot a sensor stops (controls.foot); 1.3.0: exciter.breath_power; 1.4.0: exciter.output_pressure, exciter.finger_loss; 1.5.0: exciter.breath_offset, exciter.jet_onset; 1.6.0: exciter.jet_poles_on_deflection, exciter.jet_post_ratio, exciter.output_flow, and a whistle's own output scale
-const VW_SCHEMA = [0, 2];   // major.minor of the format this loader reads (any 0.2.x; 0.2.1 added meta.folder; 0.2.3 controls.foot; 0.2.4 meta.page; 0.2.5 exciter.breath_power; 0.2.6 exciter.output_pressure, exciter.finger_loss; 0.2.7 exciter.breath_offset, exciter.jet_onset; 0.2.8 exciter.jet_poles_on_deflection, exciter.jet_post_ratio, exciter.output_flow; 0.2.9 meta.news)
+const VW_ENGINE_VERSION = '1.12.0';   // 1.12.0: a conical vw.flue/1 bore; 1.11.0: exciter.breath_curve; 1.10.0: controls.sax; 1.9.0: lips.dip's third number (damp); 1.8.0: controls.lips.ramp; 1.7.0: controls.lips (shawms); 1.1.0: vw.flue/1 pipes (thumb-played holes, own wall losses); 1.2.0: a foot a sensor stops (controls.foot); 1.3.0: exciter.breath_power; 1.4.0: exciter.output_pressure, exciter.finger_loss; 1.5.0: exciter.breath_offset, exciter.jet_onset; 1.6.0: exciter.jet_poles_on_deflection, exciter.jet_post_ratio, exciter.output_flow, and a whistle's own output scale
+const VW_SCHEMA = [0, 2];   // major.minor of the format this loader reads (any 0.2.x; 0.2.1 added meta.folder; 0.2.3 controls.foot; 0.2.4 meta.page; 0.2.5 exciter.breath_power; 0.2.6 exciter.output_pressure, exciter.finger_loss; 0.2.7 exciter.breath_offset, exciter.jet_onset; 0.2.8 exciter.jet_poles_on_deflection, exciter.jet_post_ratio, exciter.output_flow; 0.2.9 meta.news; 0.2.15 a conical vw.flue/1 bore)
 const VW_MODELS = ['vw.flue/1', 'vw.reed/1', 'vw.chanter/1'];   // the engines this build can play
 // Page keys of the bundled instruments, kept so saved choices, the help notes and the tests still find them.
-const VW_PAGE_KEYS = { 'generation-d': 'generationD', 'generation-d-low-c': 'generationDLowC', 'tabor-pipe-d-potter': 'taborPipeD', 'tabor-pipe-d-kennedy': 'taborPipeKennedy', 'tabor-pipe-d-kennedy-authentic': 'taborPipeKennedyMeasured', 'galoubet-a-fabre': 'galoubetFabre', 'galoubet-a-fabre-authentic': 'galoubetFabreMeasured', 'willow-flute-d': 'willowFluteD', 'willow-flute-c': 'willowFluteC', 'duduk-a': 'duduk', 'duduk-a-extended': 'dudukX',
+const VW_PAGE_KEYS = { 'generation-d': 'generationD', 'generation-d-low-c': 'generationDLowC', 'copeland-d': 'copelandD', 'tabor-pipe-d-potter': 'taborPipeD', 'tabor-pipe-d-kennedy': 'taborPipeKennedy', 'tabor-pipe-d-kennedy-authentic': 'taborPipeKennedyMeasured', 'galoubet-a-fabre': 'galoubetFabre', 'galoubet-a-fabre-authentic': 'galoubetFabreMeasured', 'willow-flute-d': 'willowFluteD', 'willow-flute-c': 'willowFluteC', 'duduk-a': 'duduk', 'duduk-a-extended': 'dudukX',
   'cornemuse-23-c': 'cornemuseCOctave', 'cornemuse-23-c-equal': 'cornemuseCOctaveEqual', 'cornemuse-23-c-authentic': 'cornemuseCOctaveAuthentic', 'cornemuse-16-g': 'cornemuseGStaple', 'cornemuse-16-g-equal': 'cornemuseGStapleEqual' };
 // Lowest model rate the page runs at (44.1 kHz x 2): hole spacing is checked there.
 const VW_MIN_MODEL_RATE = 88200;
@@ -6123,7 +6602,11 @@ function vwCheckInstrument(f, files = {}, sampleRate = VW_MIN_MODEL_RATE) {
   if (!f.meta || !f.air || !f.exciter || !f.output || !num(f.output.raw_peak)) return ['missing meta, air, exciter or output'];
   if (!Array.isArray(prof) || prof.length < 2 || !prof.every((q) => Array.isArray(q) && num(q[0]) && num(q[1]) && q[1] > 0)) return ['bad bore profile'];
   for (let i = 1; i < prof.length; i++) if (!(prof[i][0] > prof[i - 1][0])) p.push('bore profile not increasing at point ' + i);
-  if (model === 'vw.flue/1' && new Set(prof.map((q) => q[1])).size !== 1) p.push('vw.flue/1 takes a cylindrical bore only');
+  // A conical vw.flue/1 bore (engine 1.12.0): from the window to the foot, at most 8 points (the engines' kMaxProfile).
+  if (model === 'vw.flue/1' && new Set(prof.map((q) => q[1])).size !== 1) {
+    if (vwOlder(f.engine.min_engine, '1.12.0')) p.push('a conical vw.flue/1 bore needs min_engine 1.12.0');
+    if (prof[0][0] !== 0 || prof.length > 8) p.push('a conical vw.flue/1 bore has 2 to 8 points, the first at the window');
+  }
   if (f.exciter.breath_power !== undefined && !(num(f.exciter.breath_power) && f.exciter.breath_power > 0 && f.exciter.breath_power <= 4)) p.push('bad breath_power');
   if (f.exciter.output_pressure !== undefined && typeof f.exciter.output_pressure !== 'boolean') p.push('bad output_pressure');
   if (f.exciter.finger_loss !== undefined && !(num(f.exciter.finger_loss) && f.exciter.finger_loss >= 0 && f.exciter.finger_loss <= 50)) p.push('bad finger_loss');
@@ -6278,7 +6761,8 @@ function vwPageEntry(f, files = {}) {
       geometry: () => ({
         boreRadius: d / 2 / 1000, length: L / 1000,
         holePos: f.holes.map((h) => h.pos_mm / 1000), holeRadius: f.holes.map((h) => h.dia_mm / 2 / 1000), chimney: f.holes.map((h) => h.chimney_mm / 1000),
-        windowLength: X.window_length_mm / 1000, windowWidth: X.window_width_mm / 1000, windowWall: X.window_wall_mm / 1000, windowScale: X.window_scale }),
+        windowLength: X.window_length_mm / 1000, windowWidth: X.window_width_mm / 1000, windowWall: X.window_wall_mm / 1000, windowScale: X.window_scale,
+        ...(prof.some((q) => q[1] !== d) ? { profile: prof.map((q) => [q[0] / 1000, q[1] / 2 / 1000]) } : {}) }),
       settings: { tempC: f.air.temp_c, dispersion: f.air.dispersion, footLoss: X.foot_loss, radiation: X.radiation, jetRatio: X.jet_ratio,
         jetReflection: X.jet_reflection, jetGain: X.jet_gain, noiseGain: X.noise_gain, jetOffset: X.jet_offset, jetStrouhal: X.jet_strouhal,
         jetLpOrder: X.jet_lowpass_order, maxPressurePa: X.max_pressure_pa, jetDelayRise: X.jet_delay_rise, jetCutoffHz: X.jet_cutoff_hz,
@@ -6463,7 +6947,7 @@ if (typeof module !== 'undefined') module.exports = { VW_SENSORS, VW_ENGINE_VERS
 </script>
 
 <script>
-const PICTURES = {"cornemuse-tile":["pictures/cornemuse-tile.webp?v=2d76f43a",1531,1200],"cornemuse":["pictures/cornemuse.webp?v=678cf820",1630,1200],"duduk-tile":["pictures/duduk-tile.webp?v=c32d0bba",503,1200],"duduk":["pictures/duduk.webp?v=555090dd",558,1200],"galoubet-mark":["pictures/galoubet-mark.webp?v=0a406d8b",576,1200],"galoubet-tile":["pictures/galoubet-tile.webp?v=f08317e0",503,1200],"galoubet":["pictures/galoubet.webp?v=569e48ce",536,1200],"pipe-kennedy":["pictures/pipe-kennedy.webp?v=bf6a7aa1",517,1200],"pipe-manning-dark":["pictures/pipe-manning-dark.webp?v=b239fa54",574,1200],"pipe-manning":["pictures/pipe-manning.webp?v=5d0caf9f",574,1200],"pipe-potter":["pictures/pipe-potter.webp?v=5c89d577",531,1200],"shawm-alto":["pictures/shawm-alto.webp?v=ade7e0a5",772,1200],"shawm-bass":["pictures/shawm-bass.webp?v=5ab9bfb7",694,1200],"shawm-family-tile":["pictures/shawm-family-tile.webp?v=e1f27324",614,1200],"shawm-tenor":["pictures/shawm-tenor.webp?v=7dac9fc4",717,1200],"shawm-treble":["pictures/shawm-treble.webp?v=ad87b04c",822,1200],"whistle-mark":["pictures/whistle-mark.webp?v=8e6f49b2",469,1200],"whistle-tile":["pictures/whistle-tile.webp?v=bca1de3e",504,1200],"whistle":["pictures/whistle.webp?v=bca1de3e",504,1200],"willow-dark":["pictures/willow-dark.webp?v=09da368b",503,1200],"willow-tile-dark":["pictures/willow-tile-dark.webp?v=7075c468",503,1200],"willow-tile":["pictures/willow-tile.webp?v=ffd1f6be",503,1200],"willow":["pictures/willow.webp?v=b6918b46",503,1200]};
+const PICTURES = {"cornemuse-tile":["pictures/cornemuse-tile.webp?v=7d30bd0f",1512,1200],"cornemuse":["pictures/cornemuse.webp?v=4e643c67",1608,1200],"duduk-tile":["pictures/duduk-tile.webp?v=372f7fd1",504,1200],"duduk":["pictures/duduk.webp?v=fdf82b81",566,1200],"galoubet-mark":["pictures/galoubet-mark.webp?v=0a406d8b",576,1200],"galoubet-tile":["pictures/galoubet-tile.webp?v=f08317e0",503,1200],"galoubet":["pictures/galoubet.webp?v=7c683a28",547,1200],"generation-d":["pictures/generation-d.webp?v=9bbd28a5",515,1200],"pipe-kennedy":["pictures/pipe-kennedy.webp?v=6e4777a3",526,1200],"pipe-manning-dark":["pictures/pipe-manning-dark.webp?v=cefc8277",584,1200],"pipe-manning":["pictures/pipe-manning.webp?v=b51dd3cd",584,1200],"pipe-potter":["pictures/pipe-potter.webp?v=e924eac8",541,1200],"sax-alto":["pictures/sax-alto.webp?v=47f32b91",881,1200],"sax-tile":["pictures/sax-tile.webp?v=cbf58e0c",787,1200],"shawm-alto":["pictures/shawm-alto.webp?v=eb42a966",782,1200],"shawm-bass":["pictures/shawm-bass.webp?v=dd679fb6",698,1200],"shawm-family-tile":["pictures/shawm-family-tile.webp?v=b4f8a150",611,1200],"shawm-great-bass":["pictures/shawm-great-bass.webp?v=d567caeb",662,1200],"shawm-tenor":["pictures/shawm-tenor.webp?v=0596ab22",732,1200],"shawm-treble":["pictures/shawm-treble.webp?v=8200c60a",830,1200],"whistle-mark":["pictures/whistle-mark.webp?v=8e6f49b2",469,1200],"whistle-tile":["pictures/whistle-tile.webp?v=bca1de3e",504,1200],"whistle":["pictures/whistle.webp?v=7ab0bb4d",514,1200],"willow-dark":["pictures/willow-dark.webp?v=d614e319",504,1200],"willow-tile-dark":["pictures/willow-tile-dark.webp?v=e5223264",503,1200],"willow-tile":["pictures/willow-tile.webp?v=d8617219",503,1200],"willow":["pictures/willow.webp?v=9663e175",504,1200]};
 // The instrument picker (Norm, 2026-12-30): "a top row of all families, scrollable, only one selection at a time, with
 // the second row individual instruments and their descriptions, also scrollable if needed", and the rows fold away
 // while playing. First made for the iPad app; web/build.py now builds it into the page, and ios/sync.py carries it into
@@ -6482,15 +6966,13 @@ const PICTURES = {"cornemuse-tile":["pictures/cornemuse-tile.webp?v=2d76f43a",15
     { id: 'whistles', label: 'Whistles', pic: 'whistle' },
     { id: 'pipes', label: 'Three-hole pipes', pic: 'galoubet' },
     { id: 'shawms', label: 'Shawms', pic: 'shawm-family' },
-    { id: 'sax', label: 'Saxophones', pic: null },
+    { id: 'sax', label: 'Saxophones', pic: 'sax' },
     { id: 'cornemuses', label: 'Cornemuses', pic: 'cornemuse' },
     { id: 'duduks', label: 'Duduks', pic: 'duduk' },
     { id: 'willow', label: 'Willow flutes', pic: 'willow' },
   ];
   // A card about the family's picture, ahead of its instruments, where the picture is none of them.
   const ABOUT = {
-    whistles: { title: 'Copeland whistle', pics: ['whistle', 'whistle-mark'],
-      text: 'A silver conical whistle in the Clarke tradition, made in Philadelphia. The close-up shows its window and maker’s mark. This instrument is in development but will be available shortly.' },
     cornemuses: { title: 'Inlaid cornemuse', pics: ['cornemuse'],
       text: 'A 3D model of the pipes and bag of a cornemuse by the great maker Jean Sautivet: plum wood inlaid with pewter, the chanter inscribed “Sautivet 1844”. The chanter voices are modeled on a different, older instrument.' },
     duduks: { title: 'Balaban', pics: ['duduk'],
@@ -6498,6 +6980,9 @@ const PICTURES = {"cornemuse-tile":["pictures/cornemuse-tile.webp?v=2d76f43a",15
   };
   // Per card (the instrument id without its pitch and tuning endings).
   const CARDS = {
+    'generation-d': { pics: ['generation-d'] },
+    'copeland-d': { title: 'Copeland whistle', pics: ['whistle', 'whistle-mark'],
+      text: 'A silver conical whistle in the Clarke tradition, made in Philadelphia. The close-up shows its window and maker’s mark.' },
     'tabor-pipe-d-kennedy': { title: 'Kennedy “Bampton” pipe', pics: ['pipe-kennedy', 'pipe-manning'],
       text: 'A three-hole tabor pipe from Bampton, 305 mm long.',
       more: { title: 'Manning pipe (right)',
@@ -6507,10 +6992,12 @@ const PICTURES = {"cornemuse-tile":["pictures/cornemuse-tile.webp?v=2d76f43a",15
     'tabor-pipe-d-potter': { title: 'Ivory tabor pipe in D, by Potter', pics: ['pipe-potter'] },
     'willow-flute-d': { title: 'Willow flute in D', pics: ['willow'],
       text: 'A 3D model of a Norwegian bark flute (seljefløyte), at the 565 mm length of the D voice.' },
+    'sax-alto': { pics: ['sax-alto'], text: 'Shown for illustration. It gave no measurements for our saxophones.' },
     'shawm-treble': { title: 'Treble shawm', pics: ['shawm-treble'], text: 'The smallest of the four, about 66 cm.' },
     'shawm-alto': { title: 'Alto shawm', pics: ['shawm-alto'], text: 'About 75 cm.' },
     'shawm-tenor': { title: 'Tenor shawm', pics: ['shawm-tenor'], text: 'About 133 cm.' },
     'shawm-bass': { title: 'Bass shawm', pics: ['shawm-bass'], text: 'About 183 cm.' },
+    'shawm-great-bass': { title: 'Great bass shawm', pics: ['shawm-great-bass'], text: 'About 288 cm.' },
   };
   // Each card and the folded bar link to the instrument's page on sohl.com (Norm, 2026-12-30: the Instrument panel
   // "can be replaced by putting the instrument link in the instrument selection block. And the link should be in all
@@ -6518,13 +7005,15 @@ const PICTURES = {"cornemuse-tile":["pictures/cornemuse-tile.webp?v=2d76f43a",15
   const SITE = 'https://www.sohl.com/2026/11/30/playing-virtual-woodwind/';
   const PAGES = { 'shawm-treble': SITE + 'shawms/#treble-shawm', 'shawm-alto': SITE + 'shawms/#alto-shawm',
     'shawm-tenor': SITE + 'shawms/#tenor-shawm', 'shawm-bass': SITE + 'shawms/#bass-shawm' };
-  const ORDER = ['generation-d', 'generation-d-low-c', 'tabor-pipe-d-kennedy', 'galoubet-a-fabre', 'tabor-pipe-d-potter',
-    'shawm-treble', 'shawm-alto', 'shawm-tenor', 'shawm-bass',
+  const ORDER = ['generation-d', 'copeland-d', 'tabor-pipe-d-kennedy', 'galoubet-a-fabre', 'tabor-pipe-d-potter',
+    'shawm-treble', 'shawm-alto', 'shawm-tenor', 'shawm-bass', 'shawm-great-bass',
     'sax-c-soprano', ...(APP.sopranos || []), 'sax-alto', 'sax-tenor', 'sax-baritone',
     'cornemuse-23-c', 'cornemuse-16-g', 'duduk-a', 'duduk-a-extended', 'willow-flute-d', 'willow-flute-c'];
 
   const idOf = (k) => Object.keys(VW_PAGE_KEYS).find((f) => VW_PAGE_KEYS[f] === k) || k;
-  const groupOf = (id) => id.replace(/-(ramp|440|466|authentic|equal)(?=-|$)/g, '');
+  // the Generation D extended to low C is a second button on the Generation D card (Norm, 2026-12-31: "Can it just be
+  // a second button on the regular generation card")
+  const groupOf = (id) => id.replace(/-(ramp|440|466|authentic|equal)(?=-|$)/g, '').replace(/^generation-d-low-c$/, 'generation-d');
   function familyOf(v, id) {
     const folder = (v.folder || [])[0] || '';
     if (/^shawm/.test(id) || /shawm/i.test(folder)) return 'shawms';
@@ -6535,6 +7024,7 @@ const PICTURES = {"cornemuse-tile":["pictures/cornemuse-tile.webp?v=2d76f43a",15
   // What a card's button says for one of its versions.
   function versionLabel(v, id, alone) {
     const parts = [];
+    if (id === 'generation-d-low-c') parts.push('extended to low C');
     if (/-ramp(-|$)/.test(id)) parts.push('breath ramp');
     if (/-466$/.test(id)) parts.push('A 466');
     else if (/-440$/.test(id) || /\bA 440\b/.test(v.name)) parts.push('A 440');
@@ -6835,7 +7325,9 @@ const PICTURES = {"cornemuse-tile":["pictures/cornemuse-tile.webp?v=2d76f43a",15
       const card = nowFam.cards.find((c) => c.versions.some((x) => x.k === inst));
       const info = CARDS[card.id] || {}, me = card.versions.find((x) => x.k === inst);
       const bar = el('div', 'vp-bar');
-      for (const n of info.pics ? info.pics.slice(0, 2) : info.nopic ? [] : [nowFam.pic && nowFam.pic + '-tile']) if (n) bar.append(picture(n, ''));
+      // the Whistles family picture is the Copeland itself, so no other whistle borrows it (Norm, 2026-12-31: "Has the
+      // wrong picture still", with Generation D playing)
+      for (const n of info.pics ? info.pics.slice(0, 2) : info.nopic || nowFam.id === 'whistles' ? [] : [nowFam.pic && nowFam.pic + '-tile']) if (n) bar.append(picture(n, ''));
       const text = el('div', 'vp-bartext');
       const version = card.versions.length > 1 ? versionLabel(me.v, me.id, false).replace(/^Play( · )?/, '') : '';
       text.append(el('small', '', nowFam.label), el('b', '', (info.title || plainName(me.v.name)) + (version ? ' · ' + version : '')));

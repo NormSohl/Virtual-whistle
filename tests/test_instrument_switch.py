@@ -57,7 +57,7 @@ def test_every_switch_keeps_sounding():
     start = page.index("const PROC = `") + len("const PROC = `")
     end = page.index("registerProcessor('whistle', WhistleProc);")
     model = "\n".join((ROOT / "web" / f).read_text()
-                      for f in ("whistle-model.js", "reed-model.js", "chanter-model.js", "pitch-tracker.js"))
+                      for f in ("whistle-model.js", "reed-model.js", "chanter-model.js", "pitch-tracker.js", "midi-keys.js"))
     src = HARNESS.replace("/*MODEL*/", model).replace("/*PROC*/", page[start:end])
     with tempfile.TemporaryDirectory() as tmp:
         f = Path(tmp) / "switch.js"

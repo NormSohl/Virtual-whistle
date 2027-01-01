@@ -15,7 +15,7 @@ index = json.loads((data / "index.json").read_text())
 files = ",\n".join(json.dumps(json.loads((data / e["url"]).read_text()), separators=(",", ":"), ensure_ascii=False)
                    for e in index["instruments"])
 builtin = "const VW_BUILTIN_FILES = [\n" + files + "\n];"
-model = "\n".join([*((here / f).read_text() for f in ("whistle-model.js", "reed-model.js", "chanter-model.js", "pitch-tracker.js")),
+model = "\n".join([*((here / f).read_text() for f in ("whistle-model.js", "reed-model.js", "chanter-model.js", "pitch-tracker.js", "midi-keys.js")),
                    builtin, (here / "instrument-loader.js").read_text()])
 stream = (here / "warbl-stream.js").read_text()
 picker = here / "picker"

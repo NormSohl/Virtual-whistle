@@ -41,8 +41,13 @@ final class NativeAudio: NSObject, WKScriptMessageHandler {
     private var collector: Timer?
     private var error: String?
 
+    /// For the play recorder (PlayRecorder.swift): the running engine and its sample rate.
+    var enginePointer: OpaquePointer? { engine }
+    var engineSampleRate: Double { sampleRate > 0 ? sampleRate : 48000 }
+
     override init() {
         super.init()
+        PlayRecorder.shared.native = self
         NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: audio, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.configurationChanged() }
         }
@@ -57,6 +62,14 @@ final class NativeAudio: NSObject, WKScriptMessageHandler {
         }
     }
 
+    /// The page is going away: stop for good (a new page gets a new NativeAudio).
+    func shutDown() {
+        wantRun = false
+        webView = nil
+        collector?.invalidate(); collector = nil
+        audio.stop()
+    }
+
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard let body = message.body as? [String: Any], let op = body["op"] as? String else { return }
         switch op {
@@ -66,6 +79,8 @@ final class NativeAudio: NSObject, WKScriptMessageHandler {
                 for (i, o) in holes.enumerated() { vw_engine_set_hole(e, Int32(i), o.floatValue) }
             }
             if let b = body["breath"] as? NSNumber { vw_engine_set_breath(e, b.floatValue) }
+            // Plain MIDI keys bend the pitch (web/midi-keys.js); 1 without them.
+            vw_engine_set_ratio(e, (body["ratio"] as? NSNumber)?.floatValue ?? 1)
             // Reeds: lip (duduks) and the drones (dam or bourdons), the page's settings as they stand.
             if let l = body["lip"] as? NSNumber { lastLip = l.floatValue; vw_engine_set_lip(e, lastLip) }
             lastDrone = body["drone"] as? [String: Any]

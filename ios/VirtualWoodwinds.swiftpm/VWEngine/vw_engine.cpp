@@ -17,6 +17,8 @@
 #include <chrono>
 #include <memory>
 #include <sstream>
+#include <thread>
+#include <vector>
 #include <string>
 #include <vector>
 
@@ -29,6 +31,7 @@
 namespace {
 
 constexpr int kHoles = 12;
+constexpr int kRecCols = 4 + 2 * kHoles;   // a play recorder row (vw_engine_rec_rows)
 constexpr float kFingerMs = 2.f, kTail = 0.15f, kTailMs = 4.f;   // VW_FINGER_MS, VW_TAIL, VW_TAIL_MS
 constexpr float kLiftT = -8.f, kLiftMax = 9.f;                     // VW_LIFT_T, VW_LIFT_MAX
 
@@ -491,6 +494,25 @@ constexpr int64_t kWarblLiveNs = 100000000;   // the WARBL's controls count whil
 
 }  // namespace
 
+// The page's VwShift (web/midi-keys.js): plays a source at `ratio` times its own speed (cubic interpolation).
+// Until a ratio other than 1 is asked for it passes the source straight through, sample for sample.
+struct Shift {
+    double v[4] = {0, 0, 0, 0}, t = 0, r = 1;
+    bool on = false, first = false;
+    template <class Source> void pull(Source& source) { v[0] = v[1]; v[1] = v[2]; v[2] = v[3]; v[3] = source(); }
+    template <class Source> float step(Source& source, double ratio, double k) {
+        if (!on) {
+            if (ratio == 1) { pull(source); return (float)v[3]; }
+            on = true; first = true; r = 1; t = 0;
+            pull(source); pull(source); pull(source);
+        }
+        r += (ratio - r) * k;
+        if (first) first = false;
+        else { t += r; while (t >= 1) { pull(source); t -= 1; } }
+        return (float)(v[1] + 0.5 * t * (v[2] - v[0] + t * (2 * v[0] - 5 * v[1] + 4 * v[2] - v[3] + t * (3 * (v[1] - v[2]) + v[3] - v[0]))));
+    }
+};
+
 struct vw_warbl {
     // Main thread writes, MIDI thread reads.
     std::atomic<bool> on{false};
@@ -572,6 +594,7 @@ struct vw_engine {
     std::atomic<float> tHoles[kHoles];
     std::atomic<float> tBreath{0.f};
     std::atomic<float> tLip{0.f};
+    std::atomic<float> tRatio{1.f};
     std::atomic<bool> mute{false};
     // Drone settings: written whole on the main thread, then `droneVer` bumped; the audio thread applies them
     // at the start of a block when the version moved (and to every new instrument).
@@ -589,6 +612,16 @@ struct vw_engine {
     float cHoles[kHoles];
     float cBreath = 0.f;
     float env = 0.f, lg = 0.f, kA = 0, kR = 0, kG = 0;
+    Shift shift;
+    double kS = 0;
+
+    // Play recorder (vw_engine_rec_*): the main thread sizes the buffers and reads them; the audio thread fills
+    // them while recOn, within their size, and never allocates. recBusy is up for the whole of each audio block,
+    // so a stop can wait until the block in flight is done.
+    std::atomic<bool> recOn{false}, recBusy{false};
+    std::vector<float> recAudio, recRows;
+    std::atomic<int> recAudioN{0}, recRowN{0};
+    int64_t recFrame = 0, recLastRow = 0;
 };
 
 static void freeRetired(vw_engine* e) {
@@ -610,6 +643,7 @@ vw_engine* vw_engine_create(double sampleRate) {
     e->kG = (float)(1 - std::exp(-1 / (0.030 * e->fs)));
     e->kOut = (float)(1 - std::exp(-1 / (0.030 * e->fs)));   // page: old room out with a 30 ms time constant,
     e->kIn = (float)(1 - std::exp(-1 / (0.050 * e->fs)));    // the new one in with 50 ms
+    e->kS = 1 - std::exp(-1 / (0.003 * e->fs));
     for (int i = 0; i < kHoles; ++i) { e->tHoles[i].store(i == 6 ? 1.f : 0.f); e->cHoles[i] = i == 6 ? 1.f : 0.f; }
     return e;
 }
@@ -650,6 +684,14 @@ void vw_engine_flue_param(vw_engine* e, const char* name, double v) {
         {"jetPostRatio", &e->s.jetPostRatio},   // Generation D's refit jet (2026-12-19)
     };
     for (auto& x : floats) if (std::strcmp(name, x.k) == 0) { *x.p = f; return; }
+    if ((std::strncmp(name, "profileX", 8) == 0 || std::strncmp(name, "profileR", 8) == 0) && name[8] >= '0' && name[8] <= '9') {
+        const int i = std::atoi(name + 8);   // a conical bore's profile point (2026-12-31)
+        if (i >= 0 && i < vw::kMaxProfile) {
+            (name[7] == 'X' ? e->g.profileX : e->g.profileR)[i] = f;
+            if (i + 1 > e->g.numProfile) e->g.numProfile = i + 1;
+        }
+        return;
+    }
     if (std::strcmp(name, "jetLpOrder") == 0) e->s.jetLpOrder = (int)v;
     else if (std::strcmp(name, "jetModel") == 0) e->s.jetModel = (int)v;
     else if (std::strcmp(name, "radiation") == 0) e->s.radiation = v != 0;
@@ -917,6 +959,11 @@ void vw_engine_set_breath(vw_engine* e, float b) {
     e->tBreath.store(b < 0.f ? 0.f : b, std::memory_order_relaxed);
 }
 
+void vw_engine_set_ratio(vw_engine* e, float r) {
+    if (!std::isfinite(r)) return;
+    e->tRatio.store(r < 0.25f ? 0.25f : (r > 4.f ? 4.f : r), std::memory_order_relaxed);
+}
+
 int vw_engine_set_room(vw_engine* e, double t60, double wet, double pre) {
     freeRetired(e);
     if (!(t60 > 0 && wet > 0)) {
@@ -937,6 +984,43 @@ void vw_engine_set_mute(vw_engine* e, int m) { e->mute.store(m != 0, std::memory
 
 void vw_engine_collect(vw_engine* e) { freeRetired(e); }
 
+int vw_engine_rec_start(vw_engine* e, double seconds) {
+    if (e->recOn.load() || !(seconds > 0)) return 0;
+    e->recAudio.assign((size_t)(seconds * e->fs), 0.f);
+    e->recRows.assign((size_t)(seconds / 0.002 + 16) * kRecCols, 0.f);
+    e->recAudioN.store(0); e->recRowN.store(0);
+    e->recFrame = 0; e->recLastRow = -(int64_t)e->fs;
+    e->recOn.store(true);
+    return 1;
+}
+
+int vw_engine_rec_stop(vw_engine* e) {
+    e->recOn.store(false);
+    for (int i = 0; i < 2000 && e->recBusy.load(); ++i) std::this_thread::sleep_for(std::chrono::microseconds(100));
+    return e->recAudioN.load();
+}
+
+int vw_engine_rec_seconds(const vw_engine* e) { return (int)(e->recAudioN.load(std::memory_order_relaxed) / e->fs); }
+
+int vw_engine_rec_audio(vw_engine* e, float* out, int max) {
+    const int n = std::min(max, e->recAudioN.load());
+    if (out && n > 0) std::memcpy(out, e->recAudio.data(), sizeof(float) * (size_t)n);
+    return n;
+}
+
+int vw_engine_rec_rows(vw_engine* e, float* out, int maxRows) {
+    const int n = std::min(maxRows, e->recRowN.load());
+    if (out && n > 0) std::memcpy(out, e->recRows.data(), sizeof(float) * (size_t)n * kRecCols);
+    return n;
+}
+
+void vw_engine_rec_free(vw_engine* e) {
+    if (e->recOn.load()) return;
+    std::vector<float>().swap(e->recAudio);
+    std::vector<float>().swap(e->recRows);
+    e->recAudioN.store(0); e->recRowN.store(0);
+}
+
 int vw_engine_active(const vw_engine* e) { return e->active.load(std::memory_order_relaxed) ? 1 : 0; }
 
 void vw_engine_render(vw_engine* e, float* left, float* right, int n) {
@@ -952,6 +1036,8 @@ void vw_engine_render(vw_engine* e, float* left, float* right, int n) {
             for (int i = 0; i < nv->numHoles(); ++i) nv->setOpenness(i, e->cHoles[i], true);
             e->retired.store(e->cur, std::memory_order_release);
             e->cur = nv;
+            e->shift = Shift();
+            e->tRatio.store(1.f, std::memory_order_relaxed);
             e->droneSeen = -1;   // the worklet's 'wall': the new instrument takes the current drone settings
         }
     }
@@ -968,7 +1054,10 @@ void vw_engine_render(vw_engine* e, float* left, float* right, int n) {
 
     Voice* v = e->cur;
     e->active.store(v != nullptr, std::memory_order_relaxed);
+    e->recBusy.store(true);                          // before reading recOn: a stop waits for this block
+    const bool rec = v && e->recOn.load();
     if (!v) {
+        e->recBusy.store(false);
         for (int k = 0; k < n; ++k) {   // the room's tail still dies away
             float wl = 0.f, wr = 0.f;
             if (room) room->process(0.f, wl, wr);
@@ -984,6 +1073,7 @@ void vw_engine_render(vw_engine* e, float* left, float* right, int n) {
     float tH[kHoles];
     for (int i = 0; i < kHoles; ++i) tH[i] = e->tHoles[i].load(std::memory_order_relaxed);
     float tB = e->tBreath.load(std::memory_order_relaxed);
+    double ratio = e->tRatio.load(std::memory_order_relaxed);
     if (wb) {
         const int64_t now = nowNs();
         wb->played(now);
@@ -1012,6 +1102,7 @@ void vw_engine_render(vw_engine* e, float* left, float* right, int n) {
                 tH[v->numHoles() - 1] = 1.f - v->footCover(v->footShut ? 1.f : 0.f);
             }
             tB = wb->breath.load(std::memory_order_relaxed);
+            ratio = 1;
         }
     }
 
@@ -1038,7 +1129,7 @@ void vw_engine_render(vw_engine* e, float* left, float* right, int n) {
 
     const int nh = v->numHoles(), factor = e->factor;
     const bool mute = e->mute.load(std::memory_order_relaxed);
-    for (int k = 0; k < n; ++k) {
+    auto sample = [&]() {
         float acc = 0.f;
         for (int j = 0; j < factor; ++j) {
             for (int i = 0; i < nh; ++i) {
@@ -1056,13 +1147,39 @@ void vw_engine_render(vw_engine* e, float* left, float* right, int n) {
             e->lg += e->kG * (gdb - e->lg);
             y *= std::pow(10.f, e->lg / 20.f);
         }
-        const float dry = mute ? 0.f : std::tanh(y);
+        return std::tanh(y);
+    };
+    int an = rec ? e->recAudioN.load(std::memory_order_relaxed) : 0;
+    const int aCap = rec ? (int)e->recAudio.size() : 0;
+    for (int k = 0; k < n; ++k) {
+        const float heard = e->shift.step(sample, ratio, e->kS);
+        const float dry = mute ? 0.f : heard;
+        if (an < aCap) e->recAudio[an++] = heard;   // the instrument itself: before the room and the mute
         float wl = 0.f, wr = 0.f;
         if (room) room->process(dry, wl, wr);
         e->roomG += (roomT > e->roomG ? e->kIn : e->kOut) * (roomT - e->roomG);
         left[k] = dry + e->roomG * wl;
         right[k] = dry + e->roomG * wr;
     }
+    if (rec) {
+        e->recAudioN.store(an, std::memory_order_relaxed);
+        e->recFrame += n;
+        // A control row every 2 ms (the WARBL's frame rate): time, holes, breath as played and as asked for.
+        if (e->recFrame - e->recLastRow >= (int64_t)(0.002 * e->fs)) {
+            const int r = e->recRowN.load(std::memory_order_relaxed);
+            if ((size_t)(r + 1) * kRecCols <= e->recRows.size()) {
+                float* row = &e->recRows[(size_t)r * kRecCols];
+                row[0] = (float)((double)e->recFrame / e->fs);
+                row[1] = (float)nh;
+                row[2] = e->cBreath;
+                row[3] = tB;
+                for (int i = 0; i < kHoles; ++i) { row[4 + i] = e->cHoles[i]; row[4 + kHoles + i] = tH[i]; }
+                e->recRowN.store(r + 1, std::memory_order_relaxed);
+            }
+            e->recLastRow = e->recFrame;
+        }
+    }
+    e->recBusy.store(false);
 }
 
 vw_warbl* vw_warbl_create(void) { return new vw_warbl(); }
