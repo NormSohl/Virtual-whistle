@@ -148,7 +148,7 @@ try {
   execFileSync('node', [path.join(root, 'tools', 'web', 'page-with-instruments.js'), appPage, out, tmp], { stdio: 'pipe' });
   w = await load(out);
   checks['seven families with the private files'] = all(w, '.vp-fam').map((b) => b.querySelector('.vp-label').textContent).join('|')
-    === 'Whistles|Three-hole pipes|Shawms|Saxophones|Cornemuses|Duduks|Willow flutes';
+    === 'Whistles|Three-hole pipes|Shawms|Cornemuses|Saxophones|Duduks|Willow flutes';
   family(w, 'Shawms');
   checks['shawms: one card per size'] = all(w, '.vp-card').map((c) => c.querySelector('h3').textContent).join('|')
     === 'Treble shawm|Alto shawm|Tenor shawm|Bass shawm';
