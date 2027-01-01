@@ -2,7 +2,6 @@
 // pictures' sources, behind "Source" on each card. The public page doesn't have them: Norm, 2026-12-29: "I don't want
 // credits added to photos without reviewing them".
 window.VW_PICKER_APP = {
-  sopranos: ['sax-bb-soprano'],   // where it stands among the saxophones, when it is added at install
   sources: {
     'about-cornemuses': [
       'Source: cornemuse No. 30, Musée de Marzy. Les cornemuses de George Sand. Autour de Jean Sautivet, fabricant et joueur de musette dans le Berry (1796-1867), Musées de Montluçon, pp. 68-69.',
