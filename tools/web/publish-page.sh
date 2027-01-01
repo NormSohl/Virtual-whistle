@@ -17,10 +17,10 @@ PICTURES=$(grep -oE '"pictures/[a-z0-9-]+\.webp' "$TMP/play.html" | sed 's#.*/##
 [ -n "$PICTURES" ] || { echo "Stopped: the page names no pictures"; exit 1; }
 for p in $PICTURES; do curl -fsSL -o "$TMP/pictures/$p" "$RAW/web/picker/img/$p"; done
 for d in "$@"; do [ -d "$d" ] || { echo "Stopped: no folder $d (is the NAS mounted?)"; exit 1; }; done
-# Only the instruments Norm has approved for the public page go up from the folders given: the four shawm sizes and the
-# C soprano, alto, tenor and baritone saxes. Anything else there (the B flat soprano, the great bass) is left off.
-APPROVED='^(shawm-(treble|alto|tenor|bass)(-ramp)?-(440|466)(-ramp)?|sax-(c-soprano|alto|tenor|baritone))$'
-EXPECT=14
+# Only the instruments Norm has approved for the public page go up from the folders given: the five shawm sizes and the
+# B flat soprano, C soprano, alto, tenor and baritone saxes. Anything else there is left off.
+APPROVED='^(shawm-(treble|alto|tenor|bass|great-bass)(-ramp)?-(440|466)(-ramp)?|sax-(c-soprano|bb-soprano|alto|tenor|baritone))$'
+EXPECT=17
 echo "Instruments added from outside GitHub:"
 VW_ONLY="$APPROVED" node "$TMP/page-with-instruments.js" "$TMP/play.html" "$TMP/index.html" "$@" | tee "$TMP/added.txt"
 grep -qx "$EXPECT instrument file(s) added to the page" "$TMP/added.txt" || { echo "Stopped: expected $EXPECT approved instruments. Nothing was published. Tell Claude."; exit 1; }
