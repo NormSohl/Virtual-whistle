@@ -1,4 +1,4 @@
-"""The web page can carry instrument files kept off GitHub (tools/web/page-with-instruments.js), and the page marks
+"""The web page can carry instrument files that are not built into it (tools/web/page-with-instruments.js), and the page marks
 instruments not yet signed off, and MIDI out, as under development (Norm 2026-12-29)."""
 import json
 import os
@@ -58,3 +58,16 @@ def test_only_leaves_off_unapproved_files(tmp_path):
     assert r.returncode == 0, r.stdout + r.stderr
     assert "left off: not-this" in r.stdout and "1 instrument file(s) added" in r.stdout
     assert '"id":"yes-one"' in out.read_text() and '"id":"not-this"' not in out.read_text()
+
+
+def test_repository_extra_files_are_the_17_and_carry_no_private_marks(tmp_path):
+    """data/instruments-extra: what publish-page.sh and the iPad install add (the shawms and saxophones)."""
+    extra = ROOT / "data/instruments-extra"
+    names = (extra / "files.txt").read_text().split()
+    assert len(names) == 17 and sorted(names) == sorted(p.name for p in extra.glob("*.json"))
+    r = run("web/play.html", tmp_path / "index.html", extra)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "17 instrument file(s) added" in r.stdout
+    for name in names:
+        text = (extra / name).read_text().lower()
+        assert "research only" not in text and "private test" not in text, name

@@ -1,6 +1,6 @@
 #!/bin/bash
-# Publish the play page on woodwind.sohl.com from a commit on GitHub, with instrument files kept off GitHub
-# (Norm's private ones on the NAS) added to it. Run on the Mac, which has the server's SSH key:
+# Publish the play page on woodwind.sohl.com from a commit on GitHub, with the shawm and saxophone files
+# (data/instruments-extra in that commit) added to it. Run on the Mac, which has the server's SSH key:
 #   bash publish-page.sh <commit> <dated folder, e.g. 2026-12-29> [instrument folder ...]
 # Takes this script's helper from the same commit, so it can run from anywhere. Nothing goes live if a step fails.
 set -euo pipefail
@@ -16,13 +16,17 @@ mkdir "$TMP/pictures"
 PICTURES=$(grep -oE '"pictures/[a-z0-9-]+\.webp' "$TMP/play.html" | sed 's#.*/##' | sort -u)
 [ -n "$PICTURES" ] || { echo "Stopped: the page names no pictures"; exit 1; }
 for p in $PICTURES; do curl -fsSL -o "$TMP/pictures/$p" "$RAW/web/picker/img/$p"; done
+# The shawm and saxophone files, from the same commit. More folders given on the command line are added after them.
+mkdir "$TMP/extra"
+curl -fsSL -o "$TMP/extra.txt" "$RAW/data/instruments-extra/files.txt"
+while read -r f; do curl -fsSL -o "$TMP/extra/$f" "$RAW/data/instruments-extra/$f"; done < "$TMP/extra.txt"
 for d in "$@"; do [ -d "$d" ] || { echo "Stopped: no folder $d (is the NAS mounted?)"; exit 1; }; done
-# Only the instruments Norm has approved for the public page go up from the folders given: the five shawm sizes and the
+# Only the instruments Norm has approved for the public page go up: the five shawm sizes and the
 # B flat soprano, C soprano, alto, tenor and baritone saxes. Anything else there is left off.
 APPROVED='^(shawm-(treble|alto|tenor|bass|great-bass)(-ramp)?-(440|466)(-ramp)?|sax-(c-soprano|bb-soprano|alto|tenor|baritone))$'
 EXPECT=17
-echo "Instruments added from outside GitHub:"
-VW_ONLY="$APPROVED" node "$TMP/page-with-instruments.js" "$TMP/play.html" "$TMP/index.html" "$@" | tee "$TMP/added.txt"
+echo "Shawms and saxophones added:"
+VW_ONLY="$APPROVED" node "$TMP/page-with-instruments.js" "$TMP/play.html" "$TMP/index.html" "$TMP/extra" "$@" | tee "$TMP/added.txt"
 grep -qx "$EXPECT instrument file(s) added to the page" "$TMP/added.txt" || { echo "Stopped: expected $EXPECT approved instruments. Nothing was published. Tell Claude."; exit 1; }
 SUM=$(shasum -a 256 "$TMP/index.html" | cut -c1-16)
 ssh sohl-server "mkdir -p /opt/media/files/whistle/$DATED"
