@@ -1,6 +1,7 @@
-// The play page with instrument files that are kept off GitHub (Norm's private ones on the NAS), for woodwind.sohl.com.
+// The play page with instrument files that are not built into it (the shawms and saxophones in data/instruments,
+// or any folder given), for woodwind.sohl.com and the iPad app.
 // Writes the page with those files given to it as VW_EXTRA_FILES, the way the iPad app gives it its downloads, so
-// they join the menu (announced as new, and "under development" until signed off) without being in the repo.
+// they join the menu (announced as new, and "under development" until signed off).
 // Stops, and writes nothing, if a file is broken, isn't an instrument the page can build, or two folders disagree.
 //   node tools/web/page-with-instruments.js <play.html> <out.html> [instrument folder ...]
 // VW_ONLY (a regular expression on file ids), when set, adds only the files it matches and names the ones left off.

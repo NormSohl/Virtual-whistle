@@ -114,13 +114,14 @@ Another file replaces the bundled one with the same id only if it, and every dro
 (format, schema, engine model and version, numbers, bore, hole spacing at 88.2 kHz, controls) and its engine builds;
 otherwise the bundled one stays and the reason is returned. A new id joins the end of the menu.
 
-## Instruments kept off GitHub
+## Shawms and saxophones
 
-Norm's private instrument files (the shawms and saxophones, on his NAS) never go in this repo. They reach a player
-as extra files: `node tools/web/page-with-instruments.js <play.html> <out.html> <folder ...>` writes the page with
-them added after any the app downloaded, checked as a download would be. `tools/web/publish-page.sh` uses it to put
-the web page on woodwind.sohl.com, and `tools/ipad/install-with-private.sh` to build the iPad app; both run on the Mac.
-Anyone who opens the published page can read those files, as with every instrument there.
+The shawm and saxophone files are here too (Norm, 2026-12-31, on making them public: "All, treble too"). They are not
+in `index.json`, so they are not built into the play page; `extra-files.txt` lists them. `tools/web/publish-page.sh`
+adds them to the page it puts on woodwind.sohl.com, and `tools/ipad/install-with-private.sh` to the iPad app's page,
+both with `node tools/web/page-with-instruments.js <play.html> <out.html> <folder ...>`; both run on the Mac.
+Some follow museum instruments through measured drawings in private sources.
+
 - 0.2.15 lets a `vw.flue/1` file's `bore.profile_mm` taper (engine 1.12.0, a conical whistle): 2 to 8 [position, diameter]
   points from the window to the foot, straight lines between them. The engines cut it into cylinders of at most 20 mm with
   a scattering junction wherever two meet. A file with one diameter all along plays exactly as before.
