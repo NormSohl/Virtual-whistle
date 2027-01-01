@@ -1,4 +1,4 @@
-"""The web page can carry instrument files kept off GitHub (tools/web/page-with-instruments.js), and the page marks
+"""The web page can carry instrument files that are not built into it (tools/web/page-with-instruments.js), and the page marks
 instruments not yet signed off, and MIDI out, as under development (Norm 2026-12-29)."""
 import json
 import os
@@ -58,3 +58,16 @@ def test_only_leaves_off_unapproved_files(tmp_path):
     assert r.returncode == 0, r.stdout + r.stderr
     assert "left off: not-this" in r.stdout and "1 instrument file(s) added" in r.stdout
     assert '"id":"yes-one"' in out.read_text() and '"id":"not-this"' not in out.read_text()
+
+
+def test_the_17_listed_shawm_and_sax_files_are_what_gets_added(tmp_path):
+    """data/instruments/extra-files.txt: what publish-page.sh and the iPad install add to the page."""
+    folder = ROOT / "data/instruments"
+    names = (folder / "extra-files.txt").read_text().split()
+    listed = {e["url"] for e in json.loads((folder / "index.json").read_text())["instruments"]}
+    assert len(names) == len(set(names)) == 17 and not listed & set(names)
+    # the iPad install reads the whole folder, so nothing else outside the index may be in it
+    assert {p.name for p in folder.glob("*.json")} - listed - {"index.json"} == set(names)
+    r = run("web/play.html", tmp_path / "index.html", folder)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "17 instrument file(s) added" in r.stdout

@@ -3,8 +3,8 @@
     python3 web/build.py && python3 tools/web/trial.py <folder>
 
 The folder holds index.html and pictures/, as woodwind.sohl.com would. Differences from the published page: no visitor
-statistics, a line that says it is a trial, and only the instruments that are in this repository (the ones kept off GitHub are
-added when the page is published, by publish-page.sh).
+statistics, a line that says it is a trial, and only the built-in instruments (the shawms and saxophones
+are added when the page is published, by publish-page.sh).
 """
 import re
 import shutil
