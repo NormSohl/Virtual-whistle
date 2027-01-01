@@ -1,0 +1,405 @@
+{
+ "format": "vw-instrument",
+ "schema_version": "0.2.13",
+ "id": "sax-bb-soprano",
+ "version": "2026.12.30.1",
+ "engine": {
+  "model": "vw.chanter/1",
+  "min_engine": "1.10.0"
+ },
+ "meta": {
+  "a4_hz": 440,
+  "name": "B♭ soprano sax",
+  "folder": [
+   "Saxophones"
+  ],
+  "family": "saxophone",
+  "tuning": "equal",
+  "description": "Private test. Sax fingering; lift your thumb for the upper octave."
+ },
+ "air": {
+  "temp_c": 25,
+  "dispersion": 0.991,
+  "wall_loss": 1
+ },
+ "bore": {
+  "origin": "small end of the neck",
+  "profile_mm": [
+   [
+    0.0,
+    9.2
+   ],
+   [
+    594.8192,
+    45.33891
+   ],
+   [
+    616.4266,
+    48.18778
+   ],
+   [
+    631.8605,
+    56.9077
+   ],
+   [
+    644.2076,
+    69.78046
+   ],
+   [
+    651.6158,
+    80.49034
+   ],
+   [
+    656.5547,
+    89.0
+   ]
+  ],
+  "max_step_mm": 13.46954
+ },
+ "holes": [
+  {
+   "id": "OH",
+   "pos_mm": 29.2241,
+   "dia_mm": 2.176325,
+   "chimney_mm": 4.0,
+   "side": "front"
+  },
+  {
+   "id": "OL",
+   "pos_mm": 131.4548,
+   "dia_mm": 2.838717,
+   "chimney_mm": 4.0,
+   "side": "front"
+  },
+  {
+   "id": "C2",
+   "pos_mm": 179.342,
+   "dia_mm": 10.06018,
+   "chimney_mm": 4.326826,
+   "side": "front"
+  },
+  {
+   "id": "L1",
+   "pos_mm": 205.2403,
+   "dia_mm": 10.91533,
+   "chimney_mm": 4.446548,
+   "side": "front"
+  },
+  {
+   "id": "L2",
+   "pos_mm": 218.1183,
+   "dia_mm": 11.27529,
+   "chimney_mm": 4.496942,
+   "side": "front"
+  },
+  {
+   "id": "L3",
+   "pos_mm": 258.2967,
+   "dia_mm": 12.52198,
+   "chimney_mm": 4.671478,
+   "side": "front"
+  },
+  {
+   "id": "Fs",
+   "pos_mm": 314.3296,
+   "dia_mm": 14.2461,
+   "chimney_mm": 4.912855,
+   "side": "front"
+  },
+  {
+   "id": "R1",
+   "pos_mm": 329.361,
+   "dia_mm": 14.748,
+   "chimney_mm": 4.983121,
+   "side": "front"
+  },
+  {
+   "id": "R2",
+   "pos_mm": 360.3055,
+   "dia_mm": 15.83968,
+   "chimney_mm": 5.135956,
+   "side": "front"
+  },
+  {
+   "id": "R3",
+   "pos_mm": 381.9577,
+   "dia_mm": 16.41403,
+   "chimney_mm": 5.216366,
+   "side": "front"
+  },
+  {
+   "id": "R4",
+   "pos_mm": 446.922,
+   "dia_mm": 18.51293,
+   "chimney_mm": 5.510212,
+   "side": "front"
+  },
+  {
+   "id": "B",
+   "pos_mm": 526.3188,
+   "dia_mm": 20.97132,
+   "chimney_mm": 5.854385,
+   "side": "front"
+  },
+  {
+   "id": "Bb",
+   "pos_mm": 622.8808,
+   "dia_mm": 24.15379,
+   "chimney_mm": 6.299933,
+   "side": "front"
+  }
+ ],
+ "exciter": {
+  "type": "staple_reed",
+  "opening_m": 0.0007386173,
+  "stiffness_pa_per_m": 13154210.0,
+  "resonance_hz": 1300.839,
+  "q": 2.318875,
+  "width_m": 0.00789043,
+  "staple_area_m2": 0,
+  "recovery": 0,
+  "cavity_cm3": 2.840886
+ },
+ "controls": {
+  "holes": [
+   {
+    "hole": "OH",
+    "octave": "high"
+   },
+   {
+    "hole": "OL",
+    "octave": "low"
+   },
+   {
+    "hole": "C2",
+    "sensors": [
+     "L1",
+     "L2"
+    ],
+    "octave": "shut"
+   },
+   {
+    "hole": "L1",
+    "sensor": "L1"
+   },
+   {
+    "hole": "L2",
+    "sensor": "L2"
+   },
+   {
+    "hole": "L3",
+    "sensor": "L3"
+   },
+   {
+    "hole": "Fs",
+    "sensors": [
+     "R1",
+     "R2",
+     "R3"
+    ]
+   },
+   {
+    "hole": "R1",
+    "sensor": "R1"
+   },
+   {
+    "hole": "R2",
+    "sensor": "R2"
+   },
+   {
+    "hole": "R3",
+    "sensor": "R3"
+   },
+   {
+    "hole": "R4",
+    "sensor": "R4"
+   },
+   {
+    "hole": "B",
+    "fixed": 1
+   },
+   {
+    "hole": "Bb",
+    "fixed": 1
+   }
+  ],
+  "breath": {
+   "unit": "closing_pressure",
+   "closing_kpa": 9.72,
+   "gate_pa": 12,
+   "pad_max": 1.25,
+   "curve": [
+    [
+     0,
+     0
+    ],
+    [
+     0.1,
+     0.47
+    ],
+    [
+     1,
+     0.6
+    ]
+   ],
+   "bands": [
+    [
+     0.47,
+     0.6,
+     "sounds"
+    ]
+   ]
+  },
+  "sax": {
+   "octave_key": "open",
+   "high_from": "L3",
+   "semitones": [
+    13,
+    12,
+    11,
+    9,
+    7,
+    6,
+    5,
+    4,
+    2,
+    0
+   ],
+   "cavity_low": [
+    1.026456,
+    0.8125929,
+    0.988033,
+    0.9989073,
+    1.003364,
+    1.001155,
+    1.110878,
+    1.012057,
+    0.9976405,
+    1.013512
+   ],
+   "cavity_high": [
+    0.9775035,
+    1.148857,
+    1.460723,
+    1.556278,
+    1.135969,
+    1.072565,
+    1.181933,
+    1.09427,
+    1.164096,
+    1.613992
+   ],
+   "onset": [
+    0.1,
+    0.05
+   ],
+   "breath": [
+    0.475,
+    0.59
+   ],
+   "breath_slope": 0.004,
+   "attack_ms": 6.9,
+   "release_ms": 17,
+   "dip": [
+    14.6,
+    0.3
+   ],
+   "rest_damp": 0.6,
+   "bend": [
+    0.06,
+    0.14
+   ],
+   "level_min": 0.16
+  }
+ },
+ "fingerings": {
+  "chart": [
+   {
+    "note": "Bb3",
+    "pattern": "xxxxxxxx-"
+   },
+   {
+    "note": "C4",
+    "pattern": "xxxxxxxo-"
+   },
+   {
+    "note": "D4",
+    "pattern": "xxxxxxoo-"
+   },
+   {
+    "note": "Eb4",
+    "pattern": "xxxxxooo-"
+   },
+   {
+    "note": "E4",
+    "pattern": "xxxxoxoo-"
+   },
+   {
+    "note": "F4",
+    "pattern": "xxxxoooo-"
+   },
+   {
+    "note": "G4",
+    "pattern": "xxxooooo-"
+   },
+   {
+    "note": "A4",
+    "pattern": "xxoooooo-"
+   },
+   {
+    "note": "Bb4",
+    "pattern": "xoxooooo-"
+   },
+   {
+    "note": "B4",
+    "pattern": "xooooooo-"
+   },
+   {
+    "note": "C5",
+    "pattern": "oxxxxxxo-"
+   },
+   {
+    "note": "D5",
+    "pattern": "oxxxxxoo-"
+   },
+   {
+    "note": "Eb5",
+    "pattern": "oxxxxooo-"
+   },
+   {
+    "note": "E5",
+    "pattern": "oxxxoxoo-"
+   },
+   {
+    "note": "F5",
+    "pattern": "oxxxoooo-"
+   },
+   {
+    "note": "G5",
+    "pattern": "oxxooooo-"
+   },
+   {
+    "note": "A5",
+    "pattern": "oxoooooo-"
+   },
+   {
+    "note": "Bb5",
+    "pattern": "ooxooooo-"
+   },
+   {
+    "note": "B5",
+    "pattern": "oooooooo-"
+   }
+  ]
+ },
+ "output": {
+  "raw_peak": 32000,
+  "target_peak": 7000,
+  "midi_center_note": 58,
+  "pitch_tracker": {
+   "fmin": 197,
+   "fmax": 1166,
+   "window": 0.007542413
+  }
+ }
+}
