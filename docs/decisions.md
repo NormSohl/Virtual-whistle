@@ -220,3 +220,4 @@ One line each: date, decision, reason.
 - 2026-12-31 (Norm: "In the whistles section i want the Copeland to be first in the row"): the Copeland card comes before the Generation D in the picker.
 - 2026-12-31 (Norm: "Let's put the bagpipes after the three hole pipes"): the Cornemuses family comes after the three-hole pipes in the picker's family row.
 - 2026-12-31 (Norm: "It should be second, in order of pitch"): the B flat soprano sax comes right after the C soprano on the web page too, as it already did in the app.
+- 2026-12-31 (Norm: "cornemuse looks bad as third instrument. Swap for shawms"): shawms are the third family in the picker and cornemuses the fourth, replacing the order decided earlier that day.
