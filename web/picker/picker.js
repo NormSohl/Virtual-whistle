@@ -59,7 +59,8 @@
   // the Copeland is the first whistle (Norm, 2026-12-31: "i want the Copeland to be first in the row")
   const ORDER = ['copeland-d', 'generation-d', 'tabor-pipe-d-kennedy', 'galoubet-a-fabre', 'tabor-pipe-d-potter',
     'shawm-treble', 'shawm-alto', 'shawm-tenor', 'shawm-bass', 'shawm-great-bass',
-    'sax-c-soprano', ...(APP.sopranos || []), 'sax-alto', 'sax-tenor', 'sax-baritone',
+    // by pitch, the same in the app and on the web page (Norm, 2026-12-31: "It should be second, in order of pitch")
+    'sax-c-soprano', 'sax-bb-soprano', 'sax-alto', 'sax-tenor', 'sax-baritone',
     'cornemuse-23-c', 'cornemuse-16-g', 'duduk-a', 'duduk-a-extended', 'willow-flute-d', 'willow-flute-c'];
 
   const idOf = (k) => Object.keys(VW_PAGE_KEYS).find((f) => VW_PAGE_KEYS[f] === k) || k;

@@ -6950,7 +6950,6 @@ if (typeof module !== 'undefined') module.exports = { VW_SENSORS, VW_ENGINE_VERS
 // pictures' sources, behind "Source" on each card. The public page doesn't have them: Norm, 2026-12-29: "I don't want
 // credits added to photos without reviewing them".
 window.VW_PICKER_APP = {
-  sopranos: ['sax-bb-soprano'],   // where it stands among the saxophones, when it is added at install
   sources: {
     'about-cornemuses': [
       'Source: cornemuse No. 30, Musée de Marzy. Les cornemuses de George Sand. Autour de Jean Sautivet, fabricant et joueur de musette dans le Berry (1796-1867), Musées de Montluçon, pp. 68-69.',
@@ -7044,7 +7043,8 @@ const PICTURES = {"cornemuse-tile":["data:image/webp;base64,UklGRpKhAQBXRUJQVlA4
   // the Copeland is the first whistle (Norm, 2026-12-31: "i want the Copeland to be first in the row")
   const ORDER = ['copeland-d', 'generation-d', 'tabor-pipe-d-kennedy', 'galoubet-a-fabre', 'tabor-pipe-d-potter',
     'shawm-treble', 'shawm-alto', 'shawm-tenor', 'shawm-bass', 'shawm-great-bass',
-    'sax-c-soprano', ...(APP.sopranos || []), 'sax-alto', 'sax-tenor', 'sax-baritone',
+    // by pitch, the same in the app and on the web page (Norm, 2026-12-31: "It should be second, in order of pitch")
+    'sax-c-soprano', 'sax-bb-soprano', 'sax-alto', 'sax-tenor', 'sax-baritone',
     'cornemuse-23-c', 'cornemuse-16-g', 'duduk-a', 'duduk-a-extended', 'willow-flute-d', 'willow-flute-c'];
 
   const idOf = (k) => Object.keys(VW_PAGE_KEYS).find((f) => VW_PAGE_KEYS[f] === k) || k;
