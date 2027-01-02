@@ -2275,12 +2275,14 @@ class VwSax {
     this.t = new Float64Array(10); this.o = new Float64Array(this.m.nh);
     this.pad = 0; this.lip = 0; this.on = false; this.oct = false; this.high = false; this.s = 0; this.h = 0; this.g = 0; this.cv = 1; this.lv = 0;
     this.n = 0; this.dipN = 0; this.fallN = 0; this.fallT = 1; this.from = 0; this.fresh = true;
+    this.growl = 0; this.growlNow = 0; this.hum = 0; this.drift = 0;
     const k = (ms) => 1 - Math.exp(-VW_SHAWM_STEP / (ms * 1e-3 * sampleRate));
     this.kA = k(this.S.attack); this.kR = k(this.S.release); this.kP = k(VW_SAX_PAD_MS); this.kL = k(VW_SAX_LEVEL_MS);
   }
   setOpenness(i, o) { if (i >= 0 && i < 9) this.t[i] = o; }
   setBreath(b) { this.pad = Math.min(1, Math.max(0, b) / this.d.padMax); }
   setLip(l) { this.lip = Number.isFinite(l) ? Math.max(-1, Math.min(1, l)) : 0; }
+  setGrowl(x) { this.growl = Number.isFinite(x) ? Math.max(0, Math.min(1, x)) : 0; }
   setWallLoss() {}
   move() {
     const S = this.S, t = this.t, u = (t[0] + t[1]) / 2, was = (this.oct ? 1 : 0) + (this.oct && this.high ? 1 : 0);
@@ -2321,6 +2323,13 @@ class VwSax {
     this.m.damp = damp;
     const r = this.R;
     this.m.setLips(r.opening, r.freqHz, r.q, this.d.reedVolume * 1e-6 * this.cv);
+    this.growlNow += (this.growl - this.growlNow) * this.kL;
+    if (this.growlNow > 0.001) {
+      const dt = VW_SHAWM_STEP / this.sampleRate;
+      this.drift += 2 * Math.PI * 4.7 * dt; if (this.drift > 2 * Math.PI) this.drift -= 2 * Math.PI;
+      this.hum += 2 * Math.PI * VW_GROWL_HZ * (1 + 0.025 * Math.sin(this.drift)) * dt; if (this.hum > 2 * Math.PI) this.hum -= 2 * Math.PI;
+      blow *= 1 + VW_GROWL_DEPTH * this.growlNow * Math.sin(this.hum);
+    }
     this.modelBreath = blow;
     this.m.setBreath(this.modelBreath);
   }
@@ -2338,6 +2347,9 @@ const VW_DIP_FALL_MS = 8;
 // the tongue lets go, so for VW_START_MS the lips go straight to their place, there is no register dip (nothing is
 // sounding to stop), and the breath reaches the reed within VW_RISE_MS instead of moving at the lips' pace.
 const VW_QUIET_PAD = 0.05, VW_QUIET_MS = 15, VW_START_MS = 30, VW_RISE_MS = 6;
+// Growl (Norm 2027-01-01): a player humming while blowing, which shakes the mouth pressure on the reed at the voice's
+// pitch. At full growl the pressure swings by VW_GROWL_DEPTH; VW_GROWL_HZ is the hum, drifting a little as a voice does.
+const VW_GROWL_HZ = 110, VW_GROWL_DEPTH = 0.3;
 
 // ---------------------------------------------------------------- drones (render/drone.py)
 // Grand bourdon: a single beating reed (an idioglot cane drone reed, estimated) on Norm's measured bass drone
@@ -3102,8 +3114,8 @@ const nHoles = () => VW_INSTRUMENTS[inst].holes;
 let breath = 0;
 let ctx = null, node = null, sp = null;
 // Duduk only: thumb and bell sensors are played (1 = covered), and the lip (-1..1) bends the reed.
-let thumb = 1, bellCov = 1, lip = 0, lipSlider = 0, lipTilt = 0;
-const isReed = () => !!VW_INSTRUMENTS[inst].reed;
+let thumb = 1, bellCov = 1, lip = 0, lipSlider = 0, lipTilt = 0, growl = 0;
+const isSax = () => !!(VW_INSTRUMENTS[inst] && VW_INSTRUMENTS[inst].lipKind === 'sax'), isReed = () => !!VW_INSTRUMENTS[inst].reed;
 // Three-hole pipe (a whistle engine with a thumb hole): VW_INSTRUMENTS[inst].sensors names the WARBL sensor of each
 // model hole in bore order ('T' the thumb), and its pipeChart [note, thumb-L1-L2 pattern, breath band] its notes.
 const isPipe = () => !!VW_INSTRUMENTS[inst].sensors;
@@ -3395,7 +3407,7 @@ class WhistleProc extends AudioWorkletProcessor {
     this.factor = Math.max(1, Math.round(96000 / sampleRate));
     this.w = new VwWhistle(vwGenerationD(), { sampleRate: sampleRate * this.factor });
     this.tHoles = [0,0,0,0,0,0,1,0,0,0,0,0]; this.cHoles = [0,0,0,0,0,0,1,0,0,0,0,0];   // up to 12 holes (duduk: 10)
-    this.tBreath = 0; this.cBreath = 0; this.lip = 0;
+    this.tBreath = 0; this.cBreath = 0; this.lip = 0; this.growl = 0;
     this.tFoot = 1; this.cFoot = 1;   // the foot's openness (willow flute; 1 = open, every other instrument)
     // Plain MIDI keys (web/midi-keys.js) bend the sound by reading it faster or slower; 1 = straight through.
     this.ratio = 1; this.shift = new VwShift(); this.kS = 1 - Math.exp(-1 / (0.003 * sampleRate)); this.fSteps = null;
@@ -3427,7 +3439,7 @@ class WhistleProc extends AudioWorkletProcessor {
         this.tr = new VwPitchTracker(sampleRate, VW_INSTRUMENTS[e.data.inst].tracker || {});
         return;
       }
-      this.tHoles = e.data.holes; this.tBreath = e.data.breath; this.lip = e.data.lip || 0; this.ratio = e.data.ratio || 1;
+      this.tHoles = e.data.holes; this.tBreath = e.data.breath; this.lip = e.data.lip || 0; this.growl = e.data.growl || 0; this.ratio = e.data.ratio || 1;
       this.tFoot = e.data.foot === undefined ? 1 : e.data.foot;
       this.droneCfg = e.data.drone || null; if (this.w.setDrone) this.w.setDrone(this.droneCfg);
     };
@@ -3475,6 +3487,7 @@ class WhistleProc extends AudioWorkletProcessor {
     this.cBreath += Math.abs(db) <= bs ? db : Math.sign(db) * bs;
     this.w.setBreath(this.cBreath);
     if (this.w.setLip) this.w.setLip(this.lip);
+    if (this.w.setGrowl) this.w.setGrowl(this.growl);
     for (let k = 0; k < n; k++) {
       this.shift.step(this, this.ratio, this.kS);
       this.lin[k] = this.shift.dry;
@@ -3499,13 +3512,13 @@ registerProcessor('whistle', WhistleProc);
 `;
 
 // The model wants openness (1 - cover), in its own hole order.
-function message() { return { holes: isReed() ? dudukOpen() : isPipe() ? pipeOpen() : holes.map((h) => 1 - h), breath, lip, drone: droneCfg(), foot: 1 - footCover(), ratio: keyDrive ? keyRatio : 1 }; }
+function message() { return { holes: isReed() ? dudukOpen() : isPipe() ? pipeOpen() : holes.map((h) => 1 - h), breath, lip, growl, drone: droneCfg(), foot: 1 - footCover(), ratio: keyDrive ? keyRatio : 1 }; }
 // seq: the WARBL stream sample this comes from (the app times the page's path by it); otherwise the send
 // time, for touch.
 function send(seq) {
   const m = message();
   if (node) node.port.postMessage(m); if (sp) sp.target = m;
-  if (nativeOn()) nativePost(Object.assign({ op: 'ctl', holes: hasFoot() ? m.holes.concat([m.foot]) : m.holes, breath: m.breath, lip: m.lip || 0, drone: m.drone, ratio: m.ratio }, seq === undefined ? { t: Date.now() } : { seq }));
+  if (nativeOn()) nativePost(Object.assign({ op: 'ctl', holes: hasFoot() ? m.holes.concat([m.foot]) : m.holes, breath: m.breath, lip: m.lip || 0, growl: m.growl || 0, drone: m.drone, ratio: m.ratio }, seq === undefined ? { t: Date.now() } : { seq }));
 }
 
 // ---------------------------------------------------------------- Instrument data (iPad app)
@@ -3725,6 +3738,7 @@ async function start() {
         const f = vwFingerSteps(ctx.sampleRate * factor), d0 = sp.target.breath - cur.breath, s = 32 / (0.008 * ctx.sampleRate) * Math.max(0.3, d0 > 0 ? sp.target.breath : cur.breath);
         const d = sp.target.breath - cur.breath; cur.breath += Math.abs(d) <= s ? d : Math.sign(d) * s; w.setBreath(cur.breath);
         if (w.setLip) w.setLip(sp.target.lip);
+        if (w.setGrowl) w.setGrowl(sp.target.growl || 0);
         if (w.setDrone) w.setDrone(sp.target.drone || null);
         const src = { sv: 0, sd: 0, sample: () => {
           let a = 0, dry = 0;
@@ -4380,6 +4394,9 @@ const PREF_KEY = 'vw.midiOut';
 // points when MIDI out is turned on or Center is pressed. Bell: 0 open .. 127 covered (calibrated coverage).
 const MOTION_SPAN = 45;
 const LIP_SPAN = 30;   // degrees of tilt for the full duduk lip bend
+// Sax growl (Norm 2027-01-01, "controlled by extreme tilt"): raising the end well past the playing position starts it at
+// GROWL_FROM degrees above the centre, and it is full at GROWL_FULL.
+const GROWL_FROM = 35, GROWL_FULL = 55;
 let lipSrc = 'tilt';
 // Lip = slider + tilt, clamped. The slider springs back to the middle when released.
 function setLip() {
@@ -4455,6 +4472,9 @@ function onMotion(msg, bell) {
     lipTilt = Math.max(-1, Math.min(1, lipSrc === 'tilt-inv' ? -t : t));
     setLip();
   }
+  const raised = isSax() ? wrap180(a.y - motionZero.y) : 0;
+  const g = Math.max(0, Math.min(1, (raised - GROWL_FROM) / (GROWL_FULL - GROWL_FROM)));
+  if (g !== growl && (Math.abs(g - growl) > 0.02 || g === 0 || g === 1)) { growl = g; send(); }
   const v = {};
   for (const k of ['x', 'y', 'r', 'b']) {
     if (k === 'b') { if (bell === null) continue; v.b = Math.round((bellInvert ? 1 - bell : bell) * 127); }
@@ -4486,7 +4506,7 @@ for (const sel of document.querySelectorAll('.motion select')) {
     motionCc[k] = sel.value; motionLast[k] = -1; savePrefs();
   });
 }
-const centerMotion = () => { motionZero = null; lipZero = null; zeroToSave = true; motionLast = { x: -1, y: -1, r: -1, b: -1 }; lipTilt = 0; setLip(); };
+const centerMotion = () => { motionZero = null; lipZero = null; zeroToSave = true; motionLast = { x: -1, y: -1, r: -1, b: -1 }; lipTilt = 0; growl = 0; setLip(); };
 document.getElementById('motionCenterBtn').addEventListener('click', centerMotion);
 document.getElementById('lipCenterBtn').addEventListener('click', centerMotion);   // Norm 2026-12-04
 const bellInvertEl = document.getElementById('bellInvert');
@@ -6230,12 +6250,14 @@ class VwSax {
     this.t = new Float64Array(10); this.o = new Float64Array(this.m.nh);
     this.pad = 0; this.lip = 0; this.on = false; this.oct = false; this.high = false; this.s = 0; this.h = 0; this.g = 0; this.cv = 1; this.lv = 0;
     this.n = 0; this.dipN = 0; this.fallN = 0; this.fallT = 1; this.from = 0; this.fresh = true;
+    this.growl = 0; this.growlNow = 0; this.hum = 0; this.drift = 0;
     const k = (ms) => 1 - Math.exp(-VW_SHAWM_STEP / (ms * 1e-3 * sampleRate));
     this.kA = k(this.S.attack); this.kR = k(this.S.release); this.kP = k(VW_SAX_PAD_MS); this.kL = k(VW_SAX_LEVEL_MS);
   }
   setOpenness(i, o) { if (i >= 0 && i < 9) this.t[i] = o; }
   setBreath(b) { this.pad = Math.min(1, Math.max(0, b) / this.d.padMax); }
   setLip(l) { this.lip = Number.isFinite(l) ? Math.max(-1, Math.min(1, l)) : 0; }
+  setGrowl(x) { this.growl = Number.isFinite(x) ? Math.max(0, Math.min(1, x)) : 0; }
   setWallLoss() {}
   move() {
     const S = this.S, t = this.t, u = (t[0] + t[1]) / 2, was = (this.oct ? 1 : 0) + (this.oct && this.high ? 1 : 0);
@@ -6276,6 +6298,13 @@ class VwSax {
     this.m.damp = damp;
     const r = this.R;
     this.m.setLips(r.opening, r.freqHz, r.q, this.d.reedVolume * 1e-6 * this.cv);
+    this.growlNow += (this.growl - this.growlNow) * this.kL;
+    if (this.growlNow > 0.001) {
+      const dt = VW_SHAWM_STEP / this.sampleRate;
+      this.drift += 2 * Math.PI * 4.7 * dt; if (this.drift > 2 * Math.PI) this.drift -= 2 * Math.PI;
+      this.hum += 2 * Math.PI * VW_GROWL_HZ * (1 + 0.025 * Math.sin(this.drift)) * dt; if (this.hum > 2 * Math.PI) this.hum -= 2 * Math.PI;
+      blow *= 1 + VW_GROWL_DEPTH * this.growlNow * Math.sin(this.hum);
+    }
     this.modelBreath = blow;
     this.m.setBreath(this.modelBreath);
   }
@@ -6293,6 +6322,9 @@ const VW_DIP_FALL_MS = 8;
 // the tongue lets go, so for VW_START_MS the lips go straight to their place, there is no register dip (nothing is
 // sounding to stop), and the breath reaches the reed within VW_RISE_MS instead of moving at the lips' pace.
 const VW_QUIET_PAD = 0.05, VW_QUIET_MS = 15, VW_START_MS = 30, VW_RISE_MS = 6;
+// Growl (Norm 2027-01-01): a player humming while blowing, which shakes the mouth pressure on the reed at the voice's
+// pitch. At full growl the pressure swings by VW_GROWL_DEPTH; VW_GROWL_HZ is the hum, drifting a little as a voice does.
+const VW_GROWL_HZ = 110, VW_GROWL_DEPTH = 0.3;
 
 // ---------------------------------------------------------------- drones (render/drone.py)
 // Grand bourdon: a single beating reed (an idioglot cane drone reed, estimated) on Norm's measured bass drone
