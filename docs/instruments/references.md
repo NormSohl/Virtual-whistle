@@ -124,7 +124,7 @@ Almeida, A., Vergez, C., and Caussé, R. (2007), "Quasistatic nonlinear characte
 
 ## swayne
 
-Jon Swayne's [fingering charts](https://www.jonswayne.com/resources)
+Jon Swayne's [fingering charts](https://www.jonswayne.com/resources).
 
 ## cchanter
 
@@ -160,7 +160,7 @@ Praetorius, plate XI no. 3, with the bore and holes of Musical Instruments Museu
 
 ## alto-fittings
 
-Fontanelle patterns after no. 2325. Pirouette by Norman Sohl.
+Fontanelle patterns after Musical Instruments Museum, Brussels, no. 2325. Pirouette by Norman Sohl.
 
 ## tenor-source
 
@@ -168,11 +168,11 @@ A modern Moeck-Steinkopf tenor, from a drawing in a private source, scaled to th
 
 ## bass-source
 
-Nuremberg, no. MI 97, from a measured drawing in a private source, with a crook scaled from Prague no. 480. Picture: Praetorius, plate XI, with finger holes after MI 97.
+Germanisches Nationalmuseum, Nuremberg, no. MI 97, from a measured drawing in a private source, with a crook scaled from Prague no. 480. Picture: Praetorius, plate XI, with finger holes after MI 97.
 
 ## great-bass-source
 
-Our estimate: the bass made larger, near the length of the great bass in Prague, no. 480. Picture: the bass enlarged to the length Praetorius gives.
+Our estimate: the bass shawm (Germanisches Nationalmuseum, Nuremberg, no. MI 97) made larger, near the length of the great bass in Prague, no. 480. Picture: the bass enlarged to the length Praetorius gives.
 
 ## talbot
 
@@ -192,7 +192,7 @@ van der Most, *FoMRHI* Comm. 119.
 
 ## tuning1980
 
-A 1980 tuning chart for the Brussels shawm no. 2323.
+A 1980 tuning chart for the shawm no. 2323 in the Musical Instruments Museum, Brussels.
 
 ## chen2009
 

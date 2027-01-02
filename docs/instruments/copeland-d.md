@@ -11,7 +11,7 @@ The instrument is a pennywhistle tuned in D with the same standard fingering as 
 
 ## Differences from the real instrument
 
-**Close to:** Pretty close to the real Copeland, the warbl provides all the fingerholes holes needed to emulate the instrument. The model is based on measurements and recordings from the real instrument. **Differs:** parts of the bore and window were adjusted to fit the recording, and the air jet is the same as the Generation D model. Some notes are off compared to the recording: in the low octave C♯ is about 50 cents sharp, and E, F♯ and A are about 20 to 25 cents flat, in order to bring the instrument into better tune.
+**Close to:** pretty close to the real Copeland. The WARBL provides all the finger holes needed to emulate the instrument. The model is based on measurements and recordings from the real instrument. **Differs:** parts of the bore and window were adjusted to fit the recording, and the air jet is the same as in the Generation D model. Some notes are off compared to the recording: in the low octave C♯ is about 50 cents sharp, and E, F♯ and A are about 20 to 25 cents flat, in order to bring the instrument into better tune.
 
 ## Sources
 
