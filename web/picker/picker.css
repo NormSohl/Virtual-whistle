@@ -67,6 +67,15 @@ body.vw-wait .wrap > :not(header) { visibility: hidden; }
   font-size: 1rem; font-weight: 600; text-underline-offset: 2px; }
 #vwPicker .vp-bar .vp-page { display: table; padding: 10px 0 4px; }
 #vwPicker .vp-srcbtn { align-self: flex-start; background: none; border: 0; padding: 6px 0; color: var(--covered); font-size: 0.95rem; font-weight: 600; }
+/* How to play, Differences and Sources; a card with one open gives its words more room */
+#vwPicker .vp-card.vp-reading .vp-words { width: 340px; }
+#vwPicker .vp-words .vp-srcbtn, #vwPicker .vp-bartext .vp-srcbtn { display: block; text-align: left; }
+#vwPicker .vp-text { display: flex; flex-direction: column; gap: 8px; font-size: 0.95rem; line-height: 1.35; overflow-wrap: anywhere; }
+#vwPicker .vp-text[hidden] { display: none; }
+#vwPicker .vp-text ul { margin: 0; padding-left: 1.1em; display: flex; flex-direction: column; gap: 6px; }
+#vwPicker .vp-text h4 { margin: 4px 0 0; font-size: 1rem; }
+#vwPicker .vp-text a { color: var(--covered); }
+#vwPicker .vp-bartext .vp-text { padding-bottom: 6px; max-width: 70ch; }
 #vwPicker .vp-play { display: flex; flex-direction: column; gap: 8px; }
 #vwPicker .vp-play button { min-height: 46px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); font-size: 1.05rem; font-weight: 600; }
 #vwPicker .vp-play button[aria-pressed="true"] { background: var(--covered); border-color: var(--covered); color: var(--bg); }
@@ -164,7 +173,7 @@ body.vw-picker #newBar, body.vw-picker label.field.inst { display: none !importa
   #vwPicker .vp-pics { width: 100%; justify-content: center; }
   #vwPicker .vp-pics .vp-pic { height: var(--vp-shot); flex: 0 1 auto; min-width: 0; }
   #vwPicker .vp-pics img { height: var(--vp-shot); max-width: 100%; object-fit: contain; }
-  #vwPicker .vp-words { width: 100%; overflow-y: visible; }
+  #vwPicker .vp-words, #vwPicker .vp-card.vp-reading .vp-words { width: 100%; overflow-y: visible; }
   #vwPicker h3 { font-size: 1.2rem; }
   /* The folded bar: the breath bar at the left for one thumb, the words beside it, Back in the corner. The picture gives
      way, so that the breath bar and the holes under it are on the screen together. */
