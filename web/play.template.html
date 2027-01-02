@@ -378,19 +378,20 @@ select:focus-visible { outline: 3px solid var(--covered); outline-offset: 2px; }
 /*__MODEL__*/
 
 // ---------------------------------------------------------------- data
-// Register map (breath as fraction of 1500 Pa) from docs/results/2026-11-01-octave-break.md.
+// Register map (breath as fraction of 1500 Pa) from docs/results/2026-11-01-octave-break.md; the breaks of the low
+// notes raised with the jet ramp (2027-01-01, engine 1.14.0).
 const REG = {
-  'xxxxxx': [[0.05, 0.15], [0.20, 0.50]],
-  'xxxxxo': [[0.10, 0.20], [0.25, 0.60]],
-  'xxxxoo': [[0.10, 0.25], [0.30, 0.80]],
-  'xxxooo': [[0.10, 0.25], [0.30, 0.90]],
-  'xxoooo': [[0.10, 0.35], [0.40, 1.10]],
+  'xxxxxx': [[0.05, 0.20], [0.27, 0.68]],
+  'xxxxxo': [[0.10, 0.25], [0.31, 0.75]],
+  'xxxxoo': [[0.10, 0.29], [0.35, 0.94]],
+  'xxxooo': [[0.10, 0.29], [0.34, 1.03]],
+  'xxoooo': [[0.10, 0.37], [0.43, 1.18]],
   'xooooo': [[0.15, 0.45], [0.50, 1.25]],
   'oooooo': [[0.15, 0.50], [0.55, 1.25]],
   'oxxxxx': [null, [0.25, 0.60]],
   // Low C (R4 closed) on the low C instrument: measured with tongued starts in the real-time engine,
   // docs/results/2026-11-30-generation-d-low-c.md.
-  'xxxxxxx': [[0.05, 0.12], [0.14, 0.44]],
+  'xxxxxxx': [[0.05, 0.17], [0.20, 0.61]],
 };
 const NOTES = [
   ['D', 'xxxxxx'], ['E', 'xxxxxo'], ['F#', 'xxxxoo'], ['G', 'xxxooo'],

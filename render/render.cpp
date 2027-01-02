@@ -175,6 +175,18 @@ int main(int argc, char** argv) {
     s.jetPolesOnDeflection = int(get("jet_poles_on_deflection", s.jetPolesOnDeflection));
     s.jetPostRatio = float(get("jet_post_ratio", s.jetPostRatio));
     s.outputFlow = get("output_flow", 0) != 0;
+    s.jetEdge = float(get("jet_edge", s.jetEdge));
+    s.jetEdgeSkew = float(get("jet_edge_skew", s.jetEdgeSkew));
+    s.jetEdgeHz = float(get("jet_edge_hz", s.jetEdgeHz));
+    s.jetHiss = float(get("jet_hiss", s.jetHiss));
+    s.jetHissHz = float(get("jet_hiss_hz", s.jetHissHz));
+    s.jetRampLo = float(get("jet_ramp_lo", s.jetRampLo));
+    s.jetRampHi = float(get("jet_ramp_hi", s.jetRampHi));
+    for (int i = 0; i < 7; ++i) {   // jet_ramp0..6: by fingers down
+        char key[16];
+        std::snprintf(key, sizeof key, "jet_ramp%d", i);
+        s.jetRamp[i] = float(get(key, s.jetRamp[i]));
+    }
 
     int nCols = 0;
     auto rows = readControl(argv[2], nCols);

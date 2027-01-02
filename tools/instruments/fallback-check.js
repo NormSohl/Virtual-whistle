@@ -37,7 +37,7 @@ rejected('not instrument files', [null, 'junk', {}, { format: 'vw-instrument' }]
 { const f = copy('tabor-pipe-d-potter'); delete f.fingerings.chart[2].breath_band; rejected('a pipe note with no breath band', [f], /bad breath band for F#6/); }
 { const f = copy('duduk-a'); f.controls.lip = null; rejected('a file that does not build', [f], /does not build/); }
 {
-  const f = copy('generation-d'); f.version = '2027.01.01'; f.meta.name = 'Generation D (updated)';
+  const f = copy('generation-d'); f.version = '2099.01.01'; f.meta.name = 'Generation D (updated)';
   const { target, r } = install([f]);
   say(r.used.generationD === 'extra' && target.generationD.name === 'Generation D (updated)' && !r.problems.length && Object.keys(target).join() === KEYS.join(),
     'a good updated file replaces the bundled one, same menu place');

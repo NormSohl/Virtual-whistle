@@ -686,8 +686,15 @@ void vw_engine_flue_param(vw_engine* e, const char* name, double v) {
         {"wallLoss", &e->s.wallLoss}, {"fingerLoss", &e->s.fingerLoss}, {"breathOffset", &e->s.breathOffset}, {"breathStart", &e->s.breathStart}, {"breathFrom", &e->s.breathFrom},
         {"breathLin", &e->s.breathLin}, {"breathQuad", &e->s.breathQuad}, {"jetOnset", &e->s.jetOnset},
         {"jetPostRatio", &e->s.jetPostRatio},   // Generation D's refit jet (2026-12-19)
+        {"jetEdge", &e->s.jetEdge}, {"jetEdgeSkew", &e->s.jetEdgeSkew}, {"jetEdgeHz", &e->s.jetEdgeHz},   // the Copeland's
+        {"jetHiss", &e->s.jetHiss}, {"jetHissHz", &e->s.jetHissHz},                                       // voice (2026-12-31)
+        {"jetRampLo", &e->s.jetRampLo}, {"jetRampHi", &e->s.jetRampHi},   // each note's break (2027-01-01)
     };
     for (auto& x : floats) if (std::strcmp(name, x.k) == 0) { *x.p = f; return; }
+    if (std::strncmp(name, "jetRamp", 7) == 0 && name[7] >= '0' && name[7] <= '6' && !name[8]) {   // by fingers down
+        e->s.jetRamp[name[7] - '0'] = f;
+        return;
+    }
     if ((std::strncmp(name, "profileX", 8) == 0 || std::strncmp(name, "profileR", 8) == 0) && name[8] >= '0' && name[8] <= '9') {
         const int i = std::atoi(name + 8);   // a conical bore's profile point (2026-12-31)
         if (i >= 0 && i < vw::kMaxProfile) {

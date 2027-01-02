@@ -93,6 +93,8 @@ Object.assign(global, m);
 const f = require('./data/instruments/generation-d.json');
 const cone = JSON.parse(JSON.stringify(f));
 cone.bore.profile_mm = [[0, 13], [70, 13], [263.4, 10]];
+cone.engine.min_engine = '1.6.0';
+delete cone.exciter.jet_ramp; delete cone.exciter.jet_ramp_pa;   // which need 1.14.0
 const old = l.vwCheckInstrument(cone);
 cone.engine.min_engine = '1.12.0'; cone.schema_version = '0.2.15';
 const now = l.vwCheckInstrument(cone);

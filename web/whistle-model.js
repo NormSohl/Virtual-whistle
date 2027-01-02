@@ -122,6 +122,17 @@ const VW_DEFAULT_SETTINGS = {
                      // far below the note, so the jet follows the integral of the window flow, its displacement (Fletcher),
                      // and the split flow keeps its harmonics up to the post poles.
   outputFlow: false,   // true: the sound is the rate of change of the flow out of the window (Generation D, 2026-12-19)
+  // The jet's own sound, radiated from the window beside the bore's tone (2026-12-31, the Copeland: Norm, "the tone is not
+  // particularly whistley"). Both are added to what is heard only, never to what runs down the bore, so they can't change
+  // which register a note takes, its pitch or how it starts. 0: none. Needs outputFlow.
+  jetEdge: 0,   // strength of the jet's flapping across the labium, heard directly
+  jetEdgeSkew: 0,   // where the edge sits in the jet's swing, as a fraction of the swing: unequal halves give even harmonics
+  jetEdgeHz: 2000,   // its two-pole lowpass
+  jetHiss: 0,   // breath noise: the jet's turbulence on the edge, its strength going with the mouth pressure
+  jetHissHz: 4000,   // its one-pole lowpass
+  jetRamp: null,     // engine 1.14.0: the jet delay's factor by fingers down (0 to 6), so each note breaks at its own breath
+  jetRampLo: 80,     // model Pa: at or below this the factor is 1, so soft notes speak as they did,
+  jetRampHi: 240,    // and from this on it is the whole factor
 };
 
 const VW_MAX_HOLES = 9;
@@ -240,13 +251,32 @@ class VwWhistle {
     this.jetLpCoef = 1 - Math.exp(-2 * Math.PI * S.jetCutoffHz / S.sampleRate);
     this.lastTopOut = 0; this.lastSplit = 0; this.lastUjet = 0; this.lastBreathForLp = -1; this.jdSmooth = 2000;
     this.noise = 22222 >>> 0;
+    // the jet's own sound (jetEdge, jetHiss): its swing's size, filters, and its own noise, so that an instrument without
+    // them is unchanged sample for sample
+    this.swing = 0; this.swingDecay = Math.exp(-1 / (0.005 * S.sampleRate));
+    this.edgeLp = 0; this.edgeLp2 = 0; this.lastEdge = 0; this.hissNoise = 97531 >>> 0; this.hiss = 0;
+    const onePole = (hz) => 1 - Math.exp(-2 * Math.PI * Math.min(hz, 0.45 * S.sampleRate) / S.sampleRate);
+    this.edgeCoef = onePole(S.jetEdgeHz); this.hissCoef = onePole(S.jetHissHz);
     this.rOut = new Float64Array(this.ns); this.lOut = new Float64Array(this.ns);
     this.segLen = []; for (let k = 0; k < this.ns; k++) this.segLen.push(nodes[k + 1] - nodes[k]);
     this.wallR = Array.from({ length: this.ns }, () => new VwOnePole());
     this.wallL = Array.from({ length: this.ns }, () => new VwOnePole());
     this.setWallLoss(S.wallLoss);
     this.designWindow(); this.designFoot();
+    this.rampTo = this.rampFor();   // for a pipe with no finger holes (the willow flute)
     for (let i = 0; i < this.nh; i++) this.setOpenness(i, 0, true);
+    this.ramp = this.rampTo; this.rampCoef = 1 - Math.exp(-1 / (0.008 * S.sampleRate));
+  }
+
+  // jetRamp (engine 1.14.0): the factor for this many fingers down, counted from the top hole without a gap (a half hole
+  // counts half), so a vented D' (top hole open) keeps factor 1.
+  rampFor() {
+    const t = this.s.jetRamp;
+    if (!t) return 1;
+    let down = 0, run = 1;
+    for (let i = 0; i < Math.min(6, this.nh); i++) { run *= 1 - this.open[i]; down += run; }
+    const k = Math.min(Math.floor(down), t.length - 2);
+    return t[k] + (t[k + 1] - t[k]) * Math.min(1, down - k);
   }
 
   setOpenness(i, o, force = false) {
@@ -255,6 +285,7 @@ class VwWhistle {
     if (!force && Math.abs(o - this.open[i]) < 1e-4) return;
     this.open[i] = o;
     this.designHole(i);
+    this.rampTo = this.rampFor();
   }
 
   setBreath(b) {
@@ -324,6 +355,14 @@ class VwWhistle {
     jd = jd < 2 ? 2 : (jd > 2000 ? 2000 : jd);
     if (jd > this.jdSmooth + S.jetDelayRise) jd = this.jdSmooth + S.jetDelayRise;   // see C++
     this.jdSmooth = jd;
+    if (this.ramp !== this.rampTo) {   // jetRamp: eased over a few ms, so a fingering change does not click
+      this.ramp += this.rampCoef * (this.rampTo - this.ramp);
+      if (Math.abs(this.rampTo - this.ramp) < 1e-6) this.ramp = this.rampTo;
+    }
+    if (this.ramp !== 1) {   // in full only from jetRampHi up, so the softest notes speak as before
+      const a = Math.min(1, Math.max(0, (pressurePa - S.jetRampLo) / (S.jetRampHi - S.jetRampLo)));
+      jd = Math.min(2000, jd * (1 + (this.ramp - 1) * a));
+    }
 
     const u = ujet > 0.5 ? ujet : 0.5;
     const vWin = this.vWinDc.process(this.lastTopOut - aTop);
@@ -397,7 +436,23 @@ class VwWhistle {
       // pressure hid every harmonic that falls on a resonance (Generation D's even harmonics, 2026-12-19). Scaled by the
       // window plug's inertance (tauRad) so it reads in the units of the window pressure.
       const q = aTop - pTopOut;
-      pWin = this.tauRad * fs * (q - this.lastQOut); this.lastQOut = q;
+      let qOut = q;
+      if (S.jetEdge !== 0) {
+        const a = Math.abs(eta);
+        this.swing = a > this.swing ? a : this.swing * this.swingDecay;
+        // the flow on the pipe's side of the edge, following the jet's swing; the edge is jetEdgeSkew of a swing off centre
+        const side = this.swing > 1e-9 ? Math.tanh(4 * (eta / this.swing + S.jetEdgeSkew)) : 0;
+        const edge = S.jetEdge * ujet * side;
+        this.edgeLp += this.edgeCoef * (edge - this.edgeLp);
+        this.edgeLp2 += this.edgeCoef * (this.edgeLp - this.edgeLp2);
+        qOut -= this.edgeLp2;
+      }
+      pWin = this.tauRad * fs * (qOut - this.lastQOut); this.lastQOut = qOut;
+    }
+    if (S.jetHiss > 0) {
+      let n = this.hissNoise; n ^= n << 13; n >>>= 0; n ^= n >>> 17; n ^= n << 5; n >>>= 0; this.hissNoise = n;
+      this.hiss += this.hissCoef * (n * (2 / 4294967295) - 1 - this.hiss);
+      pWin += S.jetHiss * pressurePa * this.hiss;
     }
     const out = this.dc.process(S.outputPressure ? pWin : pWin - this.lastWin);
     this.lastWin = pWin;
@@ -521,7 +576,10 @@ const VW_PRESETS = {
 // The jet's onset kick (jetOnset 1, the F dU part of the split flow's change, as the three-hole pipes) starts each note: the
 // refit jet runs much closer to its threshold, and without it a low D from silence took seconds to grow out of the noise.
 const VW_GENERATION_D_SETTINGS = { jetPolesOnDeflection: 1, jetPostRatio: 38.3, outputFlow: true, outputPressure: true, jetOnset: 1,
-  jetReflection: 0.0208, jetOffset: 0.665, jetGain: -921, jetStrouhal: 0.0131, jetRatio: 0.855 };
+  jetReflection: 0.0208, jetOffset: 0.665, jetGain: -921, jetStrouhal: 0.0131, jetRatio: 0.855,
+  // Norm, 2027-01-01: the low notes broke too easily. By fingers down: C# and B as before, then each lower note needs more
+  // breath to break (jet delay times this), D about 1.35 times what it did.
+  jetRamp: [1, 1, 1.04, 1.09, 1.11, 1.16, 1.23] };
 const VW_GENERATION_D_RAW_PEAK = 133000;   // raw peak over the chart (was 1100 as the window pressure's rate of change)
 
 // Generation D extended with a low C hole for the R4 little finger (hole 7, open by default; closing it plays a
@@ -557,7 +615,11 @@ function vwCopelandD() {
     profile: t.profile.map(([x, d]) => [x / 1000, d / 2 / 1000]),
   };
 }
-const VW_COPELAND_D_RAW_PEAK = 147000;   // Generation D's 133000 x the two raw peaks over the chart in one harness (1.11)
+// The Copeland's own voice (2026-12-31, Norm: "the tone is not particularly whistley"): the jet's edge tone and breath
+// noise, radiated beside the bore's tone (jetEdge, jetHiss above), fitted to the harmonics and noise in his recording.
+// What runs down the bore is untouched, so pitch, registers and attack are as with Generation D's jet.
+const VW_COPELAND_D_VOICE = { jetEdge: 3400, jetEdgeSkew: 0.22, jetEdgeHz: 1800, jetHiss: 22.5, jetHissHz: 2600 };
+const VW_COPELAND_D_RAW_PEAK = 208000;   // 147000 before the jet's own sound, times its rise in average level (1.41), so it is no louder
 
 // Ivory tabor pipe in D by Potter, English fingering (three-hole pipe; Norm 2026-12-14). Sized from photographs of
 // the Potter ivory pipe in the Library of Congress (Dayton C. Miller Collection, DCM 1339): front holes 41.1 and
@@ -743,7 +805,8 @@ const VW_TABOR_KENNEDY_MEASURED_CHART = [
 const VW_INSTRUMENTS = {
   generationD: { name: 'Generation D', geometry: vwGenerationD, holes: 6, settings: VW_GENERATION_D_SETTINGS, rawGain: 1100 / VW_GENERATION_D_RAW_PEAK },
   generationDLowC: { name: 'Generation D + low C (R4)', geometry: vwGenerationDLowC, holes: 7, settings: VW_GENERATION_D_SETTINGS, rawGain: 1100 / VW_GENERATION_D_RAW_PEAK },
-  copelandD: { name: 'Copeland D', geometry: vwCopelandD, holes: 6, settings: VW_GENERATION_D_SETTINGS, rawGain: 1100 / VW_COPELAND_D_RAW_PEAK },
+  copelandD: { name: 'Copeland D', geometry: vwCopelandD, holes: 6, settings: Object.assign({}, VW_GENERATION_D_SETTINGS, VW_COPELAND_D_VOICE),
+    rawGain: 1100 / VW_COPELAND_D_RAW_PEAK },
   taborPipeD: { name: 'Ivory tabor pipe in D, by Potter (English fingering)', geometry: vwTaborPipeD, holes: 2,
     sensors: ['T', 'L1', 'L2'], pipeChart: VW_TABOR_D_CHART, settings: VW_TABOR_D_SETTINGS, ownVoice: true,
     rawGain: 1100 / VW_TABOR_D_RAW_PEAK, midiNote: 93, tracker: { fmin: 900, fmax: 4000 } },
@@ -803,6 +866,7 @@ function vwNativeSpec(mode, inst = 'generationD') {
   const holes = g.holePos.map((x, i) => [x, g.holeRadius[i], g.chimney[i]]);
   // A conical bore (engine 1.12.0): its profile's points.
   if (vwTapered(g)) g.profile.forEach(([x, r], i) => { params['profileX' + i] = x; params['profileR' + i] = r; });
+  if (s.jetRamp) s.jetRamp.forEach((v, i) => { params['jetRamp' + i] = v; });
   // A pipe: the WARBL sensor of each hole (0 thumb, 1-7 L1-R4), so the app can finger it from the WARBL itself.
   if (e.sensors) e.sensors.forEach((sn, i) => { params['sensor' + i] = ['T', 'L1', 'L2', 'L3', 'R1', 'R2', 'R3', 'R4'].indexOf(sn); });
   // A stopped foot (the willow flute): its sensor (8 the bell) and the curve from its coverage to the finger's cover.
@@ -816,4 +880,4 @@ function vwNativeSpec(mode, inst = 'generationD') {
   return { params, holes, rawGain, wall: mode === 'release' && !e.ownVoice ? 1 : 0, wallScale: 1 };
 }
 
-if (typeof module !== 'undefined') module.exports = { VW_COPELAND_D, VW_COPELAND_D_RAW_PEAK, vwCopelandD, VW_TAPER_STEP, VW_MAX_SEGMENTS, vwRadiusAt, vwTaperNodes, VW_GENERATION_D_SETTINGS, VW_GENERATION_D_RAW_PEAK, VW_WILLOW_C, VW_WILLOW_C_SETTINGS, VW_WILLOW_C_RAW_PEAK, VW_WILLOW_C_CHART, vwWillowFluteC, VW_WILLOW_D, VW_WILLOW_D_SETTINGS, VW_WILLOW_D_RAW_PEAK, VW_WILLOW_FOOT_CURVE, VW_WILLOW_D_CHART, vwWillowFluteD, VW_FOOT_SEAL, VW_FOOT_ABSORB, VW_FOOT_RAMP_MS, VW_FOOT_HOLD_MS, VW_TABOR_D, VW_TABOR_D_SETTINGS, VW_TABOR_D_RAW_PEAK, VW_TABOR_D_CHART, vwTaborPipeD, VW_TABOR_KENNEDY, VW_TABOR_KENNEDY_SETTINGS, VW_TABOR_KENNEDY_RAW_PEAK, VW_TABOR_KENNEDY_CHART, vwTaborPipeKennedy, VW_GALOUBET_FABRE, VW_GALOUBET_FABRE_SETTINGS, VW_GALOUBET_FABRE_RAW_PEAK, VW_GALOUBET_FABRE_CHART, vwGaloubetFabre, VW_GALOUBET_FABRE_MEASURED, VW_GALOUBET_FABRE_MEASURED_RAW_PEAK, VW_GALOUBET_FABRE_MEASURED_CHART, vwGaloubetFabreMeasured, VW_TABOR_KENNEDY_MEASURED, VW_TABOR_KENNEDY_MEASURED_RAW_PEAK, VW_TABOR_KENNEDY_MEASURED_CHART, vwTaborPipeKennedyMeasured, vwPipeGeometry, vwFingerStep, vwFingerSteps, VW_FINGER_MS, VW_TAIL, VW_TAIL_MS, VwWhistle, vwGenerationD, vwGenerationDLowC, VW_INSTRUMENTS, VW_DEFAULT_SETTINGS, VW_MAX_HOLES, VW_HOLE_LEAK, vwFitWallLoss, VW_PRESETS, vwMakeVariant, vwNativeSpec };
+if (typeof module !== 'undefined') module.exports = { VW_COPELAND_D_VOICE, VW_COPELAND_D, VW_COPELAND_D_RAW_PEAK, vwCopelandD, VW_TAPER_STEP, VW_MAX_SEGMENTS, vwRadiusAt, vwTaperNodes, VW_GENERATION_D_SETTINGS, VW_GENERATION_D_RAW_PEAK, VW_WILLOW_C, VW_WILLOW_C_SETTINGS, VW_WILLOW_C_RAW_PEAK, VW_WILLOW_C_CHART, vwWillowFluteC, VW_WILLOW_D, VW_WILLOW_D_SETTINGS, VW_WILLOW_D_RAW_PEAK, VW_WILLOW_FOOT_CURVE, VW_WILLOW_D_CHART, vwWillowFluteD, VW_FOOT_SEAL, VW_FOOT_ABSORB, VW_FOOT_RAMP_MS, VW_FOOT_HOLD_MS, VW_TABOR_D, VW_TABOR_D_SETTINGS, VW_TABOR_D_RAW_PEAK, VW_TABOR_D_CHART, vwTaborPipeD, VW_TABOR_KENNEDY, VW_TABOR_KENNEDY_SETTINGS, VW_TABOR_KENNEDY_RAW_PEAK, VW_TABOR_KENNEDY_CHART, vwTaborPipeKennedy, VW_GALOUBET_FABRE, VW_GALOUBET_FABRE_SETTINGS, VW_GALOUBET_FABRE_RAW_PEAK, VW_GALOUBET_FABRE_CHART, vwGaloubetFabre, VW_GALOUBET_FABRE_MEASURED, VW_GALOUBET_FABRE_MEASURED_RAW_PEAK, VW_GALOUBET_FABRE_MEASURED_CHART, vwGaloubetFabreMeasured, VW_TABOR_KENNEDY_MEASURED, VW_TABOR_KENNEDY_MEASURED_RAW_PEAK, VW_TABOR_KENNEDY_MEASURED_CHART, vwTaborPipeKennedyMeasured, vwPipeGeometry, vwFingerStep, vwFingerSteps, VW_FINGER_MS, VW_TAIL, VW_TAIL_MS, VwWhistle, vwGenerationD, vwGenerationDLowC, VW_INSTRUMENTS, VW_DEFAULT_SETTINGS, VW_MAX_HOLES, VW_HOLE_LEAK, vwFitWallLoss, VW_PRESETS, vwMakeVariant, vwNativeSpec };
