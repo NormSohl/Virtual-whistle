@@ -340,6 +340,10 @@ constexpr int kShawmStep = 16;
 constexpr float kShawmOnset = 0.04f;
 // At a register change the breath falls over this long before the dip, so the stop doesn't click (2027-01-01).
 constexpr double kDipFallMs = 8;
+// A note's start (2027-01-02): after the breath has been off for kQuietMs, the player has the lips ready before the
+// tongue lets go, so for kStartMs the lips go straight to their place, no register dip (nothing is sounding to stop),
+// and the breath reaches the reed within kRiseMs instead of moving at the lips' pace.
+constexpr float kQuietPad = 0.05f, kQuietMs = 15.f, kStartMs = 30.f, kRiseMs = 6.f;
 
 struct ShawmLips {
     float up[8] = {}, gap = 0, tilt = 0, ms = 0, low[2] = {}, high[2] = {}, dip[2] = {}, damp = 1, ramp[3][8] = {};   // ramp: stop, full, floor
@@ -356,6 +360,8 @@ struct ShawmVoice final : Voice {
     bool firm = false, fresh = true;
     int dipN = 0;       // the breath's dip at a register change, steps left
     int fallN = 0, fallT = 1; float from = 0.f;   // the fall into the dip: steps left, its length, the breath it falls from
+    int quiet = 1 << 20, since = 0;   // steps with the breath off, and steps since this note's breath came on
+    float kRise = 1.f;
 
     bool init(const PipeSpec& p, const ShawmLips& lips, int fingerHoles, float pm) {
         L = lips; nFinger = fingerHoles; padMax = pm;
@@ -363,6 +369,7 @@ struct ShawmVoice final : Voice {
         for (int i = nFinger; i < m.numHoles(); ++i) m.setOpenness(i, 1.f, true);
         sr = p.s.sampleRate;
         k = (float)(1 - std::exp(-kShawmStep / (L.ms * 1e-3 * p.s.sampleRate)));
+        kRise = (float)(1 - std::exp(-kShawmStep / (kRiseMs * 1e-3 * p.s.sampleRate)));
         return true;
     }
     int numHoles() const override { return 10; }
@@ -384,7 +391,11 @@ struct ShawmVoice final : Voice {
         const float w = kf - k0, up = L.up[k0] + (L.up[k1] - L.up[k0]) * w;
         const bool was = firm;
         if (x > up) firm = true; else if (x < up - L.gap) firm = false;
-        if (firm != was && cur[4] > 0.3f) {
+        const float stepMs = 1000.f * kShawmStep / sr;
+        if (pad < kQuietPad) { if (quiet < 1 << 20) ++quiet; if (quiet * stepMs >= kQuietMs) since = 0; }
+        else { quiet = 0; if (since < 1 << 20) ++since; }
+        const bool starting = since * stepMs < kStartMs;
+        if (firm != was && cur[4] > 0.3f && !starting) {
             fallN = fallT = (int)std::lround(kDipFallMs * 1e-3 * sr / kShawmStep); from = cur[4];
             dipN = (int)std::lround(L.dip[1] * 1e-3 * sr / kShawmStep) + fallN;
         }
@@ -404,7 +415,8 @@ struct ShawmVoice final : Voice {
         const float g = fresh ? 1.f : k;
         float before[4];
         for (int j = 0; j < 4; ++j) before[j] = cur[j];
-        for (int j = 0; j < 5; ++j) cur[j] += (t[j] - cur[j]) * g;
+        for (int j = 0; j < 4; ++j) cur[j] += (t[j] - cur[j]) * (starting ? 1.f : g);
+        cur[4] += (t[4] - cur[4]) * (starting && !fresh && t[4] > cur[4] ? kRise : g);
         fresh = false;
         float damp = dipN > 0 ? L.damp : 1.f;
         if (dipN > 0) {
