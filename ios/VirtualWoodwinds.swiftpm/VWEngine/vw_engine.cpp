@@ -582,6 +582,10 @@ struct vw_engine {
     std::atomic<Voice*> retired{nullptr};
     std::atomic<bool> clearReq{false};
     std::atomic<bool> active{false};
+    // Health, for the main thread's watchdog (vw_engine_health): frames rendered so far, and whether the
+    // instrument or the room has put out a non-finite sample (then silenced here until the main thread rebuilds it).
+    std::atomic<uint64_t> rendered{0};
+    std::atomic<int> badVoice{0}, badRoom{0};
 
     // Room: the same hand-over. A room change fades the old wet sound out first (as the page does).
     std::atomic<vw::RoomConvolver*> roomPending{nullptr};
@@ -986,6 +990,11 @@ void vw_engine_set_mute(vw_engine* e, int m) { e->mute.store(m != 0, std::memory
 
 void vw_engine_collect(vw_engine* e) { freeRetired(e); }
 
+int vw_engine_health(vw_engine* e, uint64_t* rendered) {
+    if (rendered) *rendered = e->rendered.load(std::memory_order_relaxed);
+    return (e->badVoice.exchange(0, std::memory_order_relaxed) ? 1 : 0) | (e->badRoom.exchange(0, std::memory_order_relaxed) ? 2 : 0);
+}
+
 int vw_engine_rec_start(vw_engine* e, double seconds) {
     if (e->recOn.load() || !(seconds > 0)) return 0;
     e->recAudio.assign((size_t)(seconds * e->fs), 0.f);
@@ -1026,6 +1035,7 @@ void vw_engine_rec_free(vw_engine* e) {
 int vw_engine_active(const vw_engine* e) { return e->active.load(std::memory_order_relaxed) ? 1 : 0; }
 
 void vw_engine_render(vw_engine* e, float* left, float* right, int n) {
+    e->rendered.fetch_add((uint64_t)(n > 0 ? n : 0), std::memory_order_relaxed);
     // Instrument hand-over, allocation-free: the audio thread only swaps pointers. The voice it lets go
     // waits in `retired` for the main thread (vw_engine_collect) to free; while that slot is still full,
     // the swap waits a block.
@@ -1063,6 +1073,7 @@ void vw_engine_render(vw_engine* e, float* left, float* right, int n) {
         for (int k = 0; k < n; ++k) {   // the room's tail still dies away
             float wl = 0.f, wr = 0.f;
             if (room) room->process(0.f, wl, wr);
+            if (!std::isfinite(wl) || !std::isfinite(wr)) { wl = wr = 0.f; e->badRoom.store(1, std::memory_order_relaxed); }
             e->roomG += (roomT > e->roomG ? e->kIn : e->kOut) * (roomT - e->roomG);
             left[k] = e->roomG * wl;
             right[k] = e->roomG * wr;
@@ -1139,6 +1150,10 @@ void vw_engine_render(vw_engine* e, float* left, float* right, int n) {
             }
             acc += v->process();
         }
+        // A model that has blown up (inf or NaN) stays that way: play silence rather than let it reach the
+        // room and the output, where it would silence every later instrument too, and ask the main thread for
+        // a fresh copy of the instrument (vw_engine_health).
+        if (!std::isfinite(acc)) { e->badVoice.store(1, std::memory_order_relaxed); return 0.f; }
         float y = v->gain * acc / factor;
         if (v->lift) {
             const float m = y * y;
@@ -1159,6 +1174,7 @@ void vw_engine_render(vw_engine* e, float* left, float* right, int n) {
         if (an < aCap) e->recAudio[an++] = heard;   // the instrument itself: before the room and the mute
         float wl = 0.f, wr = 0.f;
         if (room) room->process(dry, wl, wr);
+        if (!std::isfinite(wl) || !std::isfinite(wr)) { wl = wr = 0.f; e->badRoom.store(1, std::memory_order_relaxed); }
         e->roomG += (roomT > e->roomG ? e->kIn : e->kOut) * (roomT - e->roomG);
         left[k] = dry + e->roomG * wl;
         right[k] = dry + e->roomG * wr;

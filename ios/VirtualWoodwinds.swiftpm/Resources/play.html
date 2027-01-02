@@ -3578,8 +3578,13 @@ function showEngine() {
   if (!ctx) return;
   const el = document.getElementById('engineOut');
   if (nativeOn() && nativeInfo) {
-    el.textContent = nativeInfo.error ? 'Native: ' + nativeInfo.error
-      : 'Native (iPad app), ' + nativeInfo.sampleRate + ' Hz (model at ' + Math.round(96000 / nativeInfo.sampleRate) * nativeInfo.sampleRate + ' Hz)';
+    // The app's watchdog (Norm 2027-01-01, the sound stopped): how often it restarted the sound or renewed an instrument.
+    const fixes = (nativeInfo.restarts ? ' · sound restarted ' + nativeInfo.restarts + '×' : '')
+      + (nativeInfo.renewals ? ' · instrument renewed ' + nativeInfo.renewals + '×' : '')
+      + (nativeInfo.sessionFixes ? ' · sound set back to playback ' + nativeInfo.sessionFixes + '×' : '')
+      + (nativeInfo.running === false ? ' · sound stopped, restarting' : '');
+    el.textContent = (nativeInfo.error ? 'Native: ' + nativeInfo.error
+      : 'Native (iPad app), ' + nativeInfo.sampleRate + ' Hz (model at ' + Math.round(96000 / nativeInfo.sampleRate) * nativeInfo.sampleRate + ' Hz)') + fixes;
   } else if (node) {
     el.textContent = 'AudioWorklet, ' + ctx.sampleRate + ' Hz (model at ' + Math.round(96000 / ctx.sampleRate) * ctx.sampleRate + ' Hz)';
   }
