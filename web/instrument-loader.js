@@ -5,8 +5,8 @@
 // the hand-written entries in the model files (tools/instruments/null-test.js checks the page's own audio path).
 // A downloaded file goes through the same functions: vwInstallInstruments keeps the bundled file whenever another fails.
 const VW_SENSORS = ['T', 'L1', 'L2', 'L3', 'R1', 'R2', 'R3', 'R4', 'B'];
-const VW_ENGINE_VERSION = '1.13.0';   // 1.13.0: exciter.jet_edge, jet_hiss (the jet's own sound); 1.12.0: a conical vw.flue/1 bore; 1.11.0: exciter.breath_curve; 1.10.0: controls.sax; 1.9.0: lips.dip's third number (damp); 1.8.0: controls.lips.ramp; 1.7.0: controls.lips (shawms); 1.1.0: vw.flue/1 pipes (thumb-played holes, own wall losses); 1.2.0: a foot a sensor stops (controls.foot); 1.3.0: exciter.breath_power; 1.4.0: exciter.output_pressure, exciter.finger_loss; 1.5.0: exciter.breath_offset, exciter.jet_onset; 1.6.0: exciter.jet_poles_on_deflection, exciter.jet_post_ratio, exciter.output_flow, and a whistle's own output scale
-const VW_SCHEMA = [0, 2];   // major.minor of the format this loader reads (any 0.2.x; 0.2.1 added meta.folder; 0.2.3 controls.foot; 0.2.4 meta.page; 0.2.5 exciter.breath_power; 0.2.6 exciter.output_pressure, exciter.finger_loss; 0.2.7 exciter.breath_offset, exciter.jet_onset; 0.2.8 exciter.jet_poles_on_deflection, exciter.jet_post_ratio, exciter.output_flow; 0.2.9 meta.news; 0.2.15 a conical vw.flue/1 bore; 0.2.16 exciter.jet_edge, jet_edge_skew, jet_edge_hz, jet_hiss, jet_hiss_hz)
+const VW_ENGINE_VERSION = '1.14.0';   // 1.14.0: exciter.jet_ramp (each note's break at its own breath); 1.13.0: exciter.jet_edge, jet_hiss (the jet's own sound); 1.12.0: a conical vw.flue/1 bore; 1.11.0: exciter.breath_curve; 1.10.0: controls.sax; 1.9.0: lips.dip's third number (damp); 1.8.0: controls.lips.ramp; 1.7.0: controls.lips (shawms); 1.1.0: vw.flue/1 pipes (thumb-played holes, own wall losses); 1.2.0: a foot a sensor stops (controls.foot); 1.3.0: exciter.breath_power; 1.4.0: exciter.output_pressure, exciter.finger_loss; 1.5.0: exciter.breath_offset, exciter.jet_onset; 1.6.0: exciter.jet_poles_on_deflection, exciter.jet_post_ratio, exciter.output_flow, and a whistle's own output scale
+const VW_SCHEMA = [0, 2];   // major.minor of the format this loader reads (any 0.2.x; 0.2.1 added meta.folder; 0.2.3 controls.foot; 0.2.4 meta.page; 0.2.5 exciter.breath_power; 0.2.6 exciter.output_pressure, exciter.finger_loss; 0.2.7 exciter.breath_offset, exciter.jet_onset; 0.2.8 exciter.jet_poles_on_deflection, exciter.jet_post_ratio, exciter.output_flow; 0.2.9 meta.news; 0.2.15 a conical vw.flue/1 bore; 0.2.16 exciter.jet_edge, jet_edge_skew, jet_edge_hz, jet_hiss, jet_hiss_hz; 0.2.17 exciter.jet_ramp, jet_ramp_pa)
 const VW_MODELS = ['vw.flue/1', 'vw.reed/1', 'vw.chanter/1'];   // the engines this build can play
 // Page keys of the bundled instruments, kept so saved choices, the help notes and the tests still find them.
 const VW_PAGE_KEYS = { 'generation-d': 'generationD', 'generation-d-low-c': 'generationDLowC', 'copeland-d': 'copelandD', 'tabor-pipe-d-potter': 'taborPipeD', 'tabor-pipe-d-kennedy': 'taborPipeKennedy', 'tabor-pipe-d-kennedy-authentic': 'taborPipeKennedyMeasured', 'galoubet-a-fabre': 'galoubetFabre', 'galoubet-a-fabre-authentic': 'galoubetFabreMeasured', 'willow-flute-d': 'willowFluteD', 'willow-flute-c': 'willowFluteC', 'duduk-a': 'duduk', 'duduk-a-extended': 'dudukX',
@@ -59,6 +59,11 @@ function vwCheckInstrument(f, files = {}, sampleRate = VW_MIN_MODEL_RATE) {
   if (model === 'vw.flue/1' && new Set(prof.map((q) => q[1])).size !== 1) {
     if (vwOlder(f.engine.min_engine, '1.12.0')) p.push('a conical vw.flue/1 bore needs min_engine 1.12.0');
     if (prof[0][0] !== 0 || prof.length > 8) p.push('a conical vw.flue/1 bore has 2 to 8 points, the first at the window');
+  }
+  const jr = f.exciter.jet_ramp, jp = f.exciter.jet_ramp_pa;   // engine 1.14.0
+  if (jr !== undefined || jp !== undefined) {
+    if (vwOlder(f.engine.min_engine, '1.14.0')) p.push('jet_ramp needs min_engine 1.14.0');
+    if (!(Array.isArray(jr) && jr.length === 7 && jr.every((v) => num(v) && v >= 0.5 && v <= 2) && Array.isArray(jp) && jp.length === 2 && jp.every(num) && jp[0] >= 0 && jp[1] > jp[0])) p.push('bad jet_ramp');
   }
   if (f.exciter.breath_power !== undefined && !(num(f.exciter.breath_power) && f.exciter.breath_power > 0 && f.exciter.breath_power <= 4)) p.push('bad breath_power');
   if (f.exciter.output_pressure !== undefined && typeof f.exciter.output_pressure !== 'boolean') p.push('bad output_pressure');
@@ -230,6 +235,7 @@ function vwPageEntry(f, files = {}) {
         ...(X.output_flow ? { outputFlow: true } : {}),
         ...(X.jet_edge ? { jetEdge: X.jet_edge, jetEdgeSkew: X.jet_edge_skew, jetEdgeHz: X.jet_edge_hz } : {}),
         ...(X.jet_hiss ? { jetHiss: X.jet_hiss, jetHissHz: X.jet_hiss_hz } : {}),
+        ...(X.jet_ramp ? { jetRamp: X.jet_ramp.slice(), jetRampLo: X.jet_ramp_pa[0], jetRampHi: X.jet_ramp_pa[1] } : {}),
         ...(own ? { wallLoss: f.air.wall_loss } : {}) } }, extra);
   }
   const br = ctl.breath, breathFn = vwBreathFn(br);

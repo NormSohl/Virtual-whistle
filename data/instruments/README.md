@@ -128,3 +128,6 @@ Some follow museum instruments through measured drawings in private sources.
 - 0.2.16 added the optional `exciter.jet_edge`, `jet_edge_skew`, `jet_edge_hz`, `jet_hiss` and `jet_hiss_hz` on `vw.flue/1`
   (engine 1.13.0): the jet's edge tone and breath noise, radiated from the window beside the bore's tone and never fed into
   the bore, so pitch and registers don't change. `jet_edge` needs `output_flow`. The Copeland uses them.
+- 0.2.17 added the optional `exciter.jet_ramp` (seven factors on the jet delay, by fingers down from the top, 0 to 6) and
+  `exciter.jet_ramp_pa` (no factor at or below the first model pressure, all of it from the second) on `vw.flue/1`
+  (engine 1.14.0): each note breaks into the octave at its own breath.

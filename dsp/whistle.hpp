@@ -344,6 +344,8 @@ struct Settings {
     float jetEdgeHz = 2000.f;     // its two-pole lowpass
     float jetHiss = 0.f;          // breath noise, going with the mouth pressure; 0 none
     float jetHissHz = 4000.f;     // its one-pole lowpass
+    std::array<float, 7> jetRamp{};  // engine 1.14.0: the jet delay's factor by fingers down (0 to 6); 0 = 1
+    float jetRampLo = 80.f, jetRampHi = 240.f;   // model Pa: no factor at or below Lo (soft notes), the whole of it from Hi
 };
 
 // ------------------------------------------------------------- model
@@ -453,6 +455,8 @@ public:
         designWindow();
         designFoot();
         for (int i = 0; i < nh_; ++i) setOpenness(i, 0.f, true);
+        ramp_ = rampTo_ = rampFor();
+        rampCoef_ = 1.f - std::exp(-1.f / (0.008f * s.sampleRate));
         noise_ = 22222u;
         etaSeen_ = swing_ = edgeLp_ = edgeLp2_ = hiss_ = 0.f;
         hissNoise_ = 97531u;
@@ -498,6 +502,16 @@ public:
         if (!force && std::fabs(o - open_[hole]) < 1e-4f) return;
         open_[hole] = o;
         designHole(hole);
+        rampTo_ = rampFor();
+    }
+
+    // jetRamp: the factor for this many fingers down, counted from the top hole without a gap. JS rampFor.
+    float rampFor() const {
+        float down = 0.f, run = 1.f;
+        for (int i = 0; i < nh_ && i < 6; ++i) { run *= 1.f - open_[i]; down += run; }
+        const int k = std::min((int)std::floor(down), 5);
+        const float a = s_.jetRamp[k] > 0.f ? s_.jetRamp[k] : 1.f, b = s_.jetRamp[k + 1] > 0.f ? s_.jetRamp[k + 1] : 1.f;
+        return a + (b - a) * std::min(1.f, down - (float)k);
     }
 
     int numHoles() const { return nh_; }
@@ -571,6 +585,15 @@ public:
         // the first register with a clank. Slow diminuendos still track.
         if (jetDelaySamples > jdSmooth_ + s_.jetDelayRise) jetDelaySamples = jdSmooth_ + s_.jetDelayRise;
         jdSmooth_ = jetDelaySamples;
+        if (ramp_ != rampTo_) {   // jetRamp: eased over a few ms, so a fingering change does not click
+            ramp_ += rampCoef_ * (rampTo_ - ramp_);
+            if (std::fabs(rampTo_ - ramp_) < 1e-6f) ramp_ = rampTo_;
+        }
+        if (ramp_ != 1.f) {   // in full only from jetRampHi up, so the softest notes speak as before
+            float a = (pressurePa - s_.jetRampLo) / (s_.jetRampHi - s_.jetRampLo);
+            a = a < 0.f ? 0.f : (a > 1.f ? 1.f : a);
+            jetDelaySamples = std::min(2000.f, jetDelaySamples * (1.f + (ramp_ - 1.f) * a));
+        }
 
         // Jets only amplify over a limited band (see below); with jetStrouhal > 0 the band edge follows jet speed.
         if (s_.jetStrouhal > 0.f && breath_ != lastBreathForLp_) {
@@ -832,6 +855,7 @@ private:
     uint32_t noise_ = 22222u;
     // the jet's own sound (jetEdge, jetHiss)
     float etaSeen_ = 0.f, swing_ = 0.f, swingDecay_ = 1.f, edgeLp_ = 0.f, edgeLp2_ = 0.f, edgeCoef_ = 0.f;
+    float ramp_ = 1.f, rampTo_ = 1.f, rampCoef_ = 1.f;   // jetRamp
     float hiss_ = 0.f, hissCoef_ = 0.f;
     uint32_t hissNoise_ = 97531u;
 };

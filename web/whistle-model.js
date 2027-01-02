@@ -130,6 +130,9 @@ const VW_DEFAULT_SETTINGS = {
   jetEdgeHz: 2000,   // its two-pole lowpass
   jetHiss: 0,   // breath noise: the jet's turbulence on the edge, its strength going with the mouth pressure
   jetHissHz: 4000,   // its one-pole lowpass
+  jetRamp: null,     // engine 1.14.0: the jet delay's factor by fingers down (0 to 6), so each note breaks at its own breath
+  jetRampLo: 80,     // model Pa: at or below this the factor is 1, so soft notes speak as they did,
+  jetRampHi: 240,    // and from this on it is the whole factor
 };
 
 const VW_MAX_HOLES = 9;
@@ -260,7 +263,20 @@ class VwWhistle {
     this.wallL = Array.from({ length: this.ns }, () => new VwOnePole());
     this.setWallLoss(S.wallLoss);
     this.designWindow(); this.designFoot();
+    this.rampTo = this.rampFor();   // for a pipe with no finger holes (the willow flute)
     for (let i = 0; i < this.nh; i++) this.setOpenness(i, 0, true);
+    this.ramp = this.rampTo; this.rampCoef = 1 - Math.exp(-1 / (0.008 * S.sampleRate));
+  }
+
+  // jetRamp (engine 1.14.0): the factor for this many fingers down, counted from the top hole without a gap (a half hole
+  // counts half), so a vented D' (top hole open) keeps factor 1.
+  rampFor() {
+    const t = this.s.jetRamp;
+    if (!t) return 1;
+    let down = 0, run = 1;
+    for (let i = 0; i < Math.min(6, this.nh); i++) { run *= 1 - this.open[i]; down += run; }
+    const k = Math.min(Math.floor(down), t.length - 2);
+    return t[k] + (t[k + 1] - t[k]) * Math.min(1, down - k);
   }
 
   setOpenness(i, o, force = false) {
@@ -269,6 +285,7 @@ class VwWhistle {
     if (!force && Math.abs(o - this.open[i]) < 1e-4) return;
     this.open[i] = o;
     this.designHole(i);
+    this.rampTo = this.rampFor();
   }
 
   setBreath(b) {
@@ -338,6 +355,14 @@ class VwWhistle {
     jd = jd < 2 ? 2 : (jd > 2000 ? 2000 : jd);
     if (jd > this.jdSmooth + S.jetDelayRise) jd = this.jdSmooth + S.jetDelayRise;   // see C++
     this.jdSmooth = jd;
+    if (this.ramp !== this.rampTo) {   // jetRamp: eased over a few ms, so a fingering change does not click
+      this.ramp += this.rampCoef * (this.rampTo - this.ramp);
+      if (Math.abs(this.rampTo - this.ramp) < 1e-6) this.ramp = this.rampTo;
+    }
+    if (this.ramp !== 1) {   // in full only from jetRampHi up, so the softest notes speak as before
+      const a = Math.min(1, Math.max(0, (pressurePa - S.jetRampLo) / (S.jetRampHi - S.jetRampLo)));
+      jd = Math.min(2000, jd * (1 + (this.ramp - 1) * a));
+    }
 
     const u = ujet > 0.5 ? ujet : 0.5;
     const vWin = this.vWinDc.process(this.lastTopOut - aTop);
@@ -551,7 +576,10 @@ const VW_PRESETS = {
 // The jet's onset kick (jetOnset 1, the F dU part of the split flow's change, as the three-hole pipes) starts each note: the
 // refit jet runs much closer to its threshold, and without it a low D from silence took seconds to grow out of the noise.
 const VW_GENERATION_D_SETTINGS = { jetPolesOnDeflection: 1, jetPostRatio: 38.3, outputFlow: true, outputPressure: true, jetOnset: 1,
-  jetReflection: 0.0208, jetOffset: 0.665, jetGain: -921, jetStrouhal: 0.0131, jetRatio: 0.855 };
+  jetReflection: 0.0208, jetOffset: 0.665, jetGain: -921, jetStrouhal: 0.0131, jetRatio: 0.855,
+  // Norm, 2027-01-01: the low notes broke too easily. By fingers down: C# and B as before, then each lower note needs more
+  // breath to break (jet delay times this), D about 1.35 times what it did.
+  jetRamp: [1, 1, 1.04, 1.09, 1.11, 1.16, 1.23] };
 const VW_GENERATION_D_RAW_PEAK = 133000;   // raw peak over the chart (was 1100 as the window pressure's rate of change)
 
 // Generation D extended with a low C hole for the R4 little finger (hole 7, open by default; closing it plays a
@@ -838,6 +866,7 @@ function vwNativeSpec(mode, inst = 'generationD') {
   const holes = g.holePos.map((x, i) => [x, g.holeRadius[i], g.chimney[i]]);
   // A conical bore (engine 1.12.0): its profile's points.
   if (vwTapered(g)) g.profile.forEach(([x, r], i) => { params['profileX' + i] = x; params['profileR' + i] = r; });
+  if (s.jetRamp) s.jetRamp.forEach((v, i) => { params['jetRamp' + i] = v; });
   // A pipe: the WARBL sensor of each hole (0 thumb, 1-7 L1-R4), so the app can finger it from the WARBL itself.
   if (e.sensors) e.sensors.forEach((sn, i) => { params['sensor' + i] = ['T', 'L1', 'L2', 'L3', 'R1', 'R2', 'R3', 'R4'].indexOf(sn); });
   // A stopped foot (the willow flute): its sensor (8 the bell) and the curve from its coverage to the finger's cover.

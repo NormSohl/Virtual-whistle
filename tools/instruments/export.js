@@ -84,6 +84,7 @@ const write = (o) => {
   if (NEWS[o.id]) { o.meta.news = NEWS[o.id]; o.schema_version = '0.2.9'; }
   if (o.engine.model === 'vw.flue/1' && new Set(o.bore.profile_mm.map((q) => q[1])).size > 1) o.schema_version = '0.2.15';   // a conical bore
   if (o.exciter && o.exciter.jet_edge) o.schema_version = '0.2.16';   // 0.2.16: exciter.jet_edge, jet_hiss
+  if (o.exciter && o.exciter.jet_ramp) o.schema_version = '0.2.17';   // 0.2.17: exciter.jet_ramp
   stamp(o);
   fs.writeFileSync(path.join(out, o.id + '.json'), fmt(o) + '\n'); files.push(o);
 };
@@ -104,8 +105,8 @@ function whistle(id, name, g6, lowC, desc) {
     return { note: n, pattern: pat(p), breath_bands: r };   // [first register, second register], page breath
   });
   const s = Object.assign({}, S, E.VW_GENERATION_D_SETTINGS);   // the jet refit to Norm's recordings (2026-12-19)
-  return Object.assign(head(id, '2026.12.19', 'vw.flue/1', { name, family: 'whistle', tuning: 'as measured', description: desc }), {
-    engine: { model: 'vw.flue/1', min_engine: '1.6.0' },
+  return Object.assign(head(id, '2027.01.02', 'vw.flue/1', { name, family: 'whistle', tuning: 'as measured', description: desc }), {
+    engine: { model: 'vw.flue/1', min_engine: '1.14.0' },   // 1.14.0 jet_ramp
     air: { temp_c: s.tempC, dispersion: s.dispersion, wall_loss: 1, wall_loss_mode: 'release_only' },
     bore: { origin: 'window', profile_mm: [[0, 11.8], [length, 11.8]] },
     holes,
@@ -115,7 +116,9 @@ function whistle(id, name, g6, lowC, desc) {
       jet_cutoff_hz: s.jetCutoffHz, jet_delay_rise: s.jetDelayRise, foot_loss: s.footLoss, radiation: s.radiation,
       // engine 1.6.0: jet_poles_on_deflection (jet_strouhal poles before the labium), jet_post_ratio (the split flow's own
       // poles, at that many times the jet_strouhal edge), output_flow (sound = rate of change of the window's flow)
-      output_pressure: s.outputPressure, jet_onset: s.jetOnset, jet_poles_on_deflection: s.jetPolesOnDeflection, jet_post_ratio: s.jetPostRatio, output_flow: s.outputFlow },
+      output_pressure: s.outputPressure, jet_onset: s.jetOnset, jet_poles_on_deflection: s.jetPolesOnDeflection, jet_post_ratio: s.jetPostRatio, output_flow: s.outputFlow,
+      // engine 1.14.0: the jet delay's factor by fingers down (0 to 6), so each note breaks into the octave at its own breath
+      jet_ramp: s.jetRamp.slice(), jet_ramp_pa: [s.jetRampLo, s.jetRampHi] },
     controls: {
       holes: holes.map((h, i) => ({ hole: h.id, sensor: SENS[1 + i], curve: [[0, 0], [1, 1]] })),
       breath: { unit: 'max_pressure', gate_pa: 8, pad_max: 1.25 },   // no curve: the pad value goes to the jet as is
@@ -131,13 +134,11 @@ write(whistle('generation-d-low-c', 'Generation D + low C (R4)', null, true, 'Ge
 {
   const vwCopelandScale = 0.90;   // as vwCopelandD's windowScale
   const t = E.VW_COPELAND_D, o = whistle('copeland-d', 'Copeland D', null, false, "Norm's silver Copeland whistle in D, conical, from his measurements, tuned to a recording of it.");
-  const bands = [[[0.05, 0.13], [0.15, 0.39]], [[0.05, 0.17], [0.19, 0.51]], [[0.07, 0.21], [0.23, 0.65]], [[0.07, 0.25], [0.27, 0.75]],
-    [[0.09, 0.31], [0.33, 0.89]], [[0.11, 0.39], [0.43, 1.03]], [[0.13, 0.49], [0.65, 1.09]], [null, [0.15, 0.51]]];
-  o.version = '2027.01.01';
+  const bands = [[[0.05, 0.18], [0.20, 0.54]], [[0.05, 0.21], [0.23, 0.64]], [[0.07, 0.25], [0.27, 0.77]], [[0.07, 0.28], [0.30, 0.87]],
+    [[0.09, 0.34], [0.35, 0.95]], [[0.11, 0.39], [0.43, 1.03]], [[0.13, 0.49], [0.65, 1.09]], [null, [0.15, 0.51]]];
   o.bore = { origin: 'window', profile_mm: t.profile.map((q) => q.slice()) };
   o.holes = t.edge.map((e, i) => ({ id: String(i + 1), pos_mm: t.length - (e + t.dia[i] / 2), dia_mm: t.dia[i], chimney_mm: t.wall, side: 'front' }));
   const v = E.VW_COPELAND_D_VOICE;   // engine 1.13.0: the jet's edge tone and breath noise, heard beside the bore's tone
-  o.engine.min_engine = '1.13.0';
   Object.assign(o.exciter, { window_length_mm: 4.5, window_width_mm: 10, window_scale: vwCopelandScale,
     jet_edge: v.jetEdge, jet_edge_skew: v.jetEdgeSkew, jet_edge_hz: v.jetEdgeHz, jet_hiss: v.jetHiss, jet_hiss_hz: v.jetHissHz });
   o.fingerings.chart = o.fingerings.chart.map((n, i) => Object.assign(n, { breath_bands: bands[i] }));

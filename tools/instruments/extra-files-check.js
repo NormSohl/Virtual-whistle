@@ -42,7 +42,7 @@ const keys = Object.keys(base.__I);
 say(Object.values(base.__R.used).every((u) => u === 'builtin') && !base.__R.problems.length, 'no extra files: all ' + keys.length + ' instruments built in');
 
 // A retuned Generation D (hole 3 0.2 mm wider), a new duduk, a bad file, and an unchanged copy of the cornemuse.
-const tuned = copy('generation-d'); tuned.version = '2027.01.01'; tuned.meta.name = 'Generation D (server test)';
+const tuned = copy('generation-d'); tuned.version = '2099.01.01'; tuned.meta.name = 'Generation D (server test)';
 tuned.holes[2].dia_mm = +(tuned.holes[2].dia_mm + 0.2).toFixed(3);
 const added = copy('duduk-a'); added.id = 'duduk-a-server'; added.meta.name = 'Duduk (server test)';
 const bad = copy('duduk-a-extended'); bad.engine.min_engine = '9.0.0';

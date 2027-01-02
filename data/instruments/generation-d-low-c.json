@@ -1,9 +1,9 @@
 {
   "format": "vw-instrument",
-  "schema_version": "0.2.8",
+  "schema_version": "0.2.17",
   "id": "generation-d-low-c",
-  "version": "2026.12.19",
-  "engine": {"model": "vw.flue/1", "min_engine": "1.6.0"},
+  "version": "2027.01.02",
+  "engine": {"model": "vw.flue/1", "min_engine": "1.14.0"},
   "meta": {
     "a4_hz": 440,
     "name": "Generation D + low C (R4)",
@@ -46,7 +46,9 @@
     "jet_onset": 1,
     "jet_poles_on_deflection": 1,
     "jet_post_ratio": 38.3,
-    "output_flow": true
+    "output_flow": true,
+    "jet_ramp": [1, 1, 1.04, 1.09, 1.11, 1.16, 1.23],
+    "jet_ramp_pa": [80, 240]
   },
   "controls": {
     "holes": [
@@ -63,15 +65,15 @@
   "fingerings": {
     "notation": "warbl9",
     "chart": [
-      {"note": "D", "pattern": "-xxxxxx--", "breath_bands": [[0.05, 0.15], [0.2, 0.5]]},
-      {"note": "E", "pattern": "-xxxxxo--", "breath_bands": [[0.1, 0.2], [0.25, 0.6]]},
-      {"note": "F#", "pattern": "-xxxxoo--", "breath_bands": [[0.1, 0.25], [0.3, 0.8]]},
-      {"note": "G", "pattern": "-xxxooo--", "breath_bands": [[0.1, 0.25], [0.3, 0.9]]},
-      {"note": "A", "pattern": "-xxoooo--", "breath_bands": [[0.1, 0.35], [0.4, 1.1]]},
+      {"note": "D", "pattern": "-xxxxxx--", "breath_bands": [[0.05, 0.2], [0.27, 0.68]]},
+      {"note": "E", "pattern": "-xxxxxo--", "breath_bands": [[0.1, 0.25], [0.31, 0.75]]},
+      {"note": "F#", "pattern": "-xxxxoo--", "breath_bands": [[0.1, 0.29], [0.35, 0.94]]},
+      {"note": "G", "pattern": "-xxxooo--", "breath_bands": [[0.1, 0.29], [0.34, 1.03]]},
+      {"note": "A", "pattern": "-xxoooo--", "breath_bands": [[0.1, 0.37], [0.43, 1.18]]},
       {"note": "B", "pattern": "-xooooo--", "breath_bands": [[0.15, 0.45], [0.5, 1.25]]},
       {"note": "C#", "pattern": "-oooooo--", "breath_bands": [[0.15, 0.5], [0.55, 1.25]]},
       {"note": "D'", "pattern": "-oxxxxx--", "breath_bands": [null, [0.25, 0.6]]},
-      {"note": "C", "pattern": "-xxxxxxx-", "breath_bands": [[0.05, 0.12], [0.14, 0.44]]}
+      {"note": "C", "pattern": "-xxxxxxx-", "breath_bands": [[0.05, 0.17], [0.2, 0.61]]}
     ]
   },
   "output": {
