@@ -1,4 +1,5 @@
 import AVFoundation
+import UIKit
 import VWEngine
 import WebKit
 
@@ -27,7 +28,8 @@ final class NativeAudio: NSObject, WKScriptMessageHandler {
     nonisolated let warbl = WarblHandle()
     private var ticks = 0
 
-    private let audio = AVAudioEngine()
+    /// Replaced when iOS resets its media services (the old engine can't be used again).
+    private var audio = AVAudioEngine()
     private var source: AVAudioSourceNode?
     private var engine: OpaquePointer?
     private var sampleRate = 0.0
@@ -41,6 +43,16 @@ final class NativeAudio: NSObject, WKScriptMessageHandler {
     private var collector: Timer?
     private var error: String?
 
+    // Watchdog (Norm 2027-01-01: the sound stopped while the page still said Audio on): the frames the engine
+    // had rendered at the last tick, the ticks in a row without new frames, when the audio was last rebuilt,
+    // and how often it has been rebuilt or an instrument or room renewed, for the page's Engine line.
+    private var lastFrames: UInt64 = 0
+    private var stalled = 0
+    private var lastRebuild = Date.distantPast
+    private var restarts = 0
+    private var renewals = 0
+    private var sessionFixes = 0
+
     /// For the play recorder (PlayRecorder.swift): the running engine and its sample rate.
     var enginePointer: OpaquePointer? { engine }
     var engineSampleRate: Double { sampleRate > 0 ? sampleRate : 48000 }
@@ -48,13 +60,26 @@ final class NativeAudio: NSObject, WKScriptMessageHandler {
     override init() {
         super.init()
         PlayRecorder.shared.native = self
-        NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: audio, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.configurationChanged() }
+        // Any engine's change (the engine is replaced after a media services reset), checked against ours.
+        NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: nil, queue: .main) { [weak self] note in
+            let from = note.object as AnyObject?
+            MainActor.assumeIsolated {
+                guard let self, from === self.audio else { return }
+                self.configurationChanged()
+            }
         }
+        // An interruption's end doesn't always come (iOS may not send it); the watchdog and coming back to the
+        // app also restart the sound.
         NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
             let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
             let ended = raw.flatMap { AVAudioSession.InterruptionType(rawValue: $0) } == .ended
             MainActor.assumeIsolated { if ended { self?.configurationChanged() } }
+        }
+        NotificationCenter.default.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.rebuild(reason: "media services reset") }
+        }
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.configurationChanged() }
         }
         // Plugging in headphones or a USB interface changes the output delay: tell the page.
         NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] _ in
@@ -183,7 +208,9 @@ final class NativeAudio: NSObject, WKScriptMessageHandler {
     private func applyMode() {
         let session = AVAudioSession.sharedInstance()
         let want: AVAudioSession.Mode = measurement ? .measurement : .default
-        if session.mode == want && (!measurement || session.category == .playback) { return }   // Normal: leave WebKit's session as it is
+        // Normal: leave WebKit's mode as it is, but keep the playback category. WebKit shares this session and may
+        // set it to ambient, which the iPad's silent mode mutes (Norm 2027-01-01: silent while Audio on).
+        if session.category == .playback && (!measurement || session.mode == want) { return }
         do {
             try session.setCategory(.playback, mode: want, options: [])
         } catch let err {
@@ -208,6 +235,61 @@ final class NativeAudio: NSObject, WKScriptMessageHandler {
         prepare()
         start()
         report()
+    }
+
+    /// Starts over with a new AVAudioEngine and a new C++ engine: after a media services reset, or when the
+    /// watchdog finds the output no longer asking for sound. The instrument and room are loaded again.
+    private func rebuild(reason: String) {
+        lastRebuild = Date()
+        restarts += 1
+        NSLog("[vwaudio] rebuilding the audio (\(reason))")
+        audio.stop()
+        if let s = source { audio.detach(s); source = nil }
+        if let old = engine { vw_engine_destroy(old); engine = nil }
+        sampleRate = 0
+        audio = AVAudioEngine()
+        stalled = 0
+        lastFrames = 0
+        guard wantRun else { return }
+        prepare()
+        start()
+        report()
+    }
+
+    /// Every tick while the sound should run: the output still asks the engine for sound, and no instrument or
+    /// room has blown up. A blown-up one is loaded again; a stopped output is started again after 0.5 s, one that
+    /// runs but has asked for nothing for 1 s is paused and started, and after 2 s the audio is rebuilt, at most
+    /// every 3 s.
+    private func watch() {
+        guard let e = engine else { return }
+        var frames: UInt64 = 0
+        let bad = vw_engine_health(e, &frames)
+        if bad & 1 != 0 { renewals += 1; NSLog("[vwaudio] the instrument blew up: loading it again"); loadSpec() }
+        if bad & 2 != 0 { renewals += 1; NSLog("[vwaudio] the room blew up: setting it again"); loadRoom() }
+        guard wantRun else { stalled = 0; lastFrames = frames; return }
+        // Someone else (WebKit) may have changed the shared session's category: put playback back.
+        let category = AVAudioSession.sharedInstance().category
+        if category != .playback && category != .playAndRecord {
+            sessionFixes += 1
+            NSLog("[vwaudio] the audio session was \(category.rawValue): back to playback")
+            applyMode()
+            try? AVAudioSession.sharedInstance().setActive(true)
+        }
+        stalled = frames == lastFrames || !audio.isRunning ? stalled + 1 : 0
+        lastFrames = frames
+        // What Norm found fixes it by hand (2027-01-01): Sound off and on, which pauses and starts the engine.
+        if stalled == 2, !audio.isRunning {            // 0.5 s stopped: start it again
+            NSLog("[vwaudio] the output stopped: starting it again")
+            restarts += 1
+            start()
+        } else if stalled == 4, audio.isRunning {      // 1 s running but asking for nothing: pause and start
+            NSLog("[vwaudio] the output is silent: pausing and starting it")
+            restarts += 1
+            audio.pause()
+            start()
+        } else if stalled >= 8, Date().timeIntervalSince(lastRebuild) > 3 {   // 2 s: start over
+            rebuild(reason: "the output stopped")
+        }
     }
 
     private func applyDrone(_ e: OpaquePointer) {
@@ -252,6 +334,7 @@ final class NativeAudio: NSObject, WKScriptMessageHandler {
     /// Every 0.25 s: free what the audio thread let go; every second, tell the page the delays.
     private func tick() {
         if let e = engine { vw_engine_collect(e) }
+        watch()
         ticks += 1
         if ticks % 4 == 0, wantRun { report() }
     }
@@ -269,6 +352,10 @@ final class NativeAudio: NSObject, WKScriptMessageHandler {
             "mode": session.mode == .measurement ? "measurement" : "default",
             "running": audio.isRunning,
             "active": lastSpec != nil && error == nil,
+            "restarts": restarts,
+            "renewals": renewals,
+            "sessionFixes": sessionFixes,
+            "category": session.category.rawValue,
         ]
         if let error { info["error"] = error }
         var st = vw_warbl_stats()

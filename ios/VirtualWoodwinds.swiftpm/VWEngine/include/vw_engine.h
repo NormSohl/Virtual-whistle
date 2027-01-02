@@ -5,6 +5,7 @@
 // main thread. A new instrument is built on the main thread and handed to the audio thread through an atomic
 // pointer; controls are atomics.
 #pragma once
+#include <stdint.h>
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -69,6 +70,11 @@ void vw_engine_render(vw_engine* e, float* left, float* right, int n);
 
 // Main thread, every so often (and before destroy): frees instruments the audio thread has let go.
 void vw_engine_collect(vw_engine* e);
+
+// Main thread: the engine's health, for a watchdog. *rendered: frames rendered since create (stops rising when
+// the audio output has stopped calling render). Returns bits, each cleared once read: 1 the instrument put out a
+// non-finite sample (silenced; load the instrument again), 2 the room did (silenced; set the room again).
+int vw_engine_health(vw_engine* e, uint64_t* rendered);
 
 // Play recorder: what the instrument sounds (before the room and the mute) and the controls it played, to
 // replay a take offline through the same model. Main thread only; the audio thread fills buffers sized here.
