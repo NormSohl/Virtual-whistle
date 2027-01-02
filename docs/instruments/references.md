@@ -124,7 +124,7 @@ Almeida, A., Vergez, C., and Caussé, R. (2007), "Quasistatic nonlinear characte
 
 ## swayne
 
-Jon Swayne's [fingering charts](https://www.jonswayne.com/resources) and [bagpipes page](https://www.jonswayne.com/bagpipes); [La musette Béchonnet et les musettes du Centre France](https://chrisrobertmusictrad.wordpress.com/articles/la-musette-bechonnet-et-les-musettes-du-centre-france/) (chrisrobertmusictrad).
+Jon Swayne's [fingering charts](https://www.jonswayne.com/resources)
 
 ## cchanter
 
