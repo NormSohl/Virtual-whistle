@@ -7,7 +7,7 @@ heading: Generation D + low C (R4)
 
 ## How to play
 
-As the Generation D, plus your right little finger: cover all seven for the low C, providing a leading tone into the tonic at the six-finger note. No real pennywhistle plays like this, but I find it useful.
+As the Generation D, plus your right little finger: cover all seven for the low C, providing a subtonic below the tonic at the six-finger note. No real pennywhistle plays like this, but I find it useful.
 
 ## Differences from the real instrument
 
