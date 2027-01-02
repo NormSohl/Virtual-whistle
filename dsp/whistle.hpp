@@ -338,6 +338,12 @@ struct Settings {
     int jetPolesOnDeflection = 0; // jetStrouhal poles on the jet's deflection, before the labium (model 2; 0: all on the flow)
     float jetPostRatio = 0.f;     // >0: the split flow's own two poles at this many times the jetStrouhal edge (model 2)
     bool outputFlow = false;      // true: sound = rate of change of the flow out of the window (Generation D, 2026-12-19)
+    // The jet's own sound, heard beside the bore's tone and never fed into the bore (the Copeland, 2026-12-31; see the JS).
+    float jetEdge = 0.f;          // strength of the jet's flapping across the labium (needs outputFlow); 0 none
+    float jetEdgeSkew = 0.f;      // the edge's place in the jet's swing, as a fraction of the swing
+    float jetEdgeHz = 2000.f;     // its two-pole lowpass
+    float jetHiss = 0.f;          // breath noise, going with the mouth pressure; 0 none
+    float jetHissHz = 4000.f;     // its one-pole lowpass
 };
 
 // ------------------------------------------------------------- model
@@ -448,6 +454,12 @@ public:
         designFoot();
         for (int i = 0; i < nh_; ++i) setOpenness(i, 0.f, true);
         noise_ = 22222u;
+        etaSeen_ = swing_ = edgeLp_ = edgeLp2_ = hiss_ = 0.f;
+        hissNoise_ = 97531u;
+        swingDecay_ = std::exp(-1.f / (0.005f * s.sampleRate));
+        const auto onePole = [&](float hz) { return 1.f - std::exp(-2.f * kPi * std::min(hz, 0.45f * s.sampleRate) / s.sampleRate); };
+        edgeCoef_ = onePole(s.jetEdgeHz);
+        hissCoef_ = onePole(s.jetHissHz);
         jetLp_ = 0.f;
         lastTopOut_ = lastSplit_ = lastUjet_ = 0.f;
         lastBreathForLp_ = -1.f;
@@ -594,13 +606,16 @@ public:
             const float deflect = s_.jetReflection * vWin / u + s_.noiseGain * white();
             jetDelay_.write(deflect);
             float eta = jetDelay_.read(jetDelaySamples);
+            float etaSeen = eta;
             // jetPolesOnDeflection: the band limit on the jet's deflection, before the labium splits the flow. One pole far
             // below the note (Generation D) makes the jet follow the window flow's integral, its displacement (Fletcher).
             nPre = s_.jetPolesOnDeflection < maxPoles ? s_.jetPolesOnDeflection : maxPoles;
             if (nPre > 0) {
                 etaLp_ += jetLpCoef_ * (eta - etaLp_);
                 if (nPre > 1) { etaLp2_ += jetLpCoef_ * (etaLp_ - etaLp2_); eta = etaLp2_; } else eta = etaLp_;
+                etaSeen = eta;
             }
+            etaSeen_ = etaSeen;
             const float F = std::tanh(eta + s_.jetOffset);
             jet = s_.jetGain * ujet * (F - lastSplit_);  // no breath, no jet flow
             // jetOnset: the rest of dQ/dt, F dU, a kick as the jet's speed changes (a tongued start). 0 off.
@@ -679,9 +694,24 @@ public:
             // Radiated sound ~ rate of change of the flow out of the window, scaled by the window plug's inertance (tauRad)
             // so it reads in window-pressure units. The bore pressure behind the window is smallest just where the
             // harmonics sit on the bore's resonances, and hid them.
-            const float q = aTop - pTopOut;
+            float q = aTop - pTopOut;
+            if (s_.jetEdge != 0.f) {
+                const float a = std::fabs(etaSeen_);
+                swing_ = a > swing_ ? a : swing_ * swingDecay_;
+                const float side = swing_ > 1e-9f ? std::tanh(4.f * (etaSeen_ / swing_ + s_.jetEdgeSkew)) : 0.f;
+                edgeLp_ += edgeCoef_ * (s_.jetEdge * ujet * side - edgeLp_);
+                edgeLp2_ += edgeCoef_ * (edgeLp_ - edgeLp2_);
+                q -= edgeLp2_;
+            }
             pWin = tauRad_ * fs * (q - lastQ_);
             lastQ_ = q;
+        }
+        if (s_.jetHiss > 0.f) {   // its own noise, so that an instrument without it is unchanged sample for sample
+            hissNoise_ ^= hissNoise_ << 13;
+            hissNoise_ ^= hissNoise_ >> 17;
+            hissNoise_ ^= hissNoise_ << 5;
+            hiss_ += hissCoef_ * (float(hissNoise_) * (2.f / 4294967295.f) - 1.f - hiss_);
+            pWin += s_.jetHiss * pressurePa * hiss_;
         }
         float out = dc_.process(s_.outputPressure ? pWin : pWin - lastWin_);
         lastWin_ = pWin;
@@ -800,6 +830,10 @@ private:
         float dc = 0.f;
     } topLeak_;
     uint32_t noise_ = 22222u;
+    // the jet's own sound (jetEdge, jetHiss)
+    float etaSeen_ = 0.f, swing_ = 0.f, swingDecay_ = 1.f, edgeLp_ = 0.f, edgeLp2_ = 0.f, edgeCoef_ = 0.f;
+    float hiss_ = 0.f, hissCoef_ = 0.f;
+    uint32_t hissNoise_ = 97531u;
 };
 
 }  // namespace vw

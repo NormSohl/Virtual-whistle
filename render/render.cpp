@@ -175,6 +175,11 @@ int main(int argc, char** argv) {
     s.jetPolesOnDeflection = int(get("jet_poles_on_deflection", s.jetPolesOnDeflection));
     s.jetPostRatio = float(get("jet_post_ratio", s.jetPostRatio));
     s.outputFlow = get("output_flow", 0) != 0;
+    s.jetEdge = float(get("jet_edge", s.jetEdge));
+    s.jetEdgeSkew = float(get("jet_edge_skew", s.jetEdgeSkew));
+    s.jetEdgeHz = float(get("jet_edge_hz", s.jetEdgeHz));
+    s.jetHiss = float(get("jet_hiss", s.jetHiss));
+    s.jetHissHz = float(get("jet_hiss_hz", s.jetHissHz));
 
     int nCols = 0;
     auto rows = readControl(argv[2], nCols);

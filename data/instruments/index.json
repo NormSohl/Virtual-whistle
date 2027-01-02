@@ -1,7 +1,7 @@
 {
   "format": "vw-index",
   "schema_version": "0.2.8",
-  "updated": "2026-12-31",
+  "updated": "2027-01-02",
   "instruments": [
     {
       "id": "generation-d",
@@ -33,17 +33,17 @@
     },
     {
       "id": "copeland-d",
-      "version": "2026.12.31.2",
+      "version": "2027.01.02",
       "name": "Copeland D",
       "folder": ["Whistles"],
       "page": "https://www.sohl.com/2026/11/30/playing-virtual-woodwind/whistles/#copeland-d",
       "role": "playable",
-      "schema_version": "0.2.15",
+      "schema_version": "0.2.16",
       "model": "vw.flue/1",
-      "min_engine": "1.12.0",
+      "min_engine": "1.13.0",
       "url": "copeland-d.json",
-      "bytes": 3335,
-      "sha256": "6ae8c3d26ad0154697b9b1e66c2156135e19a52c7c03e9cbf507e745caf438b5"
+      "bytes": 3454,
+      "sha256": "21b4b6f1104cfebe5960b9192c8b04f813a33f4bfdb0bd0da59308da7210f359"
     },
     {
       "id": "tabor-pipe-d-potter",

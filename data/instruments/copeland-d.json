@@ -1,9 +1,9 @@
 {
   "format": "vw-instrument",
-  "schema_version": "0.2.15",
+  "schema_version": "0.2.16",
   "id": "copeland-d",
-  "version": "2026.12.31.2",
-  "engine": {"model": "vw.flue/1", "min_engine": "1.12.0"},
+  "version": "2027.01.02",
+  "engine": {"model": "vw.flue/1", "min_engine": "1.13.0"},
   "meta": {
     "a4_hz": 440,
     "name": "Copeland D",
@@ -46,7 +46,12 @@
     "jet_onset": 1,
     "jet_poles_on_deflection": 1,
     "jet_post_ratio": 38.3,
-    "output_flow": true
+    "output_flow": true,
+    "jet_edge": 3400,
+    "jet_edge_skew": 0.22,
+    "jet_edge_hz": 1800,
+    "jet_hiss": 22.5,
+    "jet_hiss_hz": 2600
   },
   "controls": {
     "holes": [
@@ -73,7 +78,7 @@
     ]
   },
   "output": {
-    "raw_peak": 147000,
+    "raw_peak": 208000,
     "target_peak": 1100,
     "pitch_tracker": {},
     "midi_center_note": 86
