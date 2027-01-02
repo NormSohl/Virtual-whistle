@@ -11,7 +11,7 @@ From D4 up to A5. The breath ramp version asks each low note for its own breath:
 
 ## Differences from the real instrument
 
-**Close to:** an instrument in the Kunsthistorisches Museum, Vienna, from a measured drawing. **Differs:** the original has a pair of little-finger holes; here there is one. The breath ramp version borrows its breath pressures from measurements on oboes.
+**Close to:** an instrument in the Kunsthistorisches Museum, Vienna, from a measured drawing. **Differs:** the original has a pair of little-finger holes, one is sealed with wax; here there is one. The breath ramp version borrows its breath pressures from measurements on oboes.
 
 ## Sources
 
