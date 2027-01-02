@@ -11,6 +11,6 @@ In E♭, an octave below the alto. Cover the thumb hole for the low octave and l
 
 ## Differences from the real instrument
 
-**Differs:** built from published figures, with estimated finger holes.
+**Differs:** Very different. There is no way to map all the keys of a sax to the keys of a Warbl, but it can still be effective to play rolling fingers off the notes for slides, and using forked fingerings for accidentals. built from published figures, with estimated tone holes.
 
 ## Sources
