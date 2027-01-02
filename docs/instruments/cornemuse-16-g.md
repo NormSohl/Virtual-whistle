@@ -7,7 +7,7 @@ heading: 16 pouces (G)
 
 ## How to play
 
-From F4 up to C6, blown hard for A5, B5 and C6. Pinch the thumb for A5, and for B5 too except on the equal-tempered version.
+The tonic is on the 6 finger note, with the 7th fingerhole providing a leading tone. It plays from F4 up to C6, blown hard for A5, B5 and C6. Pinch the thumb for A5, and for B5 too except on the equal-tempered version.
 
 ## Differences from the real instrument
 
