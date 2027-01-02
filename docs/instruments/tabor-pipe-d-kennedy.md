@@ -11,7 +11,7 @@ English fingering, in D: the four fingerings give D, E, F♯ and G, and harder b
 
 ## Differences from the real instrument
 
-**Close to:** the real pipe's published measurements. The authentic version keeps its uneven scale. **Differs:** in the A 440 version the holes are moved a little and resized. The real pipe needs about twice the breath of the Potter pipe; here the two feel much the same. The Manning pipe was never measured and shares this sound.
+**Close to:** the real pipe's published measurements. The authentic version keeps its uneven scale. **Differs:** in the A 440 version the holes are moved a little and resized. The real pipe needs about twice the breath of the Potter pipe; here the two feel much the same. The Manning pipe was never measured and so shares this sound.
 
 ## Sources
 
