@@ -8,8 +8,8 @@ A new instrument:
 1. Copy this file and name the copy after the instrument, like shawm-soprano.md.
 2. Set "page" to one of the files in the pages folder (whistles, shawms, ...).
 3. Set "heading" to the instrument's heading on that web page, exactly.
-4. Fill in the three sections. The first paragraph of each is the one the app shares.
-   More paragraphs, after a blank line, appear on the web page only.
+4. Fill in the three sections. The web pages and the app show them whole.
+   The file name must match the instrument's card in the app, or the app won't show the words.
 Notes like this one are left out of the web page.
 -->
 

@@ -3,7 +3,8 @@
 // while playing. First made for the iPad app; web/build.py now builds it into the page, and ios/sync.py carries it into
 // the app's copy with the pictures built in.
 // It drives the page's own menu (instSel), so settings, rooms, drones and the engines behave as before.
-// PICTURES (name -> [address, width, height]) is defined ahead of this file by the build.
+// PICTURES (name -> [address, width, height]) and TEXT (card -> How to play, Differences, Sources, from
+// docs/instruments) are defined ahead of this file by the build.
 // VW_PICKER_APP is the iPad app's own addition (ios/picker-app.js): picture sources, not shown on the public page
 // until Norm has reviewed them.
 (() => {
@@ -56,7 +57,10 @@
   const SITE = 'https://www.sohl.com/2026/11/30/playing-virtual-woodwind/';
   const PAGES = { 'shawm-treble': SITE + 'shawms/#treble-shawm', 'shawm-alto': SITE + 'shawms/#alto-shawm',
     'shawm-tenor': SITE + 'shawms/#tenor-shawm', 'shawm-bass': SITE + 'shawms/#bass-shawm',
-    'shawm-great-bass': SITE + 'shawms/#great-bass-shawm' };
+    'shawm-great-bass': SITE + 'shawms/#great-bass-shawm',
+    'sax-c-soprano': SITE + 'saxophones/#c-soprano-sax', 'sax-bb-soprano': SITE + 'saxophones/#b-soprano-sax',
+    'sax-alto': SITE + 'saxophones/#alto-sax', 'sax-tenor': SITE + 'saxophones/#tenor-sax',
+    'sax-baritone': SITE + 'saxophones/#baritone-sax' };
   // the Copeland is the first whistle (Norm, 2026-12-31: "i want the Copeland to be first in the row")
   const ORDER = ['copeland-d', 'generation-d', 'tabor-pipe-d-kennedy', 'galoubet-a-fabre', 'tabor-pipe-d-potter',
     'shawm-treble', 'shawm-alto', 'shawm-tenor', 'shawm-bass', 'shawm-great-bass',
@@ -138,7 +142,7 @@
     if (dev) row.append(el('span', 'vp-tag', dev === versions.length ? 'Under development' : 'Some versions under development'));
     return row;
   }
-  // none for an instrument without a page (the saxophones)
+  // none for an instrument without a page
   function pageLink(into, c, label) {
     const playing = c.versions.find((x) => x.k === inst), named = playing && playing.v.page ? playing : c.versions.find((x) => x.v.page);
     const url = PAGES[c.id] || (named && named.v.page);
@@ -160,6 +164,28 @@
     if (info.text) card.append(el('p', '', info.text));
     if (info.more) card.append(el('p', 'vp-sub', info.more.title), el('p', '', info.more.text));
     if (SOURCES[key]) source(card, key, SOURCES[key]);
+  }
+  // How to play, differences from the real instrument and sources, folded, as on the sohl.com pages (Norm,
+  // 2027-01-01: "In the app and web app", "All text and sources"). Opening one leaves the rest of the page as it is,
+  // so a held note isn't cut.
+  const FOLDS = [['how', 'How to play'], ['differs', 'Differences from the real instrument'], ['sources', 'Sources']];
+  function folds(into, card, id) {
+    for (const [key, label] of FOLDS) {
+      const html = (TEXT[id] || {})[key];
+      if (!html) continue;
+      const state = id + ':' + key, body = el('div', 'vp-text');
+      body.innerHTML = html;               // built from our own files by web/build.py
+      const b = button('vp-srcbtn', '', () => { openSources.has(state) ? openSources.delete(state) : openSources.add(state); show(); });
+      const show = () => {
+        const on = openSources.has(state);
+        b.textContent = label + (on ? ' \u2304' : ' \u203a');
+        b.setAttribute('aria-expanded', on);
+        body.hidden = !on;
+        if (card) card.classList.toggle('vp-reading', FOLDS.some((f) => openSources.has(id + ':' + f[0])));
+      };
+      show();
+      into.append(b, body);
+    }
   }
   // A card: its pictures, and beside them a column for the words and buttons.
   function makeCard(names, alt) {
@@ -392,6 +418,7 @@
       change.setAttribute('aria-expanded', 'false');
       // how to play it (Norm, 2026-12-30): the breath pad, the upper octave, and the link
       for (const line of howToPlay()) text.append(el('p', 'vp-how', line));
+      folds(text, null, card.id);
       pageLink(text, card, 'About it and how to play');
       meter = makeMeter();
       bar.append(meter, text, change, controls);
@@ -446,6 +473,7 @@
       words.append(play, tags(c.versions));
       pageLink(words, c);
       describe(words, c.id, info);
+      folds(words, card, c.id);
       row.append(card);
     }
     const families = withArrows(top), cards = withArrows(row);
