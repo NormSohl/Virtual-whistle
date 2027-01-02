@@ -691,7 +691,13 @@ function vwGaloubetFabre() {
     windowLength: mm(t.window[0]), windowWidth: mm(t.window[1]), windowWall: mm(t.window[2]), windowScale: 1.0,
   };
 }
-const VW_GALOUBET_FABRE_SETTINGS = Object.assign({}, VW_TABOR_D_SETTINGS, { maxPressurePa: 5000, breathFrom: 0.31, breathLin: 1.45, breathQuad: 0.092 });
+// Slurs across the register break, G#6 (all open) and A6 (all closed) (Norm 2027-01-01: "trouble with the transition to the
+// 5th... Have to tongue to keep it stable"). The jet kept the old note's mode number: closing caught the low D6, and
+// opening from A6 jumped to D#7; both slurs were clean only at breath 0.43 to 0.49. Less drive back from the window
+// (jetReflection 0.5) and a slightly longer jet (jetRatio 0.92, breathFrom 0.34 to keep the notes where they were on the
+// breath) make that 0.41 to 0.54; jetOnset 5 keeps a tongued start quick. The tabor pipes keep their settings.
+const VW_GALOUBET_FABRE_SETTINGS = Object.assign({}, VW_TABOR_D_SETTINGS, { maxPressurePa: 5000, breathFrom: 0.34, breathLin: 1.45, breathQuad: 0.092,
+  jetReflection: 0.5, jetRatio: 0.92, jetOnset: 5 });
 const VW_GALOUBET_FABRE_RAW_PEAK = 131;   // raw model peak near the top of its range (F#7 ~100, A7 ~130; window pressure out; 0.7 of the top for a louder dance pipe; x1.8 for jetGain -20)
 // Chart: French fingering; bands by the same staircase (page breath; pressure fraction of 5000 Pa = (breath - 0.15) squared),
 // except F#7, where a tongued start above about page 0.95 jumps to A#7, so its band is the tongued one. Now on the breath curve.
