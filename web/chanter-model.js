@@ -356,7 +356,7 @@ class VwShawm {
     for (let i = this.nFinger; i < this.m.nh; i++) this.m.setOpenness(i, 1, true);
     this.nh = 10; this.sampleRate = sampleRate;
     this.modelBreath = 0; this.openScale = 1; this.freqScale = 1; this.dry = 0;
-    this.pad = 0; this.lip = 0; this.firm = false; this.cur = new Float64Array(5); this.tgt = new Float64Array(5); this.n = 0; this.fresh = true; this.dipN = 0;
+    this.pad = 0; this.lip = 0; this.firm = false; this.cur = new Float64Array(5); this.tgt = new Float64Array(5); this.n = 0; this.fresh = true; this.dipN = 0; this.fallN = 0; this.fallT = 1; this.from = 0;
     this.k = 1 - Math.exp(-VW_SHAWM_STEP / (this.L.ms * 1e-3 * sampleRate));
   }
   setOpenness(i, o, force) { if (i >= 2 && i <= 8) this.m.setOpenness(i - 2, o, force); }
@@ -371,7 +371,10 @@ class VwShawm {
     const kf = this.fingers(), k0 = Math.floor(kf), k1 = Math.min(this.nFinger, k0 + 1), w = kf - k0;
     const up = L.up[k0] + (L.up[k1] - L.up[k0]) * w, was = this.firm;
     if (x > up) this.firm = true; else if (x < up - L.gap) this.firm = false;
-    if (this.firm !== was && this.cur[4] > 0.3) this.dipN = Math.round(L.dip[1] * 1e-3 * this.sampleRate / VW_SHAWM_STEP);
+    if (this.firm !== was && this.cur[4] > 0.3) {
+      this.fallN = this.fallT = Math.round(VW_DIP_FALL_MS * 1e-3 * this.sampleRate / VW_SHAWM_STEP); this.from = this.cur[4];
+      this.dipN = Math.round(L.dip[1] * 1e-3 * this.sampleRate / VW_SHAWM_STEP) + this.fallN;
+    }
     const off = this.firm ? 5 : 0;
     const a = L.rows[k0], b = L.rows[k1], t = this.tgt;
     for (let j = 0; j < 5; j++) t[j] = a[off + j] + (b[off + j] - a[off + j]) * w;
@@ -384,11 +387,18 @@ class VwShawm {
         t[4] = u < stop ? floor * u / stop : floor + (top - floor) * Math.pow((u - stop) / (full - stop), 1.5);
       }
     }
-    const c = this.cur, g = this.fresh ? 1 : this.k;
+    const c = this.cur, g = this.fresh ? 1 : this.k, before = [c[0], c[1], c[2], c[3]];
     for (let j = 0; j < 5; j++) c[j] += (t[j] - c[j]) * g;
     this.fresh = false;
-    if (L.dip.length > 2) this.m.damp = this.dipN > 0 ? L.dip[2] : 1;
-    if (this.dipN > 0) { this.dipN--; for (let j = 0; j < 4; j++) c[j] = t[j]; c[4] = t[4] * L.dip[0]; }   // the lips are there when the note restarts
+    let damp = this.dipN > 0 && L.dip.length > 2 ? L.dip[2] : 1;
+    if (this.dipN > 0) {
+      this.dipN--;
+      // The lips hold while the breath falls, then move at once, so they are there when the note restarts.
+      for (let j = 0; j < 4; j++) c[j] = this.fallN > 1 ? before[j] : t[j];
+      c[4] = t[4] * L.dip[0];
+      if (this.fallN > 0) { const a = --this.fallN / this.fallT; c[4] += (this.from - c[4]) * a; damp = 1 - (1 - damp) * (1 - a); }
+    }
+    if (L.dip.length > 2) this.m.damp = damp;
     this.m.setLips(c[2], c[0], c[1], c[3]);
     this.modelBreath = c[4]; this.m.setBreath(c[4]);
   }
@@ -413,7 +423,7 @@ class VwSax {
     this.nh = 10; this.sampleRate = sampleRate; this.modelBreath = 0; this.openScale = 1; this.freqScale = 1; this.dry = 0;
     this.t = new Float64Array(10); this.o = new Float64Array(this.m.nh);
     this.pad = 0; this.lip = 0; this.on = false; this.oct = false; this.high = false; this.s = 0; this.h = 0; this.g = 0; this.cv = 1; this.lv = 0;
-    this.n = 0; this.dipN = 0; this.fresh = true;
+    this.n = 0; this.dipN = 0; this.fallN = 0; this.fallT = 1; this.from = 0; this.fresh = true;
     const k = (ms) => 1 - Math.exp(-VW_SHAWM_STEP / (ms * 1e-3 * sampleRate));
     this.kA = k(this.S.attack); this.kR = k(this.S.release); this.kP = k(VW_SAX_PAD_MS); this.kL = k(VW_SAX_LEVEL_MS);
   }
@@ -425,7 +435,11 @@ class VwSax {
     const S = this.S, t = this.t, u = (t[0] + t[1]) / 2, was = (this.oct ? 1 : 0) + (this.oct && this.high ? 1 : 0);
     if (S.covered) { if (u < 0.35) this.oct = true; else if (u > 0.65) this.oct = false; } else if (u > 0.65) this.oct = true; else if (u < 0.35) this.oct = false;
     const hf = t[2 + S.highFrom]; if (hf > 0.6) this.high = true; else if (hf < 0.4) this.high = false;
-    if ((this.oct ? 1 : 0) + (this.oct && this.high ? 1 : 0) !== was && this.on) this.dipN = Math.round(S.dip[0] * 1e-3 * this.sampleRate / VW_SHAWM_STEP);
+    // Only the octave key needs the note restarted; the change from one octave vent to the other is silent.
+    if (this.oct !== (was > 0) && this.on) {
+      this.fallN = this.fallT = Math.round(VW_DIP_FALL_MS * 1e-3 * this.sampleRate / VW_SHAWM_STEP); this.from = this.g;
+      this.dipN = Math.round(S.dip[0] * 1e-3 * this.sampleRate / VW_SHAWM_STEP) + this.fallN;
+    }
     const kp = this.fresh ? 1 : this.kP;
     this.s += ((this.oct ? 1 : 0) - this.s) * kp; this.h += ((this.high ? 1 : 0) - this.h) * kp;
     if (Math.abs(this.s - (this.oct ? 1 : 0)) < 0.004) this.s = this.oct ? 1 : 0;
@@ -448,10 +462,15 @@ class VwSax {
     this.cv += (cv - this.cv) * kp;
     this.lv += (S.level + (1 - S.level) * x - this.lv) * (this.fresh ? 1 : this.kL);
     this.fresh = false;
-    this.m.damp = this.dipN > 0 ? S.dip[1] : (!this.on && this.g < 0.12 ? S.restDamp : 1);
+    let damp = this.dipN > 0 ? S.dip[1] : (!this.on && this.g < 0.12 ? S.restDamp : 1), blow = this.dipN > 0 ? 0 : this.g;
+    if (this.dipN > 0) {
+      this.dipN--;
+      if (this.fallN > 0) { const a = --this.fallN / this.fallT; blow = this.from * a; damp = 1 - (1 - S.dip[1]) * (1 - a); }
+    }
+    this.m.damp = damp;
     const r = this.R;
     this.m.setLips(r.opening, r.freqHz, r.q, this.d.reedVolume * 1e-6 * this.cv);
-    this.modelBreath = this.dipN > 0 ? 0 : this.g; if (this.dipN > 0) this.dipN--;
+    this.modelBreath = blow;
     this.m.setBreath(this.modelBreath);
   }
   process() {
@@ -462,6 +481,8 @@ class VwSax {
 }
 const VW_SAX_PAD_MS = 5.6, VW_SAX_LEVEL_MS = 12;
 const VW_SHAWM_STEP = 16, VW_SHAWM_ONSET = 0.04;   // lips move every 16 model samples; the pad's first 4 % starts the reed
+// At a register change the breath falls over this long before the dip, so the stop doesn't click (2027-01-01).
+const VW_DIP_FALL_MS = 8;
 
 // ---------------------------------------------------------------- drones (render/drone.py)
 // Grand bourdon: a single beating reed (an idioglot cane drone reed, estimated) on Norm's measured bass drone

@@ -338,6 +338,8 @@ struct CornemuseVoice final : Voice {
 // ---- the shawms (VwShawm): the lips play the reed
 constexpr int kShawmStep = 16;
 constexpr float kShawmOnset = 0.04f;
+// At a register change the breath falls over this long before the dip, so the stop doesn't click (2027-01-01).
+constexpr double kDipFallMs = 8;
 
 struct ShawmLips {
     float up[8] = {}, gap = 0, tilt = 0, ms = 0, low[2] = {}, high[2] = {}, dip[2] = {}, damp = 1, ramp[3][8] = {};   // ramp: stop, full, floor
@@ -353,6 +355,7 @@ struct ShawmVoice final : Voice {
     float padMax = 1.25f, pad = 0, lip = 0, k = 0, sr = 96000, cur[5] = {};
     bool firm = false, fresh = true;
     int dipN = 0;       // the breath's dip at a register change, steps left
+    int fallN = 0, fallT = 1; float from = 0.f;   // the fall into the dip: steps left, its length, the breath it falls from
 
     bool init(const PipeSpec& p, const ShawmLips& lips, int fingerHoles, float pm) {
         L = lips; nFinger = fingerHoles; padMax = pm;
@@ -381,7 +384,10 @@ struct ShawmVoice final : Voice {
         const float w = kf - k0, up = L.up[k0] + (L.up[k1] - L.up[k0]) * w;
         const bool was = firm;
         if (x > up) firm = true; else if (x < up - L.gap) firm = false;
-        if (firm != was && cur[4] > 0.3f) dipN = (int)std::lround(L.dip[1] * 1e-3 * sr / kShawmStep);
+        if (firm != was && cur[4] > 0.3f) {
+            fallN = fallT = (int)std::lround(kDipFallMs * 1e-3 * sr / kShawmStep); from = cur[4];
+            dipN = (int)std::lround(L.dip[1] * 1e-3 * sr / kShawmStep) + fallN;
+        }
         const int off = firm ? 5 : 0;
         float t[5];
         for (int j = 0; j < 5; ++j) t[j] = L.row[k0][off + j] + (L.row[k1][off + j] - L.row[k0][off + j]) * w;
@@ -396,10 +402,19 @@ struct ShawmVoice final : Voice {
             }
         }
         const float g = fresh ? 1.f : k;
+        float before[4];
+        for (int j = 0; j < 4; ++j) before[j] = cur[j];
         for (int j = 0; j < 5; ++j) cur[j] += (t[j] - cur[j]) * g;
         fresh = false;
-        m.setDamp(dipN > 0 ? L.damp : 1.f);
-        if (dipN > 0) { --dipN; for (int j = 0; j < 4; ++j) cur[j] = t[j]; cur[4] = t[4] * L.dip[0]; }
+        float damp = dipN > 0 ? L.damp : 1.f;
+        if (dipN > 0) {
+            --dipN;
+            // The lips hold while the breath falls, then move at once, so they are there when the note restarts.
+            for (int j = 0; j < 4; ++j) cur[j] = fallN > 1 ? before[j] : t[j];
+            cur[4] = t[4] * L.dip[0];
+            if (fallN > 0) { const float a = (float)--fallN / (float)fallT; cur[4] += (from - cur[4]) * a; damp = 1.f - (1.f - damp) * (1.f - a); }
+        }
+        m.setDamp(damp);
         m.setLips(cur[2], cur[0], cur[1], cur[3]);
         m.setBreath(cur[4]);
     }
@@ -429,7 +444,7 @@ struct SaxVoice final : Voice {
     float volume = 0, padMax = 1.25f, sr = 96000, t[10] = {}, o[vw::kChanterMaxHoles] = {};
     float pad = 0, lip = 0, s = 0, h = 0, g = 0, cv = 1, lv = 0, kA = 0, kR = 0, kP = 0, kL = 0;
     bool on = false, oct = false, high = false, fresh = true;
-    int n = 0, dipN = 0;
+    int n = 0, dipN = 0, fallN = 0, fallT = 1; float from = 0.f;
 
     bool init(const PipeSpec& p, const SaxSpec& spec, float pm) {
         S = spec; padMax = pm; rp = p.rp; volume = p.g.reedVolume; sr = p.s.sampleRate;
@@ -449,7 +464,11 @@ struct SaxVoice final : Voice {
         if (S.covered ? u < 0.35f : u > 0.65f) oct = true; else if (S.covered ? u > 0.65f : u < 0.35f) oct = false;
         const float hf = t[2 + S.highFrom];
         if (hf > 0.6f) high = true; else if (hf < 0.4f) high = false;
-        if (vents() != was && on) dipN = (int)std::lround(S.dip[0] * 1e-3 * sr / kShawmStep);
+        // Only the octave key needs the note restarted; the change from one octave vent to the other is silent.
+        if ((vents() == 0) != (was == 0) && on) {
+            fallN = fallT = (int)std::lround(kDipFallMs * 1e-3 * sr / kShawmStep); from = g;
+            dipN = (int)std::lround(S.dip[0] * 1e-3 * sr / kShawmStep) + fallN;
+        }
         const float kp = fresh ? 1.f : kP, so = oct ? 1.f : 0.f, ho = high ? 1.f : 0.f;
         s += (so - s) * kp; h += (ho - h) * kp;
         if (std::fabs(s - so) < 0.004f) s = so;
@@ -474,10 +493,14 @@ struct SaxVoice final : Voice {
         cv += (S.semi[oct ? 2 : 1][row] * (1 - (lip > 0 ? S.bend[0] : S.bend[1]) * lip) - cv) * kp;
         lv += (S.level + (1 - S.level) * x - lv) * (fresh ? 1.f : kL);
         fresh = false;
-        m.setDamp(dipN > 0 ? S.dip[1] : (!on && g < 0.12f ? S.restDamp : 1.f));
+        float damp = dipN > 0 ? S.dip[1] : (!on && g < 0.12f ? S.restDamp : 1.f), blow = dipN > 0 ? 0.f : g;
+        if (dipN > 0) {
+            --dipN;
+            if (fallN > 0) { const float a = (float)--fallN / (float)fallT; blow = from * a; damp = 1.f - (1.f - S.dip[1]) * (1.f - a); }
+        }
+        m.setDamp(damp);
         m.setLips(rp.opening, rp.freqHz, rp.q, volume * cv);
-        m.setBreath(dipN > 0 ? 0.f : g);
-        if (dipN > 0) --dipN;
+        m.setBreath(blow);
     }
     float process() override {
         if (n == 0) move();
