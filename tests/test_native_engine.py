@@ -133,3 +133,20 @@ def test_play_recorder_keeps_what_it_played(harness, tmp_path):
     ok = i < len(ctl)
     assert np.allclose(rows[ok, 3], ctl[i[ok], 0], atol=1e-6)    # breath asked for
     assert np.allclose(rows[ok, 16:22], ctl[i[ok], 1:7], atol=1e-6)   # holes asked for
+
+
+def test_a_blown_up_instrument_is_silenced_and_can_play_again(tmp_path):
+    """Norm 2027-01-01: the app's sound stopped while the page said Audio on, and switching instruments stayed silent.
+    One non-finite sample used to reach the room reverb and silence every later instrument. Now the engine silences
+    the blown-up instrument, keeps the room clean, tells the app (vw_engine_health), and a fresh copy plays."""
+    cxx = shutil.which("clang++") or shutil.which("g++")
+    if not cxx:
+        pytest.skip("no C++ compiler")
+    exe = tmp_path / "health"
+    subprocess.run([cxx, "-std=c++17", "-O2", "-Wall", "-Werror", f"-I{ENGINE / 'include'}",
+                    str(ROOT / "tests/native_health_harness.cpp"), str(ENGINE / "vw_engine.cpp"), "-o", str(exe)], check=True)
+    subprocess.run(["node", str(ROOT / "tests/native-engine-ref.js"), str(ROOT / "data/instruments/tabor-pipe-d-potter.json"),
+                    str(tmp_path), str(SR), "128"], check=True)
+    # A negative foot loss makes the bore's loop gain exceed one, so the model runs away to inf and NaN.
+    r = subprocess.run([str(exe), str(tmp_path / "spec.txt"), "footLoss", "-5"], capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr

@@ -111,6 +111,7 @@ When you're done, save it (or commit it on GitHub) and tell me; I'll put the cha
 - **Engine, before sound:** not started
 - **Engine, running:** AudioWorklet, {rate} Hz (model at {rate} Hz)
 - **Engine, fallback:** ScriptProcessor fallback, {rate} Hz (worklet: {error})
+- **Engine, iPad app, after the app fixed the sound itself (added at the end):** · sound restarted {n}× · instrument renewed {n}× · sound set back to playback {n}× · sound stopped, restarting
 - **Delay hover tip:** From a finger or breath change to sound: the audio block, plus what this browser reports for its output. Fingers then follow within 2 ms (the last bit of closing a hole takes 4 ms more), breath over 8 ms. Bluetooth audio adds more than browsers report.
 - **WARBL browser note:** **WARBL:** needs a browser with Web MIDI, such as Chrome or Edge on a computer, or a Web MIDI browser on iPad. Safari has none; there, play with touch or the mouse.
 
