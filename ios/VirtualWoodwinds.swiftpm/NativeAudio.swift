@@ -108,6 +108,7 @@ final class NativeAudio: NSObject, WKScriptMessageHandler {
             vw_engine_set_ratio(e, (body["ratio"] as? NSNumber)?.floatValue ?? 1)
             // Reeds: lip (duduks) and the drones (dam or bourdons), the page's settings as they stand.
             if let l = body["lip"] as? NSNumber { lastLip = l.floatValue; vw_engine_set_lip(e, lastLip) }
+            if let g = body["growl"] as? NSNumber { vw_engine_set_growl(e, g.floatValue) }
             lastDrone = body["drone"] as? [String: Any]
             applyDrone(e)
             // Timing: a WARBL stream sample by its number, or a touch by the page's send time (ms since 1970).

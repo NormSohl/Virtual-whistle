@@ -47,6 +47,8 @@ int vw_engine_load(vw_engine* e, const char* text);
 // Reed controls, as the page sends them: lip -1..1 (the duduks), and the drone settings (droneCfg()):
 // on, level, petit bourdon level (cornemuse), dam note as a chart pattern like "x1111100" (duduk; else NULL).
 void vw_engine_set_lip(vw_engine* e, float lip);
+// Growl on a saxophone, 0..1 (the page sends it from the WARBL's tilt); other instruments ignore it.
+void vw_engine_set_growl(vw_engine* e, float growl);
 void vw_engine_set_drone(vw_engine* e, int on, double level, double petitLevel, const char* note);
 
 // No instrument: silence (the page plays this instrument itself).

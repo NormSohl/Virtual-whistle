@@ -61,6 +61,7 @@ struct Voice {
     virtual void setOpenness(int i, float o, bool force = false) = 0;
     virtual void setBreath(float b) = 0;   // once per block, the page's breath after its ramp
     virtual void setLip(float) {}          // once per block, after setBreath
+    virtual void setGrowl(float) {}        // 0..1, once per block
     virtual void setDrone(const DroneCfg&) {}
     virtual float process() = 0;           // one model sample
     float gain = 0.0006f;
@@ -344,6 +345,8 @@ constexpr double kDipFallMs = 8;
 // tongue lets go, so for kStartMs the lips go straight to their place, no register dip (nothing is sounding to stop),
 // and the breath reaches the reed within kRiseMs instead of moving at the lips' pace.
 constexpr float kQuietPad = 0.05f, kQuietMs = 15.f, kStartMs = 30.f, kRiseMs = 6.f;
+// Growl (web/chanter-model.js VW_GROWL_*): a hum shaking the mouth pressure on a sax's reed.
+constexpr float kGrowlHz = 110.f, kGrowlDepth = 0.3f;
 
 struct ShawmLips {
     float up[8] = {}, gap = 0, tilt = 0, ms = 0, low[2] = {}, high[2] = {}, dip[2] = {}, damp = 1, ramp[3][8] = {};   // ramp: stop, full, floor
@@ -469,6 +472,8 @@ struct SaxVoice final : Voice {
     void setOpenness(int i, float v, bool) override { if (i >= 0 && i < 9) t[i] = v; }
     void setBreath(float b) override { pad = std::fmin(1.f, std::fmax(0.f, b) / padMax); }
     void setLip(float l) override { lip = std::isfinite(l) ? std::fmax(-1.f, std::fmin(1.f, l)) : 0.f; }
+    float growl = 0.f, growlNow = 0.f; double hum = 0, drift = 0;
+    void setGrowl(float x) override { growl = std::isfinite(x) ? std::fmax(0.f, std::fmin(1.f, x)) : 0.f; }
     int vents() const { return oct ? (high ? 2 : 1) : 0; }
     void move() {
         const float u = (t[0] + t[1]) / 2;
@@ -512,6 +517,13 @@ struct SaxVoice final : Voice {
         }
         m.setDamp(damp);
         m.setLips(rp.opening, rp.freqHz, rp.q, volume * cv);
+        growlNow += (growl - growlNow) * kL;
+        if (growlNow > 0.001f) {
+            const double dt = kShawmStep / sr, two = 2 * 3.141592653589793;
+            drift += two * 4.7 * dt; if (drift > two) drift -= two;
+            hum += two * kGrowlHz * (1 + 0.025 * std::sin(drift)) * dt; if (hum > two) hum -= two;
+            blow *= 1.f + kGrowlDepth * growlNow * (float)std::sin(hum);
+        }
         m.setBreath(blow);
     }
     float process() override {
@@ -633,6 +645,7 @@ struct vw_engine {
     std::atomic<float> tHoles[kHoles];
     std::atomic<float> tBreath{0.f};
     std::atomic<float> tLip{0.f};
+    std::atomic<float> tGrowl{0.f};
     std::atomic<float> tRatio{1.f};
     std::atomic<bool> mute{false};
     // Drone settings: written whole on the main thread, then `droneVer` bumped; the audio thread applies them
@@ -998,6 +1011,11 @@ void vw_engine_set_breath(vw_engine* e, float b) {
     e->tBreath.store(b < 0.f ? 0.f : b, std::memory_order_relaxed);
 }
 
+void vw_engine_set_growl(vw_engine* e, float g) {
+    if (!std::isfinite(g)) return;
+    e->tGrowl.store(g < 0.f ? 0.f : (g > 1.f ? 1.f : g), std::memory_order_relaxed);
+}
+
 void vw_engine_set_ratio(vw_engine* e, float r) {
     if (!std::isfinite(r)) return;
     e->tRatio.store(r < 0.25f ? 0.25f : (r > 4.f ? 4.f : r), std::memory_order_relaxed);
@@ -1172,6 +1190,7 @@ void vw_engine_render(vw_engine* e, float* left, float* right, int n) {
     }
     v->setBreath(e->cBreath);
     v->setLip(e->tLip.load(std::memory_order_relaxed));
+    v->setGrowl(e->tGrowl.load(std::memory_order_relaxed));
 
     const int nh = v->numHoles(), factor = e->factor;
     const bool mute = e->mute.load(std::memory_order_relaxed);

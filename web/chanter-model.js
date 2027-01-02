@@ -431,12 +431,14 @@ class VwSax {
     this.t = new Float64Array(10); this.o = new Float64Array(this.m.nh);
     this.pad = 0; this.lip = 0; this.on = false; this.oct = false; this.high = false; this.s = 0; this.h = 0; this.g = 0; this.cv = 1; this.lv = 0;
     this.n = 0; this.dipN = 0; this.fallN = 0; this.fallT = 1; this.from = 0; this.fresh = true;
+    this.growl = 0; this.growlNow = 0; this.hum = 0; this.drift = 0;
     const k = (ms) => 1 - Math.exp(-VW_SHAWM_STEP / (ms * 1e-3 * sampleRate));
     this.kA = k(this.S.attack); this.kR = k(this.S.release); this.kP = k(VW_SAX_PAD_MS); this.kL = k(VW_SAX_LEVEL_MS);
   }
   setOpenness(i, o) { if (i >= 0 && i < 9) this.t[i] = o; }
   setBreath(b) { this.pad = Math.min(1, Math.max(0, b) / this.d.padMax); }
   setLip(l) { this.lip = Number.isFinite(l) ? Math.max(-1, Math.min(1, l)) : 0; }
+  setGrowl(x) { this.growl = Number.isFinite(x) ? Math.max(0, Math.min(1, x)) : 0; }
   setWallLoss() {}
   move() {
     const S = this.S, t = this.t, u = (t[0] + t[1]) / 2, was = (this.oct ? 1 : 0) + (this.oct && this.high ? 1 : 0);
@@ -477,6 +479,13 @@ class VwSax {
     this.m.damp = damp;
     const r = this.R;
     this.m.setLips(r.opening, r.freqHz, r.q, this.d.reedVolume * 1e-6 * this.cv);
+    this.growlNow += (this.growl - this.growlNow) * this.kL;
+    if (this.growlNow > 0.001) {
+      const dt = VW_SHAWM_STEP / this.sampleRate;
+      this.drift += 2 * Math.PI * 4.7 * dt; if (this.drift > 2 * Math.PI) this.drift -= 2 * Math.PI;
+      this.hum += 2 * Math.PI * VW_GROWL_HZ * (1 + 0.025 * Math.sin(this.drift)) * dt; if (this.hum > 2 * Math.PI) this.hum -= 2 * Math.PI;
+      blow *= 1 + VW_GROWL_DEPTH * this.growlNow * Math.sin(this.hum);
+    }
     this.modelBreath = blow;
     this.m.setBreath(this.modelBreath);
   }
@@ -494,6 +503,9 @@ const VW_DIP_FALL_MS = 8;
 // the tongue lets go, so for VW_START_MS the lips go straight to their place, there is no register dip (nothing is
 // sounding to stop), and the breath reaches the reed within VW_RISE_MS instead of moving at the lips' pace.
 const VW_QUIET_PAD = 0.05, VW_QUIET_MS = 15, VW_START_MS = 30, VW_RISE_MS = 6;
+// Growl (Norm 2027-01-01): a player humming while blowing, which shakes the mouth pressure on the reed at the voice's
+// pitch. At full growl the pressure swings by VW_GROWL_DEPTH; VW_GROWL_HZ is the hum, drifting a little as a voice does.
+const VW_GROWL_HZ = 110, VW_GROWL_DEPTH = 0.3;
 
 // ---------------------------------------------------------------- drones (render/drone.py)
 // Grand bourdon: a single beating reed (an idioglot cane drone reed, estimated) on Norm's measured bass drone
