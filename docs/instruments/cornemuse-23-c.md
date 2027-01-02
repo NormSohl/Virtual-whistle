@@ -11,7 +11,7 @@ From B♭3 up to F5. For D5, use the D4 fingering, pinch the thumb and blow hard
 
 ## Differences from the real instrument
 
-**Close to:** an 18th century grande cornemuse in a private collection: its bore, finger holes and bass drone. **Differs:** it is retuned to play in modern pitch, and the reed values are partly estimates. The equal-tempered version moves the holes again. The authentic version's low note follows Blanc's description and is still under development.
+**Close to:** an 18th century grande cornemuse in a private collection: its bore, finger holes and bass drone. **Differs:** it is retuned to play in modern pitch, and the reed values are partly estimates. The equal-tempered version moves the holes again. The authentic version's low note follows Blanc's description.
 
 ## Sources
 
