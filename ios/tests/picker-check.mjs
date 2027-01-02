@@ -153,7 +153,7 @@ try {
   checks['shawms: one card per size'] = all(w, '.vp-card').map((c) => c.querySelector('h3').textContent).join('|')
     === 'Treble shawm|Alto shawm|Tenor shawm|Bass shawm';
   checks['treble versions'] = [...card(w, 'Treble shawm').querySelectorAll('.vp-play button')].map((b) => b.textContent).join('|')
-    === 'Play · A 440|Play · A 466|Play · breath ramp, A 440';
+    === 'Play · A 440|Play · no breath ramp, A 440|Play · no breath ramp, A 466';
   checks['under development marked'] = card(w, 'Alto shawm').textContent.includes('Under development');
   family(w, 'Shawms');
   checks['shawm cards link to the shawm page'] = all(w, '.vp-card').every((c) => (c.querySelector('a.vp-page') || {}).href

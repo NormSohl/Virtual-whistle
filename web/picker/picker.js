@@ -79,11 +79,14 @@
     if (/^Cornemuses/.test(folder)) return 'cornemuses';
     return { 'Whistles': 'whistles', 'Three-hole pipes': 'pipes', 'Duduks': 'duduks', 'Overtone flutes': 'willow' }[folder] || folder || 'Other';
   }
+  const PREFERRED = /^shawm-treble-ramp-/;
   // What a card's button says for one of its versions.
   function versionLabel(v, id, alone) {
     const parts = [];
     if (id === 'generation-d-low-c') parts.push('extended to low C');
-    if (/-ramp(-|$)/.test(id)) parts.push('breath ramp');
+    // the treble shawm's ramp is its usual profile (Norm, 2027-01-02), so there the plain one is the marked one
+    if (/^shawm-treble-\d/.test(id)) parts.push('no breath ramp');
+    else if (/-ramp(-|$)/.test(id) && !PREFERRED.test(id)) parts.push('breath ramp');
     if (/-466$/.test(id)) parts.push('A 466');
     else if (/-440$/.test(id) || /\bA 440\b/.test(v.name)) parts.push('A 440');
     if (/-equal$/.test(id)) parts.push('equal tempered');
@@ -92,7 +95,7 @@
     return parts.length ? 'Play · ' + parts.join(', ') : 'Play';
   }
   const plainName = (name) => name.replace(/ \((A 4\d\d|English fingering|French fingering)\)/g, '')
-    .replace(/, (A 440|old pitch|breath ramp|authentic|equal tempered)\b/g, '').replace(/ \(A 4\d\d\)/g, '');
+    .replace(/, (A 440|old pitch|breath ramp|no breath ramp|authentic|equal tempered)\b/g, '').replace(/ \(A 4\d\d\)/g, '');
 
   // The families with the instruments here now (bundled, downloaded and built in at install).
   function catalog() {
@@ -108,8 +111,9 @@
     const out = [...fams.values()].filter((f) => f.cards.size);
     for (const f of out) {
       f.cards = [...f.cards.values()].sort((a, b) => rank(a.id) - rank(b.id) || a.id.localeCompare(b.id));
-      // plain version first, then the others
-      for (const c of f.cards) c.versions.sort((a, b) => a.id.replace(/-440$/, '').length - b.id.replace(/-440$/, '').length || a.id.localeCompare(b.id));
+      // the preferred profile first, then the plain version, then the others
+      const pref = (x) => PREFERRED.test(x.id) ? 0 : 1;
+      for (const c of f.cards) c.versions.sort((a, b) => pref(a) - pref(b) || a.id.replace(/-440$/, '').length - b.id.replace(/-440$/, '').length || a.id.localeCompare(b.id));
     }
     return out;
   }
