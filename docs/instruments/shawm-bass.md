@@ -11,7 +11,7 @@ From F2 up to C4, with B♭ as the fourth note.
 
 ## Differences from the real instrument
 
-**Close to:** measurements of an instrument in Nuremberg. **Differs:** the crook is scaled from another instrument, in Prague, and the key is replaced by your little finger. Only simulated so far.
+**Close to:** measurements of an instrument in Nuremberg. **Differs:** the crook is scaled from another instrument, in Prague, and the key is replaced by your little finger.
 
 ## Sources
 
