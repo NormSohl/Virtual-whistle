@@ -7,7 +7,7 @@ heading: Willow flute in C (seljefløyte)
 
 ## How to play
 
-As the D flute, a whole tone lower: from G4 up to F7.
+Use the bell sensor of the Warbl to simulate closing the end of the pipe. No other fingerholes have any effect. As the D flute, a whole tone lower: from G4 up to F7.
 
 ## Differences from the real instrument
 
