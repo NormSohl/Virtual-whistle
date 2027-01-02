@@ -2201,6 +2201,8 @@ class VwShawm {
     this.modelBreath = 0; this.openScale = 1; this.freqScale = 1; this.dry = 0;
     this.pad = 0; this.lip = 0; this.firm = false; this.cur = new Float64Array(5); this.tgt = new Float64Array(5); this.n = 0; this.fresh = true; this.dipN = 0; this.fallN = 0; this.fallT = 1; this.from = 0;
     this.k = 1 - Math.exp(-VW_SHAWM_STEP / (this.L.ms * 1e-3 * sampleRate));
+    this.kRise = 1 - Math.exp(-VW_SHAWM_STEP / (VW_RISE_MS * 1e-3 * sampleRate));
+    this.quiet = 1 << 20; this.since = 0;   // steps with the breath off, and steps since this note's breath came on
   }
   setOpenness(i, o, force) { if (i >= 2 && i <= 8) this.m.setOpenness(i - 2, o, force); }
   setBreath(b) { this.pad = Math.min(1, Math.max(0, b) / this.d.padMax); }
@@ -2214,7 +2216,11 @@ class VwShawm {
     const kf = this.fingers(), k0 = Math.floor(kf), k1 = Math.min(this.nFinger, k0 + 1), w = kf - k0;
     const up = L.up[k0] + (L.up[k1] - L.up[k0]) * w, was = this.firm;
     if (x > up) this.firm = true; else if (x < up - L.gap) this.firm = false;
-    if (this.firm !== was && this.cur[4] > 0.3) {
+    const stepMs = 1000 * VW_SHAWM_STEP / this.sampleRate;
+    if (u < VW_QUIET_PAD) { if (this.quiet < 1 << 20) this.quiet++; if (this.quiet * stepMs >= VW_QUIET_MS) this.since = 0; }
+    else { this.quiet = 0; if (this.since < 1 << 20) this.since++; }
+    const starting = this.since * stepMs < VW_START_MS;
+    if (this.firm !== was && this.cur[4] > 0.3 && !starting) {
       this.fallN = this.fallT = Math.round(VW_DIP_FALL_MS * 1e-3 * this.sampleRate / VW_SHAWM_STEP); this.from = this.cur[4];
       this.dipN = Math.round(L.dip[1] * 1e-3 * this.sampleRate / VW_SHAWM_STEP) + this.fallN;
     }
@@ -2231,7 +2237,8 @@ class VwShawm {
       }
     }
     const c = this.cur, g = this.fresh ? 1 : this.k, before = [c[0], c[1], c[2], c[3]];
-    for (let j = 0; j < 5; j++) c[j] += (t[j] - c[j]) * g;
+    for (let j = 0; j < 4; j++) c[j] += (t[j] - c[j]) * (starting ? 1 : g);
+    c[4] += (t[4] - c[4]) * (starting && !this.fresh && t[4] > c[4] ? this.kRise : g);
     this.fresh = false;
     let damp = this.dipN > 0 && L.dip.length > 2 ? L.dip[2] : 1;
     if (this.dipN > 0) {
@@ -2326,6 +2333,10 @@ const VW_SAX_PAD_MS = 5.6, VW_SAX_LEVEL_MS = 12;
 const VW_SHAWM_STEP = 16, VW_SHAWM_ONSET = 0.04;   // lips move every 16 model samples; the pad's first 4 % starts the reed
 // At a register change the breath falls over this long before the dip, so the stop doesn't click (2027-01-01).
 const VW_DIP_FALL_MS = 8;
+// A note's start (2027-01-02): after the breath has been off for VW_QUIET_MS, the player has the lips ready before
+// the tongue lets go, so for VW_START_MS the lips go straight to their place, there is no register dip (nothing is
+// sounding to stop), and the breath reaches the reed within VW_RISE_MS instead of moving at the lips' pace.
+const VW_QUIET_PAD = 0.05, VW_QUIET_MS = 15, VW_START_MS = 30, VW_RISE_MS = 6;
 
 // ---------------------------------------------------------------- drones (render/drone.py)
 // Grand bourdon: a single beating reed (an idioglot cane drone reed, estimated) on Norm's measured bass drone
@@ -6145,6 +6156,8 @@ class VwShawm {
     this.modelBreath = 0; this.openScale = 1; this.freqScale = 1; this.dry = 0;
     this.pad = 0; this.lip = 0; this.firm = false; this.cur = new Float64Array(5); this.tgt = new Float64Array(5); this.n = 0; this.fresh = true; this.dipN = 0; this.fallN = 0; this.fallT = 1; this.from = 0;
     this.k = 1 - Math.exp(-VW_SHAWM_STEP / (this.L.ms * 1e-3 * sampleRate));
+    this.kRise = 1 - Math.exp(-VW_SHAWM_STEP / (VW_RISE_MS * 1e-3 * sampleRate));
+    this.quiet = 1 << 20; this.since = 0;   // steps with the breath off, and steps since this note's breath came on
   }
   setOpenness(i, o, force) { if (i >= 2 && i <= 8) this.m.setOpenness(i - 2, o, force); }
   setBreath(b) { this.pad = Math.min(1, Math.max(0, b) / this.d.padMax); }
@@ -6158,7 +6171,11 @@ class VwShawm {
     const kf = this.fingers(), k0 = Math.floor(kf), k1 = Math.min(this.nFinger, k0 + 1), w = kf - k0;
     const up = L.up[k0] + (L.up[k1] - L.up[k0]) * w, was = this.firm;
     if (x > up) this.firm = true; else if (x < up - L.gap) this.firm = false;
-    if (this.firm !== was && this.cur[4] > 0.3) {
+    const stepMs = 1000 * VW_SHAWM_STEP / this.sampleRate;
+    if (u < VW_QUIET_PAD) { if (this.quiet < 1 << 20) this.quiet++; if (this.quiet * stepMs >= VW_QUIET_MS) this.since = 0; }
+    else { this.quiet = 0; if (this.since < 1 << 20) this.since++; }
+    const starting = this.since * stepMs < VW_START_MS;
+    if (this.firm !== was && this.cur[4] > 0.3 && !starting) {
       this.fallN = this.fallT = Math.round(VW_DIP_FALL_MS * 1e-3 * this.sampleRate / VW_SHAWM_STEP); this.from = this.cur[4];
       this.dipN = Math.round(L.dip[1] * 1e-3 * this.sampleRate / VW_SHAWM_STEP) + this.fallN;
     }
@@ -6175,7 +6192,8 @@ class VwShawm {
       }
     }
     const c = this.cur, g = this.fresh ? 1 : this.k, before = [c[0], c[1], c[2], c[3]];
-    for (let j = 0; j < 5; j++) c[j] += (t[j] - c[j]) * g;
+    for (let j = 0; j < 4; j++) c[j] += (t[j] - c[j]) * (starting ? 1 : g);
+    c[4] += (t[4] - c[4]) * (starting && !this.fresh && t[4] > c[4] ? this.kRise : g);
     this.fresh = false;
     let damp = this.dipN > 0 && L.dip.length > 2 ? L.dip[2] : 1;
     if (this.dipN > 0) {
@@ -6270,6 +6288,10 @@ const VW_SAX_PAD_MS = 5.6, VW_SAX_LEVEL_MS = 12;
 const VW_SHAWM_STEP = 16, VW_SHAWM_ONSET = 0.04;   // lips move every 16 model samples; the pad's first 4 % starts the reed
 // At a register change the breath falls over this long before the dip, so the stop doesn't click (2027-01-01).
 const VW_DIP_FALL_MS = 8;
+// A note's start (2027-01-02): after the breath has been off for VW_QUIET_MS, the player has the lips ready before
+// the tongue lets go, so for VW_START_MS the lips go straight to their place, there is no register dip (nothing is
+// sounding to stop), and the breath reaches the reed within VW_RISE_MS instead of moving at the lips' pace.
+const VW_QUIET_PAD = 0.05, VW_QUIET_MS = 15, VW_START_MS = 30, VW_RISE_MS = 6;
 
 // ---------------------------------------------------------------- drones (render/drone.py)
 // Grand bourdon: a single beating reed (an idioglot cane drone reed, estimated) on Norm's measured bass drone
